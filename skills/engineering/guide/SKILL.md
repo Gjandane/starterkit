@@ -110,14 +110,16 @@ Two model-invoked references that run beneath the other skills, each the single 
 Off the main flow entirely.
 
 - **`/interview-me`**: the same interview as `/interview-with-docs`, but it writes no Interview log. For when you are not in a repo (a plan, a design, a piece of writing). In a repo use `/interview-with-docs`.
-- **`/interview`**: the interview primitive itself. `/interview-me` and `/interview-with-docs` are the two named ways in, and `/triage`, `/wayfinder`, `/improve-codebase-architecture` and `/larper` run it internally. Reach for it directly only when you want the interview with no wrapper.
+- **`/interview`**: the interview primitive itself. `/interview-me` and `/interview-with-docs` are the two named ways in, and `/triage`, `/wayfinder`, `/improve-codebase-architecture`, `/awesome-readme` and `/larper` run it internally. Reach for it directly only when you want the interview with no wrapper.
 - **`/prototype`**: a throwaway program that answers one design question (does this state model feel right, what should this UI look like). The answer folds into the real code; the prototype is kept as a **primary source** on a throwaway branch out of main.
 - **`/research`**: delegate reading legwork to a **background agent**. It investigates a question against **primary sources** and leaves a cited Markdown file. Take the file into the main flow at `/brainstorm` or `/interview-with-docs`.
 - **`/to-questionnaire`**: for when the thing blocking you is in someone else's head. It interviews you about the send (who, what you need back) and writes them a questionnaire. What comes back is material for `/interview-with-docs` or `/to-spec`.
 - **`/inking`**: the drawing tools under `/sketchnotes` and the pages `/builder` draws. It renders a page in given style and print rules, finds ink that crosses a label, and assembles the study-set PDF. Reach for it directly to draw or check one page.
 - **`/wizard`**: for steps only a **human** can take (credentials, CI secrets, a third-party dashboard, a one-off cutover). It generates an interactive bash script that opens each URL and captures each value. Model-invoked, so the agent reaches for it when it hits a wall only you can pass.
 - **`/wait-what`**: the corrective for a message that did not land. The agent re-pitches what it just said with the context you were missing, in plain English, in the `GLOSSARY.md` vocabulary.
-- **`/larper`**: draft a short LinkedIn post about the repo for readers who do not code: what it does, the problem it solves, and the **Insights** you approve. A short interview settles the reader, the angle and the Insights first. It prints the draft in chat and never posts.
+- **`/awesome-readme`** helps visitors understand and try a repo. An interview settles the reader, focus and visuals. You can review one GitHub-style web preview before it updates the root README.
+- **`/larper`** drafts a LinkedIn post in chat about a repo or personal milestone, such as earning a certificate. An interview settles the reader, technical depth, angle and optional attachment.
+- **`/showcase-media`** finds or captures visuals for either workflow. Start with whichever deliverable you need. A later run can reuse the same file. Use it directly when all you need is the visual.
 - **`/handoff`**: write a portable markdown file so another session can pick up the work.
 - **`/teach`**: learn a concept over multiple sessions, using the current directory as a stateful workspace.
 - **`/writing-for-agents`**: the reference for writing documents agents consume: skills, `AGENTS.md`, pointed-at docs.

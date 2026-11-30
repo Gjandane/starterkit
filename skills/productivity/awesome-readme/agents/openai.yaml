@@ -1,0 +1,5 @@
+interface:
+  display_name: "Awesome README"
+  short_description: "Write a visitor-friendly README with an optional web preview"
+policy:
+  allow_implicit_invocation: false

@@ -1,6 +1,6 @@
 {
   "name": "starterkit",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Interviews, spec/ticket flows, TDD, code review, domain modelling and more.",
   "author": {
     "name": "gjandane",
@@ -43,12 +43,14 @@
     "./skills/engineering/pr",
     "./skills/engineering/retro",
     "./skills/engineering/wizard",
+    "./skills/productivity/awesome-readme",
     "./skills/productivity/brainstorm",
     "./skills/productivity/interview-me",
     "./skills/productivity/inking",
     "./skills/productivity/interview",
     "./skills/productivity/handoff",
     "./skills/productivity/larper",
+    "./skills/productivity/showcase-media",
     "./skills/productivity/sketchnotes",
     "./skills/productivity/teach",
     "./skills/productivity/to-questionnaire",

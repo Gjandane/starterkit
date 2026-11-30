@@ -1,44 +1,47 @@
 ---
 name: larper
-description: Draft a short LinkedIn post about this repo in plain language, after a short interview on what the post says. Printed in chat, never posted.
+description: Draft a LinkedIn post about a repo or personal milestone, with an optional visual, after a short interview.
 disable-model-invocation: true
 ---
 
-Draft a LinkedIn post that shows off this repo to a reader who does not code: what it does, the problem it solves and how. The draft is printed in chat. The user posts it themselves, and the repo stays untouched.
+Draft a short LinkedIn post for the reader the user chooses. Deliver it in chat for the user to publish.
 
-An **Insight** is a lesson or choice from the project that the user approved for the post. The user may bring their own. You propose one only from a source in the repo: an ADR, a spec decision, a commit.
+An **Insight** is a lesson or choice the user approves for the post. The user may bring their own.
 
 ## Process
 
-1. **Read the repo.** Read the README, the Context docs (paths in `docs/agents/context-docs.md`, else `GLOSSARY.md`, `ARCHITECTURE.md`, `docs/adr/` and `docs/specs/`) and the recent git log. Stop reading there. Take the repo link from `git remote`, written as the `https://` address a browser opens. In a thin repo (no README and no Context docs), read the git log and the top-level folder names instead. Done when you can say in two sentences what the project does and which problem it solves, or you know that only the user can.
+1. **Identify the subject.** Use the user's request. If the subject is unclear, ask which story they want before inspecting a repo.
 
-2. **Interview.** Load the `interview` skill. Skip its Orient step, and write no Interview log and no Context docs. The design tree has these branches, and each recommended answer comes from step 1:
-   - **Reader:** which reader who does not code the post is for (a recruiter, a client, a former colleague).
-   - **Angle:** what the user is proudest of, and the one thing the reader takes away.
-   - **Problem:** the problem the project solves, in the user's words. In a thin repo, also what the project does.
-   - **Insights:** a list of up to 6 candidate Insights, labelled `I1` to `I6`, each one line followed by its source in the repo. The user replies with the labels to keep (`I1 I3`) and any Insights of their own. A candidate with no source is left off the list, and a repo with no sourced candidate gets the line "No Insight found in the repo" in place of the list.
-   - **Repo URL:** asked only when there is no git remote.
+   - **Repo accomplishment.** Read the README and the sources relevant to the angle. Follow `docs/agents/context-docs.md` when present, or look for `ARCHITECTURE.md`, the glossary, ADRs and specs. Check examples or code for capabilities, and benchmark results for a claimed speedup. A recent commit can locate the change. In a thin repo, use the git log and top-level files. Take the browser URL from the git remote when available. Bring the interview one concrete outcome and its source, or identify what only the user can supply.
+   - **Personal milestone.** Start with the user's account and any material they supply, even when the current directory contains a repo. For a certificate, distinguish the exam passed or credential earned from what the user learned. Record only the details the user or credential confirms. A text-only post can start from their account alone.
+
+2. **Interview.** Load the `interview` skill. Skip its Orient step, and write no Interview log and no Context docs. Settle these choices using the subject and evidence above.
+
+   - **Reader and angle.** Who should care, how technical are they, and what should they remember? For a repo, choose capabilities, architecture, optimizations or a combination. For a milestone, settle what happened and why it mattered to the user.
+   - **Insights.** Offer up to 6 sourced candidates, labelled `I1` to `I6`. Give each a one-line source. Invite the user to choose labels or add lessons of their own. With no sourced repo candidate, say "No Insight found in the repo".
+   - **Link and media.** For a repo, ask for its URL only if the remote yields none, and accept a linkless post. For a milestone, include a credential link only when the user wants to share one. Choose text only or an attachment and settle what it should show.
 
    A post carries 2 to 3 Insights. When the user approves more than 3, ask which to keep. When they approve fewer than 2, the post carries what they approved, and with none it has no Insight part. Done when every branch is settled and the user confirms the shared understanding.
 
-3. **Write the post.** Follow Post rules below. Then audit the draft: ask "what makes this read as AI-written?" and fix each tell you find. Print it in chat, with 2 alternative hooks under it. When the user replies with changes in plain words, apply them and print the post again. Done when the post is printed and every Post rule holds.
+3. **If the user wants an attachment.** Load the `showcase-media` skill. Use the agreed subject and format. Either reuse or capture the visual in this run, including when the README skill has never run.
+
+4. **Write the post.** Follow the post rules below. Check each motive, claimed benefit and performance figure against the user's account or a source you inspected. Drop unsupported claims from the post and hooks. Check the body length and edit out repetition. Print the draft in chat with 2 alternative hooks underneath. Give the exact file to attach and its alt text outside the post when applicable. Apply any revisions the user requests and print the revised post.
 
 ## Post rules
 
 **Order:**
 
 1. Hook: 2 lines that carry the Angle. LinkedIn shows these before "see more", so they carry the reason to read on.
-2. The problem.
-3. What the project does and how.
-4. The approved Insights.
-5. The repo link.
-6. 3 hashtags, on the last line.
+2. For a repo, the problem and what the project does about it. For a milestone, the accomplishment and why the user pursued it.
+3. The approved Insights, when present.
+4. The agreed link, when present.
+5. 3 hashtags, on the last line.
 
-**Length:** 120 to 200 words, counted from the hook through the last Insight. The link, the hashtags and the alternative hooks are outside the count.
+**Length.** Use 120 to 200 words for a repo post, including the hook. For a milestone, stop once the accomplishment and approved lessons are clear. A certificate and one lesson may take only a few sentences. The link, hashtags, attachment details and alternative hooks fall outside the count.
 
-**Voice:** first person, confident and plain. State what was built and what it changed. The post is sincere; the skill's name is the only joke.
+**Voice.** Write in the first person, confident and plain. State what the user did and what changed.
 
-**Reader:** the Reader from the interview, who does not code, follows every sentence. Each technical term is swapped for everyday words or explained in a few words. The work is described in words: code, file names and commands stay out of the post.
+**Reader.** Use technical detail at the agreed depth. For a nontechnical reader, explain unfamiliar terms in everyday words. For an engineer, name the design choice and its observed effect.
 
 **Plain language:**
 
