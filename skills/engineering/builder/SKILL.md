@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 Build the ticket the user names, or the work the user describes when no ticket is given.
 
-The issue tracker should have been provided to you (`docs/agents/issue-tracker.md`). If a ticket reference is given and the tracker is not, tell the user to run `/setup-skills`.
+The issue tracker should have been provided to you (`docs/agents/issue-tracker.md` at the git root). If a ticket reference is given and the tracker is not, tell the user to run `/setup-skills`.
 
 ## Read
 
@@ -14,7 +14,7 @@ This is the skill's own reading rule, not the Orient step. Read, in this order:
 
 1. The ticket, fetched from the issue tracker. State its title. When the reference is ambiguous, ask.
 2. The spec the ticket links, in full.
-3. The glossary and the Architecture doc, in full (paths in `docs/agents/context-docs.md`, else `GLOSSARY.md` and `ARCHITECTURE.md` at the root). A missing one is skipped without comment.
+3. The glossary and the Architecture doc, in full (paths in `docs/agents/context-docs.md` at the git root, else `GLOSSARY.md` and `ARCHITECTURE.md` at the root). A missing one is skipped without comment.
 4. Only the ADRs linked from the `ADRs:` field of the Modules the ticket text names or touches.
 
 Stop reading there: the Spec index, other specs and a code-exploring sub-agent all stay closed. The code the ticket touches is read as the work needs it.
@@ -92,7 +92,7 @@ Context docs (glossary, ADRs, Architecture doc, specs, Spec index) are read-only
 ## Finish
 
 1. Load the `code-review` skill. Supply working-tree mode against `HEAD`, the ticket or described work, and the changed paths owned by this run. Fix what the review raises.
-2. Run the ticket's **Verify** steps, every step, in the order written. A failed step is fixed and re-run in the state it failed in. A step run against hand-written stand-ins for another ticket's or skill's output is partial: report it as partial, naming each stand-in. A sub-agent that runs a step starts on the `standard` tier: the model `docs/agents/model-tiers.md` maps it to. A step that cannot run in this place (the ticket's Where is not here, a needed tool or service is missing) stops the skill: commit nothing, write no Build notes, leave the ticket open, and say which step needs which place. With no ticket this step is the full test suite alone.
+2. Run the ticket's **Verify** steps, every step, in the order written. A failed step is fixed and re-run in the state it failed in. A step run against hand-written stand-ins for another ticket's or skill's output is partial: report it as partial, naming each stand-in. A sub-agent that runs a step starts on the `standard` tier: the model `docs/agents/model-tiers.md` at the git root maps it to. A step that cannot run in this place (the ticket's Where is not here, a needed tool or service is missing) stops the skill: commit nothing, write no Build notes, leave the ticket open, and say which step needs which place. With no ticket this step is the full test suite alone.
 3. Commit the work to the current branch.
 4. Write `## Build notes` on the ticket: appended to the ticket file on a local tracker, a comment on a real tracker. At most five one-line notes, covering Modules added or removed, Interface names changed, new cross-module calls, and the mismatches found. Empty is written as `none`. Then resolve the ticket the way the issue tracker closes work, ticking the acceptance criteria that are met first. When git tracks the ticket file, commit it by path, so that a merge of this branch carries the notes and the status. Skip this step when there is no ticket.
 5. When this run changed a ticket, pass the resolved ticket to `rundown` for its guarded refresh, after Build notes and resolution. Load the `rundown` skill. Leave its refreshed `rundown.md` uncommitted and local, including on a real tracker.

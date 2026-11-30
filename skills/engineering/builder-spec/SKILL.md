@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 Build the spec the user names, or the one the tickets link. The result is the spec's tickets built on a single **integration branch**.
 
-The issue tracker should have been provided to you (`docs/agents/issue-tracker.md`). If not, tell the user to run `/setup-skills`.
+The issue tracker should have been provided to you (`docs/agents/issue-tracker.md` at the git root). If not, tell the user to run `/setup-skills`.
 
 The tickets are a **task graph** with blocking relationships. The **frontier** is every open ticket whose blockers are all resolved. Implementer sub-agents run in the background, one per frontier ticket, for maximum concurrency.
 
@@ -16,7 +16,7 @@ You are the orchestrator. Read once, in this order, and hold it for the whole ru
 
 1. The spec, in full.
 2. Every ticket of the spec, fetched from the issue tracker.
-3. The glossary and the Architecture doc, in full (paths in `docs/agents/context-docs.md`, else `GLOSSARY.md` and `ARCHITECTURE.md` at the root). A missing one is skipped without comment.
+3. The glossary and the Architecture doc, in full (paths in `docs/agents/context-docs.md` at the git root, else `GLOSSARY.md` and `ARCHITECTURE.md` at the root). A missing one is skipped without comment.
 
 The Spec index, other specs, ADRs and a code-exploring sub-agent stay closed. A ticket's **Status** is the only record of progress: resolved tickets are done and never rebuilt. A re-run therefore picks up from the open tickets, on the integration branch the earlier run left.
 

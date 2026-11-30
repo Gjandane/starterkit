@@ -16,7 +16,7 @@ Brownfield bootstrap: write the Context docs a repo lacks, from its code. Load t
 
 ## Inventory
 
-Every path comes from the layout in `docs/agents/context-docs.md`. With no such file, use the root fallback: one context, `GLOSSARY.md` and `ARCHITECTURE.md` at the root, ADRs in `docs/adr/`, the Spec index at `docs/specs/README.md`.
+Every path comes from the layout in `docs/agents/context-docs.md` at the git root. With no such file, use the root fallback: one context, `GLOSSARY.md` and `ARCHITECTURE.md` at the root, ADRs in `docs/adr/`, the Spec index at `docs/specs/README.md`.
 
 - **Contexts.** Single-context: one, the repo. Multi-context: each context `GLOSSARY-MAP.md` lists, plus the root `ARCHITECTURE.md` that maps them.
 - **Per context:** its Architecture doc and its glossary, at the layout's paths.

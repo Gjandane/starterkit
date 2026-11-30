@@ -32,7 +32,7 @@ Asked how to review or look back on a build, name all three of retro's modes (Fl
 There is no map here. Read the Orient reading path on demand, matched the way the Orient step matches:
 
 1. Match the words of the question against glossary terms and **Module** names, yourself, in conversation. More than 3 Modules match: ask one narrowing question first. None match: say "no existing module matches" and go on.
-2. Read the glossary and the Architecture doc in full (paths in `docs/agents/context-docs.md`, else `GLOSSARY.md` and `ARCHITECTURE.md` at the root). In a multi-context repo, read `GLOSSARY-MAP.md` first, then only the matched contexts.
+2. Read the glossary and the Architecture doc in full (paths in `docs/agents/context-docs.md` at the git root, else `GLOSSARY.md` and `ARCHITECTURE.md` at the root). In a multi-context repo, read `GLOSSARY-MAP.md` first, then only the matched contexts.
 3. Read only the ADRs and specs linked from the matched Modules, by following each one's `Specs:` and `ADRs:` lines. A `none` means no link exists; say so. The Spec index (`docs/specs/README.md`) is the fallback for work not yet built.
 4. Cite the doc each part of the answer came from.
 

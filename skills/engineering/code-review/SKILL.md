@@ -58,7 +58,7 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 
 ### 4. Spawn both sub-agents in parallel
 
-Issue both sub-agent calls together, in the foreground, and aggregate the reports they return. Start both on the `standard` tier: the model `docs/agents/model-tiers.md` maps it to.
+Issue both sub-agent calls together, in the foreground, and aggregate the reports they return. Start both on the `standard` tier: the model `docs/agents/model-tiers.md` at the git root maps it to.
 
 Complete this step when every applicable reviewer has returned: both with a spec, Standards alone when Spec was explicitly skipped below. This applies to every diff size.
 

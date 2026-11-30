@@ -26,8 +26,8 @@ The guarded path updates only this file. Keep the refreshed file uncommitted. On
 
 ### 2. Read
 
-- **Tickets.** On the requested path, use `.scratch/<effort>/issues/*.md` on a local tracker, or the parent issue or spec reference the user gives on a real tracker. On the guarded path, use only the existing file's `Source:`. Read the source's tickets, their `## Run` sections and their blocking links through the operations in `docs/agents/issue-tracker.md`. Record that same source in the generated file.
-- **Tier table.** `docs/agents/model-tiers.md`, the column of the harness you are running in.
+- **Tickets.** On the requested path, use `.scratch/<effort>/issues/*.md` on a local tracker, or the parent issue or spec reference the user gives on a real tracker. On the guarded path, use only the existing file's `Source:`. Read the source's tickets, their `## Run` sections and their blocking links through the operations in `docs/agents/issue-tracker.md` at the git root. Record that same source in the generated file.
+- **Tier table.** `docs/agents/model-tiers.md` at the git root, the column of the harness you are running in.
 - **Base branch.** On Claude Code, the branch checked out now (`git branch --show-current`).
 - **Workspace.** The absolute project folder against which the ticket and spec paths resolve. For a local tracker, use the folder containing `.scratch/`; for a real tracker, use the current project's repository root. Verify that the local source resolves under this folder.
 - **Nothing else.** Skip the spec body and the code. The one exception: the section headings of `.scratch/<effort>/ideas.md`, to see whether it has a Picked section.

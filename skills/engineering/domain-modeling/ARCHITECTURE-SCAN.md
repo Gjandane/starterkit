@@ -2,7 +2,7 @@
 
 How to draft an Architecture doc from code, in three steps: scan, flows, draft. A fourth section, Links, decides each Module's `Specs:` and `ADRs:` lines and checks an existing doc for missing ones. Both writers of the doc (`bootstrap-context`, and `ship` for a repo's first doc) draft by this procedure. The caller brings a confirmed Module list grouped into sections, any hints to check against the code, and the value for `Last updated:`. It decides where each report is kept.
 
-Sub-agent tiers map to models by the tier table in `docs/agents/model-tiers.md`. With no table, sub-agents inherit the current model; say so once.
+Sub-agent tiers map to models by the tier table in `docs/agents/model-tiers.md` at the git root. With no table, sub-agents inherit the current model; say so once.
 
 ## 1. Scan
 

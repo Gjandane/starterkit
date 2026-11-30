@@ -14,7 +14,7 @@ Recommended after `/to-spec`, never required. Works on any draft spec.
 
 2. Dispatch two read-only sub-agents in parallel. Neither sees this conversation, so each prompt is self-contained: spec path, the paths below, and its axes. Each returns findings as a list, capped at 5 per axis.
 
-   Orient reading path, given to both: the glossary and Architecture doc in full (paths in `docs/agents/context-docs.md`, else `GLOSSARY.md` and `ARCHITECTURE.md` at the root), then only the ADRs and specs linked from the Modules the spec touches. The Spec index (`docs/specs/README.md`) is the fallback for work not yet built.
+   Orient reading path, given to both: the glossary and Architecture doc in full (paths in `docs/agents/context-docs.md` at the git root, else `GLOSSARY.md` and `ARCHITECTURE.md` at the root), then only the ADRs and specs linked from the Modules the spec touches. The Spec index (`docs/specs/README.md`) is the fallback for work not yet built.
 
    - **Fresh-eyes** reads the spec and the Orient reading path. Axes:
      - **Cut**: a section, story or decision the problem does not need.

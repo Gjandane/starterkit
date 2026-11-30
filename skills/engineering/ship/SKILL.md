@@ -13,7 +13,7 @@ Close one effort. The Architecture doc catches up with the code, the spec freeze
 
 **Questions first.** Every question (the one approval in step 4, the parked-ideas and ADR-mismatch questions in step 5) is answered before the first write in step 6. A stop at any question leaves the repo exactly as it was.
 
-Paths: the Context docs sit where `docs/agents/context-docs.md` says, else `GLOSSARY.md` and `ARCHITECTURE.md` at the root, specs in `docs/specs/`, the Spec index at `docs/specs/README.md`. The issue tracker is `docs/agents/issue-tracker.md`.
+Paths, each from the git root: the Context docs sit where `docs/agents/context-docs.md` says, else `GLOSSARY.md` and `ARCHITECTURE.md` at the root, specs in `docs/specs/`, the Spec index at `docs/specs/README.md`. The issue tracker is `docs/agents/issue-tracker.md`.
 
 ## Process
 
@@ -97,7 +97,7 @@ Every edit, in the working tree:
 - With `Supersedes:`: the superseded spec's `Status:` to `superseded`, and its index line likewise.
 - The new effort's ideas file, when step 5 carried ideas.
 - A kept discovery map: this group's entry keeps its `Picks:` line and has its `Interview effort:` and `Open questions:` lines replaced by `- Shipped: [<NNNN Title>](<spec path relative to the map>)`. When `Active group:` names this group, set it to the first unshipped group in map order.
-- One Issue per accepted ADR mismatch, in the owning Issue tracker through the tracker doc's create operation, outside the effort being cleaned. On a local tracker that is `.scratch/adr-follow-ups/issues/<NN>-<slug>.md` (next free number), never under this effort's folder, so step 7 leaves it. Status `needs-triage` (the role string from `docs/agents/triage-labels.md`). The body names the conflicting code path, links the ADR file, and states the decision and how the code differs, so a reader finds both after cleanup.
+- One Issue per accepted ADR mismatch, in the owning Issue tracker through the tracker doc's create operation, outside the effort being cleaned. On a local tracker that is `.scratch/adr-follow-ups/issues/<NN>-<slug>.md` (next free number), never under this effort's folder, so step 7 leaves it. Status `needs-triage` (the role string from `docs/agents/triage-labels.md` at the git root). The body names the conflicting code path, links the ADR file, and states the decision and how the code differs, so a reader finds both after cleanup.
 
 These are the only Context doc writes (the Issues are tracker writes). ADRs and the glossary are read-only here, and any other missing Context doc stays missing.
 

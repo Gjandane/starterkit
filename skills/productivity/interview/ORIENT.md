@@ -1,6 +1,6 @@
 # Orient step
 
-Step one of the interview, inside a repo. Skip it outside a repo. It reports and never edits a Context doc or decides a **Prerequisite**. Paths for the Context docs are in `docs/agents/context-docs.md`; when that file is missing, look for `GLOSSARY.md` and `ARCHITECTURE.md` at the root.
+Step one of the interview, inside a repo. Skip it outside a repo. It reports and never edits a Context doc or decides a **Prerequisite**. Paths for the Context docs are in `docs/agents/context-docs.md` at the git root; when that file is missing, look for `GLOSSARY.md` and `ARCHITECTURE.md` at the root.
 
 ## 1. Resume check
 
