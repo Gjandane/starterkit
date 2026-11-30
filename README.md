@@ -93,7 +93,7 @@ Skills split by who can start them. **User-invoked** skills run only when you ty
 
 **User-invoked**
 
-- **[guide](./skills/engineering/guide/SKILL.md).** Ask which skill or flow fits your situation, or how your repo works. Plain-English answer, at most one next command, writes no file.
+- **[guide](./skills/engineering/guide/SKILL.md).** Ask which skill or flow fits your situation, or how your repo works. Plain-English answer, at most one next command, writes no file. Explains retro's three modes (this session, one earlier build, several builds) and when each fits.
 - **[interview-with-docs](./skills/engineering/interview-with-docs/SKILL.md).** An interview that also builds your project's domain model. It sharpens terms and updates `GLOSSARY.md` and ADRs as it goes.
 - **[triage](./skills/engineering/triage/SKILL.md).** Move issues through a fixed set of triage states.
 - **[improve-codebase-architecture](./skills/engineering/improve-codebase-architecture/SKILL.md).** Scan a codebase for places to simplify, show them in an HTML report, then interview you on the one you pick.
@@ -102,15 +102,15 @@ Skills split by who can start them. **User-invoked** skills run only when you ty
 - **[to-spec](./skills/engineering/to-spec/SKILL.md).** Turn a finished interview log into a numbered spec file with an index line. No interview, only synthesis.
 - **[review-spec](./skills/engineering/review-spec/SKILL.md).** Two reviewers who never saw the interview check a draft spec for things to cut, gaps and conflicts. One numbered list, accept by number.
 - **[to-tickets](./skills/engineering/to-tickets/SKILL.md).** Break a plan, spec or conversation into thin end-to-end tickets. Each lists what blocks it and how to run it (model tier, effort, where, verify steps). Written to a local file or to a real tracker with native blocking links.
-- **[builder](./skills/engineering/builder/SKILL.md).** Build one ticket. Prints its run line, drives `tdd` under the ticket's constraints, runs `code-review` and the verify steps before committing, and leaves build notes for `ship`.
-- **[builder-spec](./skills/engineering/builder-spec/SKILL.md).** Build a whole spec on one branch. Sub-agents build every unblocked ticket in parallel under the `builder` rules. A stopped ticket stays open while the rest continue. Ends with `code-review` and a list of open tickets.
-- **[ship](./skills/engineering/ship/SKILL.md).** Close a finished effort in one commit. Updates the architecture doc, marks the spec shipped, deletes scratch.
+- **[builder](./skills/engineering/builder/SKILL.md).** Build one ticket. Prints its run line, drives `tdd` under the ticket's constraints, runs `code-review` and the verify steps before committing, and leaves build notes for `ship`. Ends by offering an optional retro of the session, which you run yourself.
+- **[builder-spec](./skills/engineering/builder-spec/SKILL.md).** Build a whole spec on one branch. Sub-agents build every unblocked ticket in parallel under the `builder` rules. A stopped ticket stays open while the rest continue. Ends with `code-review`, a list of open tickets, and one retro reference per ticket's build to review later.
+- **[ship](./skills/engineering/ship/SKILL.md).** Close a finished effort in one commit. Updates the architecture doc, marks the spec shipped, deletes scratch. Given a commit instead, updates the architecture doc from that change alone.
 - **[wayfinder](./skills/engineering/wayfinder/SKILL.md).** Plan work too big for one session as a map of decision tickets, then settle them one at a time.
-- **[retro](./skills/engineering/retro/SKILL.md).** After a session, suggest fixes to the agent's setup (navigation, checks, coding standards, steering files, tools), most severe first.
+- **[retro](./skills/engineering/retro/SKILL.md).** Three modes: this session (no argument, before clearing), one earlier build, or several builds, each named from a fresh chat by session ID, Codex chat link or ID, title, or transcript path. Suggests fixes to the agent's setup (navigation, checks, coding standards, steering files, tools), most severe first. Several sessions get parallel reviews merged into one cited report. The fixes you pick are applied at their source, a mechanical one as a wired check, or filed as an Issue with their owner when the source is out of reach.
 
 **Model-invoked**
 
-- **[rundown](./skills/engineering/rundown/SKILL.md).** Create or rebuild the effort's checklist on request and print the next unchecked step. Skills that change a ticket (`to-tickets`, `wayfinder`, `builder`, `builder-spec`) refresh an existing generated checklist; it never creates one unasked.
+- **[rundown](./skills/engineering/rundown/SKILL.md).** Create or rebuild the effort's checklist on request and print the next unchecked step. Skills that change a ticket (`to-tickets`, `wayfinder`, `builder`, `builder-spec`) refresh an existing generated checklist; it never creates one unasked. Its Retro step shows the command for this session and for earlier builds.
 - **[prototype](./skills/engineering/prototype/SKILL.md).** Build throwaway code to answer one design question. Either one HTML file for logic and state, or several very different UI versions you can switch between.
 - **[diagnosing-bugs](./skills/engineering/diagnosing-bugs/SKILL.md).** A strict loop for hard bugs and slowdowns. First build a command that reliably shows the bug, then shrink it, list causes, test them one by one, fix, and keep the repro as a test.
 - **[research](./skills/engineering/research/SKILL.md).** A background agent reads primary sources for a question and saves a Markdown file with every claim linked to its source.

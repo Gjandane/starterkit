@@ -24,7 +24,7 @@ In full:
 - the glossary
 - the Architecture doc
 - the Picked section and the picked Idea bucket of `.scratch/<effort>/ideas.md`, when the file exists
-- the ADRs and specs linked from matched Modules
+- the ADRs and specs linked from matched Modules, by following each matched Module's `Specs:` and `ADRs:` lines. A `none` there means the docs hold no such link; say so in the findings
 
 By title only: the Spec index and the ADR folder listing.
 

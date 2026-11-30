@@ -1,5 +1,5 @@
 interface:
   display_name: "Retro"
-  short_description: "Conduct a retrospective on a coding session."
+  short_description: "Conduct a retrospective on the current coding session, or on earlier builds named by Claude session ID, Codex chat link or ID, title, or transcript path. Several builds get parallel reviews combined into one cited report. Applies the fixes you pick where they belong, or files them with their owner."
 policy:
   allow_implicit_invocation: false

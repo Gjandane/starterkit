@@ -1,5 +1,5 @@
 interface:
   display_name: "Ship"
-  short_description: "Close an effort: Architecture doc, spec shipped, Scratch deleted"
+  short_description: "Close an effort: Architecture doc, spec shipped, Scratch deleted, or catch the doc up to a commit"
 policy:
   allow_implicit_invocation: false

@@ -75,4 +75,4 @@ If any of the three is missing, skip the ADR. Use the format in [ADR-FORMAT.md](
 
 ## Architecture doc
 
-When drafting or editing `ARCHITECTURE.md`, follow [ARCHITECTURE-FORMAT.md](./ARCHITECTURE-FORMAT.md). Only `bootstrap-context` and `ship` change that file; during a session, record decisions as ADRs and terms in the glossary.
+When drafting or editing `ARCHITECTURE.md`, follow [ARCHITECTURE-FORMAT.md](./ARCHITECTURE-FORMAT.md). When drafting it from code, run [ARCHITECTURE-SCAN.md](./ARCHITECTURE-SCAN.md). Only `bootstrap-context` and `ship` change that file; during a session, record decisions as ADRs and terms in the glossary.

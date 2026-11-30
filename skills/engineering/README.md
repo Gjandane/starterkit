@@ -6,7 +6,7 @@ Skills I use daily for code work.
 
 Reachable only when you type them (Claude Code: `disable-model-invocation: true`; Codex: `policy.allow_implicit_invocation: false` in `agents/openai.yaml`).
 
-- **[guide](./guide/SKILL.md)**: Ask which skill or flow fits your situation, or how your repo works. Plain-English answer, at most one next command, writes no file.
+- **[guide](./guide/SKILL.md)**: Ask which skill or flow fits your situation, or how your repo works. Plain-English answer, at most one next command, writes no file. Explains retro's three modes (this session, one earlier build, several builds) and when each fits.
 - **[bootstrap-context](./bootstrap-context/SKILL.md)**: Write the missing Context docs (Architecture doc, glossary, ADRs, Spec index) from an existing codebase. Resumable, never overwrites.
 - **[interview-with-docs](./interview-with-docs/SKILL.md)**: Interview session that also builds your project's domain model, sharpening terminology and updating `GLOSSARY.md` and ADRs inline.
 - **[triage](./triage/SKILL.md)**: Move issues through a state machine of triage roles.
@@ -15,17 +15,17 @@ Reachable only when you type them (Claude Code: `disable-model-invocation: true`
 - **[to-spec](./to-spec/SKILL.md)**: Turn a done Interview log into a numbered spec file with a Spec index line.
 - **[review-spec](./review-spec/SKILL.md)**: Review a draft spec with reviewers who never saw the interview, on three axes: Cut, Gaps, Conflicts. One numbered list, accept by number.
 - **[to-tickets](./to-tickets/SKILL.md)**: Break any plan, spec, or conversation into a set of tracer-bullet tickets, each declaring its blocking edges and Run metadata (Model tier, effort, where, Verify), whether as text in a local file or as native blocking links on a real tracker.
-- **[builder](./builder/SKILL.md)**: Build one ticket with the right context and no more: prints its run line, drives `/tdd` with the ticket's Constraints, runs `/code-review` then the ticket's Verify steps before committing, and leaves Build notes for `ship`.
-- **[ship](./ship/SKILL.md)**: Close a finished effort in one commit: update the Architecture doc to what now exists, mark the spec shipped, delete Scratch. Every question comes before the first write.
-- **[builder-spec](./builder-spec/SKILL.md)**: Build a whole spec on one integration branch: implementer sub-agents build the task graph's ready frontier in parallel under the `/builder` rules, a stopped ticket stays open while the rest continue, and it ends with `/code-review` and a report of open tickets.
+- **[builder](./builder/SKILL.md)**: Build one ticket with the right context and no more: prints its run line, drives `/tdd` with the ticket's Constraints, runs `/code-review` then the ticket's Verify steps before committing, and leaves Build notes for `ship`. Ends by offering an optional retro of the session, which you run yourself.
+- **[ship](./ship/SKILL.md)**: Close a finished effort in one commit: update the Architecture doc to what now exists, mark the spec shipped, delete Scratch. Or catch the doc up to a named commit. Every question comes before the first write.
+- **[builder-spec](./builder-spec/SKILL.md)**: Build a whole spec on one integration branch: implementer sub-agents build the task graph's ready frontier in parallel under the `/builder` rules, a stopped ticket stays open while the rest continue, and it ends with `/code-review`, a report of open tickets, and one retro reference per ticket's build to review later.
 - **[wayfinder](./wayfinder/SKILL.md)**: Plan a huge chunk of work (more than one agent session can hold) as a shared map of decision tickets on the issue tracker, resolved one at a time until the way to the destination is clear.
-- **[retro](./retro/SKILL.md)**: Suggest improvements to the coding agent's environment (navigation, automated checks, coding standards, steering files, tooling) after a session, most severe first.
+- **[retro](./retro/SKILL.md)**: Suggest improvements to the coding agent's environment (navigation, automated checks, coding standards, steering files, tooling) after a session, most severe first. Three modes: this session (no argument), one earlier build, or several builds, each named from a fresh chat by session ID, Codex chat link or ID, title, or transcript path. Cites each finding in its record. Several builds get parallel reviewers, and repeated findings merge with every citation kept. Each finding proposes where its fix belongs; the ones you pick are applied there, a mechanical one as a wired check, or filed as an Issue with their owner.
 
 ## Model-invoked
 
 Model- or user-reachable (rich trigger phrasing so the model can reach for them).
 
-- **[rundown](./rundown/SKILL.md)**: Create or rebuild the effort's checklist on request and print the next unchecked step. After resolving a ticket, `builder` refreshes an existing generated checklist.
+- **[rundown](./rundown/SKILL.md)**: Create or rebuild the effort's checklist on request and print the next unchecked step. Skills that change a ticket (`to-tickets`, `wayfinder`, `builder`, `builder-spec`) refresh an existing generated checklist. Its Retro step shows the command for this session and for earlier builds.
 - **[prototype](./prototype/SKILL.md)**: Build a throwaway prototype to answer a design question: a single shareable HTML file for state/logic, or several toggleable UI variations.
 
 - **[diagnosing-bugs](./diagnosing-bugs/SKILL.md)**: Disciplined diagnosis loop for hard bugs and performance regressions: build a feedback loop that goes red on this bug → minimise → hypothesise → instrument → fix → regression-test.

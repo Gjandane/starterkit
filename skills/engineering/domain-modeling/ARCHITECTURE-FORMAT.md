@@ -1,6 +1,6 @@
 # Architecture Doc Format
 
-`ARCHITECTURE.md` sits beside `GLOSSARY.md` (repo root, or one per context). It describes the system as it exists now. Writers: `bootstrap-context` and `ship`. Both shape the file by this reference.
+`ARCHITECTURE.md` sits beside `GLOSSARY.md` (repo root, or one per context). It describes the system as it exists now. Writers: `bootstrap-context` and `ship`. Both shape the file by this reference and draft it from code by [ARCHITECTURE-SCAN.md](./ARCHITECTURE-SCAN.md).
 
 ## Fixed core
 
@@ -10,7 +10,7 @@ In this order:
    - one sentence on the system
    - kind of repo (single app, monorepo, library)
    - pointers to `docs/adr/`, `docs/specs/README.md` and `GLOSSARY.md`
-   - `Last updated: <spec number and title>`, the spec that caused the last change (`Brownfield bootstrap (no spec)` until the first `ship`)
+   - `Last updated: <spec number and title>`, the spec that caused the last change (`Brownfield bootstrap (no spec)` on a doc bootstrap drafted, until the first `ship`)
 2. `## Shape`: one ASCII-arrow diagram. Not Mermaid.
 3. `## Modules`: one `###` section per Module.
 4. `## Flows`: two to five paths, each a numbered list of steps.

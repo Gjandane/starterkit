@@ -45,7 +45,7 @@ Name the harness you run in: Claude Code or Codex.
 | Harness     | Command syntax              | Tier column   |
 | ----------- | --------------------------- | ------------- |
 | Claude Code | `/starterkit:<skill> <arg>` | Claude Code   |
-| Codex       | `$<skill> <arg>`            | Codex         |
+| Codex       | `$starterkit:<skill> <arg>` | Codex         |
 
 Print the model name from the table in place of the tier. With no tier table, print the bare tier (`heavy`, `standard`, `light`), say "tiers" in place of "model names" in the harness line, and add this line after `Workspace:`: "No model tier table. Run `/setup-skills` to map tiers to model names." Write the setup command and every other command in the file, `/rundown` included, in the harness's own syntax.
 
@@ -135,7 +135,7 @@ On Claude Code, a wave with two or more tickets not done opens with its **launch
 
 With no build tickets, write the heading and one placeholder line: "No tickets yet. Run `/rundown` again after `to-tickets`." Never invent build steps.
 
-**Retro.** One step, the `retro` skill with no argument: `heavy`, note "run before clearing the last build session".
+**Retro.** One step, the `retro` skill with no argument: `heavy`, note "run before clearing the last build session". Below it, with no checkbox, the line "Or later, from a fresh chat, name one or several earlier builds by Claude session ID, Codex chat link or ID, title, or transcript path (`builder-spec` lists one per ticket):" and one code block with the `retro` skill and the placeholder `<reference> <reference>`.
 
 **Ship.** One step, the `ship` skill with the effort path: `standard`, `low`, tagged "fresh session".
 

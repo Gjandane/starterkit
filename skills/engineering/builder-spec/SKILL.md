@@ -54,7 +54,11 @@ Context docs (glossary, ADRs, Architecture doc, specs, Spec index) are read-only
 1. Load the `code-review` skill and review the integration branch against main, covering what merged. Fix what it raises in a single implementer sub-agent, then merge it.
 2. On a real tracker, close each ticket that merged the way the tracker closes work, ticking its met acceptance criteria first. On a local tracker the merge already did it.
 3. When this run changed a ticket, load the `rundown` skill, once, after the last merge and after closing tickets on a real tracker. Leave its refreshed `rundown.md` uncommitted and local.
-4. Report the integration branch, the tickets built, and each open ticket with its reason: the stop an implementer reported, "blocked by NN", or "Prerequisite, needs you". Open tickets are never forced.
+4. Report the integration branch, the tickets built, and each open ticket with its reason: the stop an implementer reported, "blocked by NN", or "Prerequisite, needs you". Open tickets are never forced. Then list the **retro references**, one line per ticket an implementer worked on, built or stopped, naming its latest implementer: `NN <ticket title>: <reference>`, where the reference names that implementer's session record in the form retro accepts:
+   - **Claude Code**: the absolute path of its transcript, `agent-<agent ID>.jsonl` in the `subagents/` folder of this session's folder under `~/.claude/projects/`. A sub-agent has no session ID of its own, so the path is its reference.
+   - **Codex**: its thread ID, the ID its start returned. Each sub-agent is a chat of its own, recorded as `rollout-*-<thread ID>.jsonl` under `sessions/` in the Codex home (the `CODEX_HOME` value, else `~/.codex`).
+
+   Close the list with the command that reviews them from a fresh chat, in your harness's syntax: `/starterkit:retro <reference> <reference> ...` in Claude Code, `$starterkit:retro <reference> <reference> ...` in Codex. Done when every ticket an implementer worked on has a line and each line's record file exists.
 5. Clean up every implementer worktree.
 
 When a refresh happened, end with the next step `rundown` printed. When a guard skipped the refresh, end with this line, exactly: "Tickets changed. Run `/rundown` to refresh the checklist." A run that changed no ticket loads nothing and prints neither ending.

@@ -26,7 +26,7 @@ Read what exists; assume nothing:
 - `AGENTS.md` and `CLAUDE.md`: which exist, and any `## Agent skills` block in either
 - `docs/agents/`: which of this skill's docs exist already
 - An upstream setup: an `## Agent skills` block with a `### Domain docs` sub-block, in `CLAUDE.md` or `AGENTS.md`. The file that sub-block points to is the upstream domain doc
-- `GLOSSARY.md`, `GLOSSARY-MAP.md`, `docs/adr/`, `ARCHITECTURE.md`, `docs/specs/`: only to choose the next-step line in step 5
+- The Context docs, only to choose the next-step line in step 5. Paths come from the layout in `docs/agents/context-docs.md`, or from the layout chosen in step 2 when that doc is new; root paths (`GLOSSARY.md`, `ARCHITECTURE.md`, `docs/adr/`, `docs/specs/README.md`) only with no layout at all. Check each context's Architecture doc and glossary (in multi-context, each context `GLOSSARY-MAP.md` lists, plus the root `ARCHITECTURE.md`), the ADRs, and the Spec index. ADRs are present when any ADR folder holds a numbered ADR (`NNNN-<slug>.md`) or `docs/adr/README.md` holds the record of a reviewed Brownfield bootstrap that kept none
 - `.scratch/`: a local-markdown tracker already in use
 - Source files present or not
 - `triage` installed: a `triage` skill folder beside this one, or `triage` in your available skills
@@ -115,6 +115,6 @@ Print:
 - files skipped (already present)
 - files deleted (migration only)
 - when the kept `issue-tracker.md` has no `## Ticket template` section: name it and say it predates the ticket template, so the user can compare it with this skill's seed
-- one next-step line: when the repo has source and any of the glossary, ADRs or Architecture doc is missing, "run `bootstrap-context` to write the missing Context docs from the code"; otherwise "run `/interview-with-docs` to start"
+- one next-step line: when the repo has source and any Context doc checked in step 1 is missing, "run `bootstrap-context` to write the missing Context docs from the code"; otherwise "run `/interview-with-docs` to start"
 
 Editing `docs/agents/*.md` by hand is fine. Re-running fills only what is missing.

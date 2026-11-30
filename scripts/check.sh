@@ -63,6 +63,9 @@ for f in "${SKILLS[@]}"; do
   fi
 done
 
+# Alternation of every skill name plus the <skill> placeholder, for the Codex prefix rule.
+CODEX_BARE="<skill>$(printf '|%s' "${!INVOKED[@]}")"
+
 # Text files to scan, minus licence text.
 mapfile -t TEXT < <(all_files | grep -E '\.(md|sh|yaml|json)$' | grep -Ev '(^|/)LICENSE$')
 
@@ -97,6 +100,16 @@ for f in "${TEXT[@]}"; do
   old=$(grep -oEi '\bgrill[a-z-]*|\bimplement-spec\b|`implement`|[/:]implement\b|^name: implement\r?$' "$f" | sort -u | tr '\n' ' ')
   [ -n "$old" ] && fail "$f" "uses a renamed skill's old name: $old(now interview, interview-me, interview-with-docs, builder, builder-spec)"
 done
+
+# Rule: a Codex command names the plugin. Codex namespaces plugin skills, so
+# `$guide` or `$<skill>` reaches nothing; write `$starterkit:guide`. Scratch
+# tickets are records and may quote the bare form. One grep over every file.
+mapfile -t CODEX_MD < <(printf '%s\n' "${TEXT[@]}" | grep -E '\.md$' | grep -Ev '^\.scratch/')
+if [ "${#CODEX_MD[@]}" -gt 0 ]; then
+  while IFS= read -r hit; do
+    fail "${hit%%:*}" "Codex command without the plugin prefix: ${hit#*:} (write \`\$starterkit:<skill>\`)"
+  done < <(grep -oHE "\`\\\$($CODEX_BARE)([^a-z0-9:-]|\$)" "${CODEX_MD[@]}" | sort -u)
+fi
 
 # Rule: no reference to the origin repo or its author, in any file. Exempt: LICENSE
 # (the MIT notice must stay), this script (holds the pattern) and, once one exists,
