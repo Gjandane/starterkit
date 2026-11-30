@@ -37,7 +37,7 @@ That list is the whole clause. What `/handoff` buys is **portability**: a file t
 
 **5. Otherwise, `/compact`.** Relevant context, same harness, same directory, and you need to stay in the loop: this is where the tree lands, and it lands here often. Pass it an instruction (`/compact we're going to QA this area`) so the summary keeps what the next phase needs.
 
-One exception: when the smart zone runs out before `/to-tickets`, do not compact. Start a fresh session and resume from the Interview log (the Orient step offers any log with `Status: open`). The log holds the decisions as they were made, so no summary flattens what the spec needs. This agrees with the Rundown's "same session" tags: the interview, `/to-spec`, `/review-spec` and `/to-tickets` share one session until the zone runs out, and the resume is the only break.
+One exception: when the smart zone runs out before `/to-tickets`, do not compact. Start a fresh session and resume from the Interview log (the Orient step offers any log with `Status: open` or `waiting`). The log holds the decisions as they were made, so no summary flattens what the spec needs. This agrees with the Rundown's "same session" tags: the interview, `/to-spec`, `/review-spec` and `/to-tickets` share one session until the zone runs out, and the resume is the only break.
 
 `/compact` is the **default, not the first reach**. It sits at the bottom because the four questions above it are all cheaper or more precise. The failure mode when people start here is a fresh session that is confidently wrong about a decision the summary flattened.
 

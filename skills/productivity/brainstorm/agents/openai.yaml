@@ -1,5 +1,5 @@
 interface:
   display_name: "Brainstorm"
-  short_description: "Widen before narrowing: batches of ideas, kept in an ideas file"
+  short_description: "Walk through real use, pitch overlooked needs, recommend a first build"
 policy:
   allow_implicit_invocation: false

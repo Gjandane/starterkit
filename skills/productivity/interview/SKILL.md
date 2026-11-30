@@ -5,6 +5,8 @@ description: Interview the user relentlessly about a plan, decision, or idea. Us
 
 Inside a repo, start with the Orient step unless the invoking skill says to skip it: read [ORIENT.md](./ORIENT.md) and follow it before round 1.
 
+When resuming a Feature group, open the reply with `Resuming <active group>. Next available group: <name or none>.` Then ask the saved pending round. The user may answer it or switch to the named group.
+
 Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
 
 Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Then wait for the user's answers before the next round.
@@ -46,6 +48,8 @@ Finding _facts_ is your job, never the user's. When a frontier question needs a 
 
 When a decision needs a quick throwaway to judge, suggest `/prototype`.
 
+A question that needs a decision another Feature group has not settled is a **waiting question**. Record it, name the group it waits on and ask the rest of the frontier. For a multi-session decision or a linked Decision ticket, follow the log's [Wayfinder offer](INTERVIEW-LOG.md#wayfinder-offer).
+
 ## Interview log
 
 Keep an Interview log unless the invoking skill says to write none. It holds the current state, so a new session can resume from the file alone. Read [INTERVIEW-LOG.md](./INTERVIEW-LOG.md) before round 1, or when given a log path to resume. The Orient step creates the log; outside a repo, create it at the start of round 1. It covers the format, when to save, and where deferred decisions and off-topic ideas go.
@@ -59,6 +63,16 @@ Skip this section when the invoking skill says to write no Context docs. Otherwi
 The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed. Ask the user to confirm you have reached a shared understanding. After they confirm:
 
 1. Set the log's `Status:` to `done` and save it.
-2. If the concern came from a picked idea in an ideas file, flip that idea from `picked` to `interviewed`.
+2. For each pick in the finished Feature group, replace its bucket tag with `[interviewed]` in the linked ideas file. An older `[picked, interviewed]` tag also means the interview finished. Keep the rest of each line and clear that group's open questions in the map.
 
 Act on the result only after both steps.
+
+When only waiting questions remain, ask the user to confirm everything else instead. After they confirm, set `Status:` to `waiting`, keep the waiting questions in the log and in the map's open questions, and leave the picks `picked`. Tell the user that `/to-spec` can draft the spec now, and that resuming this group once the upstream group settles finishes the interview. Make no discovery-pass offer on this path; it waits for the `done` close.
+
+Hand off to spec after `interview-with-docs`, or after a direct `interview` when the user plans to write a spec from the saved log. Other callers resume their own workflow. At the spec handoff, offer one discovery pass when an answer or parked idea revealed a specific **unexplored need** that no pick or decision covers and the log has no `Discovery pass:` line:
+
+1. Add `Discovery pass: <need>` under `Status:` and save the log.
+2. Name the need in one line and offer one discovery pass with the command `/starterkit:brainstorm <log path> <need>` (Codex: `$starterkit:brainstorm` with the same arguments).
+3. Also give the `to-spec` command with the log path, for passing on the offer.
+
+Otherwise give only the `to-spec` command with the log path: `/starterkit:to-spec <log path>` (Codex: `$starterkit:to-spec`).

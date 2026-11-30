@@ -77,7 +77,7 @@ I kept upstream's folder layout and most skill names, so you can diff the two re
 
 ### New workflow skills
 
-- **brainstorm.** The interview narrows from its first question, which is the wrong mode when you don't know what you want yet. brainstorm offers 3 to 5 ideas per turn and saves them in an ideas file you can come back to. It ends with a list of picked ideas for the interview.
+- **brainstorm.** The interview narrows from its first question, which is the wrong mode when you don't know what you want yet. brainstorm walks through an idea, app or skill as its user would, pitches up to three overlooked needs per turn (strongest first, each with who, when, payoff and added work), and recommends what belongs in the first build. It saves them in an ideas file you can come back to and ends with a list of picked ideas for the interview.
 - **bootstrap-context.** A repo that never used these skills has no glossary and no architecture doc, so the interview has nothing to read. This skill writes those docs from the existing code. You correct its list of modules before it starts. It never overwrites a doc that already exists.
 - **review-spec.** The agent that wrote a spec can't see its own gaps. review-spec starts two fresh agents that never saw the interview. They report what to cut, what's missing and what contradicts itself, as one numbered list. You accept findings by number.
 - **rundown.** Upstream left me rereading tickets to work out the next command. rundown writes a checklist of copy-paste commands for the whole effort and prints the next unchecked one. It rebuilds the list from ticket status every time you run it, and the skills that change tickets (`to-tickets`, `wayfinder`, `builder`, `builder-spec`) refresh an existing generated checklist for you, so you stop rerunning it after every build.
@@ -164,7 +164,7 @@ Skills split by who can start them. **User-invoked** skills run only when you ty
 **User-invoked**
 
 - **[awesome-readme](./skills/productivity/awesome-readme/SKILL.md).** Write the root README for first-time visitors. Choose the focus and visuals in an interview, then optionally review a GitHub-style web preview.
-- **[brainstorm](./skills/productivity/brainstorm/SKILL.md).** 3 to 5 ideas per turn, saved in a resumable ideas file. Ends with a picked list and a pointer to the interview.
+- **[brainstorm](./skills/productivity/brainstorm/SKILL.md).** Walks through real use and pitches up to three overlooked needs per turn, with a first-build recommendation, saved in a resumable ideas file. Ends with a picked list and a pointer to the interview.
 - **[interview-me](./skills/productivity/interview-me/SKILL.md).** Get interviewed about a plan or design until every open decision is settled. Saves no files.
 - **[handoff](./skills/productivity/handoff/SKILL.md).** Compact the current conversation into a handoff document so another agent can continue.
 - **[larper](./skills/productivity/larper/SKILL.md).** Draft a LinkedIn post in chat about your repo or a personal milestone. Choose the reader, angle and optional attachment in a short interview.

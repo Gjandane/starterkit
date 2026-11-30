@@ -27,6 +27,29 @@ all_files() {
   fi | grep -Ev '(^|/)node_modules/' | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done | sort
 }
 
+# Pass stamp: a run that passed records a fingerprint of every file it read
+# (name and content) plus the check scripts. The next run on identical files
+# reports the pass without re-checking, so a manual run before a commit makes
+# the pre-commit hook's run instant. Any edit, new or deleted file breaks the
+# match. Only in a git checkout. CHECK_FRESH=1 forces a full run.
+STAMP=""; PRINT=""
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  STAMP="$(git rev-parse --path-format=absolute --git-path starterkit-check-pass 2>/dev/null)"
+  mapfile -t STAMP_FILES < <(all_files)
+  # --stdin-paths reads each path from the repo top, not the current folder.
+  PREFIX="$(git rev-parse --show-prefix)"
+  mapfile -t STAMP_HASHES < <(printf '%s\n' "${STAMP_FILES[@]}" | sed "s|^|$PREFIX|" | git hash-object --no-filters --stdin-paths 2>/dev/null)
+  # A file that failed to hash leaves the counts unequal: no fingerprint, full run.
+  if [ "${#STAMP_FILES[@]}" -gt 0 ] && [ "${#STAMP_HASHES[@]}" -eq "${#STAMP_FILES[@]}" ]; then
+    PRINT="$({ printf '%s\n' "$ROOT"; cat "$HERE/check.sh" "$HERE/list-skills.sh";
+      paste <(printf '%s\n' "${STAMP_FILES[@]}") <(printf '%s\n' "${STAMP_HASHES[@]}"); } | git hash-object --stdin)"
+  fi
+  if [ "${CHECK_FRESH:-0}" != 1 ] && [ -n "$PRINT" ] && [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$PRINT" ]; then
+    echo "all checks passed (no file changed since the last passing run; CHECK_FRESH=1 to re-run)"
+    exit 0
+  fi
+fi
+
 declare -A INVOKED # skill name -> user | model
 MANIFEST="$(cat .claude-plugin/plugin.json 2>/dev/null)"
 
@@ -119,5 +142,6 @@ while IFS= read -r f; do
   grep -Eqi 'matt[- ]?pocock|aihero' "$f" && fail "$f" "names the origin repo or author (matt pocock / aihero)"
 done < <(all_files)
 
-if [ "$FAILS" -gt 0 ]; then echo "$FAILS check(s) failed"; exit 1; fi
+if [ "$FAILS" -gt 0 ]; then echo "$FAILS check(s) failed"; [ -n "$STAMP" ] && rm -f "$STAMP"; exit 1; fi
+[ -n "$STAMP" ] && [ -n "$PRINT" ] && printf '%s\n' "$PRINT" > "$STAMP"
 echo "all checks passed"

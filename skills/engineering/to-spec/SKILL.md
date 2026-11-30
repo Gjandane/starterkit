@@ -10,7 +10,7 @@ Use the glossary's vocabulary throughout and respect ADRs in the area.
 
 ## Process
 
-1. Read the Interview log first: the path given, else the one in `.scratch/<effort>/interview-log.md` the user means (ask when several). When its `Status:` is `open`, stop: write nothing, tell the user to resume the interview.
+1. Read the Interview log first: the path given, else the one in `.scratch/<effort>/interview-log.md` the user means (ask when several). When its `Status:` is `open`, stop: write nothing, tell the user to resume the interview. When it is `waiting`, follow [Draft while waiting](#draft-while-waiting) in place of steps 4 to 6.
 
 2. Read the Orient reading path for the Modules the log names: glossary and Architecture doc in full, then only the ADRs and specs linked from those Modules. Fall back to the Spec index (`docs/specs/README.md`) for work not yet built. Facts found in the log stands in for code exploration.
 
@@ -22,6 +22,7 @@ Use the glossary's vocabulary throughout and respect ADRs in the area.
    - `NNNN` is the highest number in `docs/specs/` plus one, 4 digits, `0001` when empty. Slug is short kebab-case.
    - Header lines, in order: `Status: draft`, `Amends: <link>` or `Supersedes: <link>` (only when one applies), `Effort: .scratch/<effort>/`. Then a blank line and `# <Title>`.
    - Every Settled decision appears in the body. Never cite `D` numbers.
+   - For a Feature group log, name every member pick from `## Concern` in the Solution, each served by at least one user story.
    - For a sketchnote study set, read the approved outline linked from the log. Under `## Implementation Decisions`, record:
      - **Approved rules:** the set folder and its three rules files, each by repo-relative path: `style.json` and `principles.md` (drawing rules), `print.json` (print rules). They are the set's fixed copy, and the only rules a builder reads: a House style the log names is where they came from, so give its name without its path. Open all three; when one is missing, stop, write nothing and name it.
      - **Set choices:** paper, margins, any bleed or safe zone, density with its words per page, lettering, palette, and each colour role: its cue by the name in `style.json`, its meaning and its symbol.
@@ -29,6 +30,8 @@ Use the glossary's vocabulary throughout and respect ADRs in the area.
      - **Learning objectives:** each in study order with its number, study question, proposed drawing (including any planned images), must-see details and quoted source passages with their original locators. Keep open gaps outside the objectives.
    - Parked items become the Out of Scope list.
    - Implementation Decisions name Modules (as the Architecture doc names them) and their interfaces. Facts found lists files; translate each to its owning Module.
+   - When `.scratch/<effort>/spec-draft.md` exists, start from it: fold in the decisions settled since, then delete the draft once the spec is written.
+   - For a Feature group that depends on another group, add one Implementation Decision per upstream behaviour it uses: what the upstream group delivers, its spec or effort link, and which of this spec's behaviour needs it. The spec does not wait for the upstream build.
    - Copy each `Prerequisite` decision that names a Module into `## Prerequisites`, with its Module. A `Prerequisite` decision that names no Module goes to Implementation Decisions as a plain decision; tell the user in one line. Omit the section when no entry names a Module.
    - Use the template below.
 
@@ -41,6 +44,15 @@ Use the glossary's vocabulary throughout and respect ADRs in the area.
    Drop the trailing `Amends`/`Supersedes` part when none applies.
 
 6. End with this line, exactly: "Spec saved to `<path>`. Optional: run `/starterkit:review-spec <path>` in this session. Then run `/starterkit:to-tickets <path>`."
+
+## Draft while waiting
+
+A `waiting` log belongs to a Feature group whose remaining questions wait on another group. Draft its spec now, unnumbered, so the group's thinking is on paper:
+
+1. Write `.scratch/<effort>/spec-draft.md` from the template, as in step 4, with `Status: draft` and the `Effort:` line. Take no number and add no index line.
+2. After the template's sections, add `## Waiting on`: each waiting question, the group it waits on and the upstream log link. Write no decision for them anywhere else in the draft.
+3. For a multi-session upstream decision or a linked Decision ticket, follow the Interview log's [Wayfinder offer](../../productivity/interview/INTERVIEW-LOG.md#wayfinder-offer).
+4. End with this line, exactly: "Draft saved to `<path>`. Resume the interview once <group> settles, then run `/starterkit:to-spec <log path>` again to finalize."
 
 <spec-template>
 

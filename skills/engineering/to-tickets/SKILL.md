@@ -37,7 +37,11 @@ Break the work into **tracer bullet** tickets.
 
 </vertical-slice-rules>
 
+When the spec names a Feature group's picks, every pick is delivered by at least one ticket.
+
 Give each ticket its **blocking edges**: the other tickets that must complete before it can start. A ticket with no blockers can start immediately.
+
+**Upstream edges.** When the spec uses behaviour another Feature group delivers, read that group's Issues in its effort and find the one delivering each behaviour. Block each ticket that uses the behaviour on that Issue alone; a ticket that uses none of it gets no upstream blocker and can start before the upstream group ships. When no upstream Issue delivers the behaviour yet, say so in the quiz and keep the ticket's other edges.
 
 For a sketchnote study set (a spec with numbered Learning objectives and a set folder), draft its Issues by [STUDY-SET.md](STUDY-SET.md): one content Issue per objective, then one assembly Issue.
 
@@ -87,7 +91,7 @@ Overrides ride in the same reply; there is no separate Run metadata round. Itera
 
 Publish the approved tickets. **How** depends on the tracker `/setup-skills` configured; the tickets are the same either way, only the shape of the blocking edges and Run metadata changes:
 
-- **Local files** → write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` in dependency order (Prerequisites, then other blockers, first). Each file's "Blocked by" lists the numbers/titles it depends on. Use the local ticket template below: one ticket per file, never a single combined file.
+- **Local files** → write one file per ticket under `.scratch/<effort>/issues/<NN>-<slug>.md`, numbered from `01` in dependency order (Prerequisites, then other blockers, first). Each file's "Blocked by" lists the numbers/titles it depends on, and each upstream Issue by its path, `.scratch/<upstream effort>/issues/<NN>-<slug>.md`. Use the local ticket template below: one ticket per file, never a single combined file.
 - **A real issue tracker (GitHub, Linear, …)** → publish one issue per ticket in dependency order (Prerequisites, then other blockers, first) so each ticket's blocking edges can reference real identifiers. Use the platform's native blocking relationship where it has one; otherwise set each ticket's "Blocked by" to the blocking issues. If the source was an existing issue, make each ticket its sub-issue (tracker doc's operation). Apply the `ready-for-agent` triage label unless instructed otherwise; the tickets are agent-grabbable by construction. Run metadata, Verify included, lives in the issue body's `## Run` section; labels carry triage state only.
 
 Every ticket, on either tracker, names its Effort's Scratch folder on a `**Scratch:**` line, so a refresh finds the right `rundown.md`. The `<effort>` folder is the spec's `Effort:` header line, else the slug already used for the issues folder. Never ask the user for it.

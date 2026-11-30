@@ -21,7 +21,7 @@ Paths: the Context docs sit where `docs/agents/context-docs.md` says, else `GLOS
 
 A commit, range or diff from the user selects the commit form. Skip to step 3.
 
-Otherwise take the path from the user. Without one, list the folders in `.scratch/`, leaving out every `*-follow-ups/` folder (a follow-up tracker, not an effort): one folder is the effort, several means ask which, none means there is nothing to ship; say so and stop.
+Otherwise take the path from the user. Without one, list the folders in `.scratch/`, leaving out every `*-follow-ups/` folder (a follow-up tracker, not an effort) and every folder holding only `ideas.md` and any pending trial's prototype (a discovery map kept for unshipped groups or a pending trial): one folder is the effort, several means ask which, none means there is nothing to ship; say so and stop.
 
 On a real tracker, also take the parent issue: the reference the user gives, else the `## Parent` section of a ticket.
 
@@ -39,6 +39,7 @@ Read only these:
 - **Build notes.** Every ticket's `## Build notes` section (local), or its Build notes comment (tracker).
 - **Changed paths.** File names only, from the branch diff: `git diff --name-only $(git merge-base HEAD <default branch>)..HEAD`. In the commit form, from the named change: `git show --name-only <commit>`, `git diff --name-only <range>`, or the diff given.
 - **The Architecture doc**, in full.
+- **The discovery map**: `.scratch/<effort>/ideas.md`, else the ideas file the Interview log's `## Concern` links. Its `## Picked` section names this effort's Feature group, the one whose `Interview effort:` link points at this folder.
 - **Retro follow-ups**, on a local tracker: each file under `.scratch/retro-follow-ups/issues/` that `git status --porcelain --untracked-files=all` shows untracked or changed. Each is a finding the user accepted in `retro` for an owner out of reach, still uncommitted.
 - **Specs, ADRs and Interface files**, for the link check in step 4 and the ADR mismatches in step 5: every numbered spec in the specs folder, every ADR, and each Module's Interface file, read as `ARCHITECTURE-SCAN.md` Links says.
 - **The diff of a touched Module**, only where Build notes and changed paths leave a question about its `Interface`, `Uses` or a Flow (an export renamed in a file that kept its name, a call with no note). Read that Module's hunks, nothing wider. In the commit form there are no Build notes, so the diff of each touched Module settles `Interface`, `Uses` and Flows.
@@ -71,18 +72,18 @@ Done when every Module on the list has its six fields.
 Show, in one message:
 
 1. The Architecture doc edit as a diff, or the first Architecture doc in full.
-2. The other writes, one line each: the spec flip, its index line, the `superseded` flip and its index line (only with `Supersedes:`), the `Effort:` line removed, each retro follow-up committed by path, the effort folder deleted (or what is kept, see step 5).
+2. The other writes, one line each: the spec flip, its index line, the `superseded` flip and its index line (only with `Supersedes:`), the `Effort:` line removed, the discovery map's group entry marked shipped (with the new active group), each retro follow-up committed by path, the effort folder deleted (or what is kept, see step 5).
 
 Wait for one approval. The user approves, corrects (apply the correction, show the diff again, wait again), or stops. A stop ends the skill with nothing written. A first Architecture doc adds a fourth answer: ship without it, which keeps every other write and leaves the doc missing.
 
 ### 5. Parked ideas and ADR mismatches
 
-**Parked ideas.** Look at `.scratch/<effort>/ideas.md`. No file: skip this part and go to ADR mismatches.
+**Parked ideas.** Look at the discovery map from step 3. No map: skip this part and go to ADR mismatches.
 
-- **An idea is still `picked`** (not yet interviewed): ask nothing. The ideas file stays; the rest of the effort folder goes. Say so in one line in step 9.
-- **No idea is `picked`**: this is the ship that ends the ideas file. List its `parked` ideas, numbered, and ask which to carry forward (shorthand like "1 3" or "none"). With no `parked` ideas, skip the question.
+- **Keep the map** if another group has no `Shipped:` line, an ungrouped bucket line has the exact tag `[picked]`, or a `Pending trial:` entry exists. Read older tags according to [Interview completion](../../productivity/interview/SKILL.md#done). Keep the map even in this effort's folder. Skip the parked-ideas question and report the kept map in step 9.
+- **When the map can close**, collect every completed trial from its bucket lines for the ship commit, including rejected pitches. For each, keep the pitch title, trial question and user's verdict. List any `parked` ideas, numbered, and ask which to carry forward (shorthand like "1 3" or "none"). With no `parked` ideas, skip the question.
 
-Carried ideas go to a new effort: propose a slug and write `.scratch/<new-effort>/ideas.md` in the brainstorm shape, each carried idea as a `[picked]` line under `## Unsorted`, with its why. An idea always lands in an ideas file; ticket creation stays with `/to-tickets` after the interview. Ideas not carried are deleted with the folder.
+Carried ideas go to a new effort: propose a slug and write `.scratch/<new-effort>/ideas.md` in the brainstorm shape, each carried idea as a `[picked]` line under `## Unsorted`, with its why and any trial fields. An idea always lands in an ideas file; ticket creation stays with `/to-tickets` after the interview. Ideas not carried are deleted with the folder.
 
 **ADR mismatches.** Collect each Build note mismatch that involves an ADR, plus any code in the diff that contradicts an ADR read in step 3. No mismatch: skip this part. Otherwise list them, numbered, each with the ADR path and the code path, and ask once which to track for follow-up (shorthand like "1 2", "all" or "none"). The ADR stays as it is; it records what was decided then. Each accepted mismatch becomes one **Issue** in step 6. Declined ones go to the step 9 report.
 
@@ -95,17 +96,20 @@ Every edit, in the working tree:
 - Its index line in `docs/specs/README.md`: status word to `shipped`.
 - With `Supersedes:`: the superseded spec's `Status:` to `superseded`, and its index line likewise.
 - The new effort's ideas file, when step 5 carried ideas.
+- A kept discovery map: this group's entry keeps its `Picks:` line and has its `Interview effort:` and `Open questions:` lines replaced by `- Shipped: [<NNNN Title>](<spec path relative to the map>)`. When `Active group:` names this group, set it to the first unshipped group in map order.
 - One Issue per accepted ADR mismatch, in the owning Issue tracker through the tracker doc's create operation, outside the effort being cleaned. On a local tracker that is `.scratch/adr-follow-ups/issues/<NN>-<slug>.md` (next free number), never under this effort's folder, so step 7 leaves it. Status `needs-triage` (the role string from `docs/agents/triage-labels.md`). The body names the conflicting code path, links the ADR file, and states the decision and how the code differs, so a reader finds both after cleanup.
 
 These are the only Context doc writes (the Issues are tracker writes). ADRs and the glossary are read-only here, and any other missing Context doc stays missing.
 
 ### 7. Delete Scratch
 
-`git rm -r` the effort folder. When an idea is still `picked`, keep `ideas.md` and remove everything else in the folder.
+`git rm -r` the effort folder. When step 5 keeps the discovery map and it sits in this folder, keep `ideas.md` and any pending trial's prototype, and remove everything else in the folder. When step 5 ends the ideas file and the map sits in another folder, `git rm` that map too.
 
 ### 8. Commit
 
-One commit on the current branch, the branch the tickets were built on, before its PR merges. Stage only the files steps 6 and 7 wrote or deleted, including each new local Issue file, plus each retro follow-up from step 3, so the ship commit holds each accepted finding that Scratch's deletion would otherwise leave uncommitted. Message: `ship: <NNNN Title>`, or `ship: <short hash or range>` in the commit form.
+One commit on the current branch, the branch the tickets were built on, before its PR merges. Stage only the files steps 6 and 7 wrote or deleted, including each new local Issue file and a discovery map in another folder that step 6 edited or step 7 removed, plus each retro follow-up from step 3, so the ship commit holds each accepted finding that Scratch's deletion would otherwise leave uncommitted. Message: `ship: <NNNN Title>`, or `ship: <short hash or range>` in the commit form.
+
+When this ship ends the ideas file, include the trials collected in step 5 in the commit body, one line per pitch with its question and verdict.
 
 ### 9. Report
 
@@ -113,14 +117,14 @@ On a real tracker, first close the parent issue with a comment linking the spec 
 
 Then print, in order:
 
-1. The kept ideas file line, when step 5 kept it: "Kept `.scratch/<effort>/ideas.md`: it still holds a `picked` idea."
+1. The kept map line, when step 5 kept it: "Kept `<map path>`: it still holds unshipped groups. Next group: <name>."
 2. ADR mismatches: each accepted one with its Issue path or link; each declined one with the ADR path and the code path. Fixed by nobody here. A reversed decision takes a new ADR through an interview. Write "ADR mismatches: none" when there are none.
 3. Retro follow-ups: each committed Issue path. Write "Retro follow-ups: none" when there are none.
 4. Mismatches left out of the doc: each Build note mismatch the format gave no place, one line each. Write "Left out of the doc: none" when there are none.
 5. On a real tracker: "The PR is ready to mark for review."
 6. The next command, one line:
    - Carried ideas: `/interview-with-docs` on `.scratch/<new-effort>/ideas.md`.
-   - A kept ideas file: `/interview-with-docs` on `.scratch/<effort>/ideas.md`.
+   - A kept discovery map: `/starterkit:interview-with-docs <map path> <next group>` (Codex: `$starterkit:interview-with-docs` with the same arguments), for the first unshipped group in map order.
    - Otherwise: `/interview-with-docs` for the next piece of work.
 
 Done when the commit exists and the next command is printed.

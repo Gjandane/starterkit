@@ -36,6 +36,8 @@ Per ticket take: number, title, `Blocked by`, `Status`, `Type:` (wayfinder decis
 
 Derive each ticket's **Blocks**: the numbers of the tickets that list it in their `Blocked by`.
 
+An **upstream blocker** is a `Blocked by` entry in another effort (a path to its ticket on a local tracker). Read only its status. It prints by its path, plays no part in waves, and while it is not done its ticket's note reads "waits on <path>".
+
 A ticket is **done** when its Status is `resolved` or `done` (local) or the issue is closed (tracker). A ticket with a `Type:` line is a **decision ticket**; every other ticket is a **build ticket**.
 
 ### 3. Resolve harness, commands and model names
@@ -61,7 +63,7 @@ Sections in this order, which is the order the user runs them: each under a `##`
 ````
 
 - An empty `Blocked by` or `Blocks` prints `nothing`.
-- The note appears only for a ticket with Constraints (state them in a clause), a step only a human can do, a Where of `desktop` (say the plugin must be installed in the desktop app, see the README Install section), or a sketchnote content Issue ("Objective <N>, rules in `<set folder>`; cut a fresh worktree from `<base>` and merge its branch back before assembly", with the Base branch; when `git cat-file -e <base>:<set folder>/style.json` fails, the note ends "rules not committed on `<base>`" instead). A step with none of these has no note.
+- The note appears only for a ticket with Constraints (state them in a clause), an open upstream blocker, a step only a human can do, a Where of `desktop` (say the plugin must be installed in the desktop app, see the README Install section), or a sketchnote content Issue ("Objective <N>, rules in `<set folder>`; cut a fresh worktree from `<base>` and merge its branch back before assembly", with the Base branch; when `git cat-file -e <base>:<set folder>/style.json` fails, the note ends "rules not committed on `<base>`" instead). A step with none of these has no note.
 - The command goes in its own code block, one command per block.
 - A done step is `[x]`.
 - Only steps with a ticket tick automatically from its status. Spec steps still collapse to done once build tickets exist; Retro and Ship stay unchecked.
@@ -141,6 +143,6 @@ With no build tickets, write the heading and one placeholder line: "No tickets y
 
 ### 5. Print
 
-Print the Workspace folder, then the first unchecked step of the file, its command included, and the absolute path of the file. When that step sits under a launch block, print the launch block in its place. When every box is checked, say so.
+Print the Workspace folder, then the first unchecked step of the file that waits on no open upstream blocker, its command included, and the absolute path of the file. When every unchecked build step waits on one, print in its place each open upstream blocker's path, to finish in its own effort first. When that step sits under a launch block, print the launch block in its place. When every box is checked, say so.
 
 Done when the file is written and the next step or launch block is printed.
