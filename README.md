@@ -1,8 +1,34 @@
 # starterkit
 
-Agent skills for Claude Code that take a piece of work from idea to shipped commit. You get interview, spec, tickets, build, review and ship, plus a set of docs that carry what you decided from one piece of work to the next.
+Agent skills for Claude Code (and Codex) that take a piece of work from idea to shipped commit. You get interview, spec, tickets, build, review and ship, plus a set of docs that carry what you decided from one piece of work to the next.
 
 starterkit is a fork of [Matt Pocock's skills](https://github.com/mattpocock/skills) (v1.3.1, MIT). Most of the good ideas here are his. I changed the parts that kept breaking for me, and the [changes section](#what-changed-from-mattpocockskills-and-why) explains each one.
+
+## Why this fork
+
+Upstream works well for one piece of work in one session. My work spans many sessions in repos that already exist, and that is where it broke.
+
+| With upstream | What starterkit changed | What I get now |
+|---|---|---|
+| Every interview in an existing repo started cold | The interview reads the glossary and `ARCHITECTURE.md` before its first question. `bootstrap-context` writes those docs for an older repo | I stopped re-explaining the architecture at the start of each session |
+| A long interview died with its context window | `interview-log.md` saves decisions and open questions after every round | A fresh session picks up at the next question |
+| Specs sat in a scratch folder and got lost | Specs are numbered files in `docs/specs/` with an index. `ship` closes the effort in one commit and updates the architecture doc | A change to an old feature finds the spec and decisions behind it |
+| The agent that wrote a spec reviewed its own gaps | `review-spec` sends the draft to two fresh agents that never saw the interview | Missing cases and contradictions surface before any ticket exists |
+| I reread tickets to work out the next command | Tickets record model tier, effort, where to run and how to verify. `rundown` prints the next copy-paste command | There is always one next step, already typed out |
+| `implement` stopped at tests and code review, so nothing ran the ticket's own checks | `builder` runs the ticket's verify steps after code review. A failed step keeps the ticket open | A ticket closes only when its own checks pass |
+| Retro looked at one session and stopped at suggestions | `retro` reviews this session, an earlier build or several builds in parallel, then applies the fixes you pick at their source | A mistake that repeats across builds becomes a check |
+| Skills called Claude Code's `Skill` tool, and `AGENTS.md` was a symlink | Skills say "Load the X skill", and `AGENTS.md` is a real file | The same skills run in Codex and on Windows |
+
+## Built with itself
+
+I build starterkit with starterkit. [Spec 0004](./docs/specs/0004-bootstrap-and-retro.md) is a typical run, five days from spec to ship:
+
+1. **26 Nov.** The spec and 14 tickets, each with its verify steps.
+2. **26 to 30 Nov.** `builder` built the tickets one by one. Several verify steps drove a real skill run in both Claude Code and Codex, and a ticket stayed open until its run passed.
+3. **30 Nov.** `retro` over those builds found that the rundown checklist had carried Codex commands that lacked the `starterkit:` prefix, which Codex needs to find a plugin skill, from ticket 02 to ticket 14. The fix went into [`scripts/check.sh`](./scripts/check.sh), so the commit fails now instead of a reviewer having to remember.
+4. **30 Nov.** `ship` updated [`ARCHITECTURE.md`](./ARCHITECTURE.md) and marked the spec shipped, in one commit.
+
+The next feature starts from that architecture doc and the [spec index](./docs/specs/README.md), not from me explaining the repo again.
 
 ## Install
 
@@ -45,17 +71,23 @@ The main flow for a feature looks like this. The steps in brackets are optional.
 
 ## What changed from mattpocock/skills, and why
 
-I used the upstream skills on real repos for a while. They work well for one piece of work done in one session. They fell apart in two places. In an existing repo, every interview started from zero. And across sessions, nothing survived a closed context window. Almost every change below fixes one of those two problems.
+The [table above](#why-this-fork) is the short version. The workflow changes here fix one of two problems. In an existing repo, every interview started from zero. And across sessions, nothing survived a closed context window. A few new skills cover work outside code that I do in the same sessions.
 
 I kept upstream's folder layout and most skill names, so you can diff the two repos and see what moved.
 
-### New skills
+### New workflow skills
 
 - **brainstorm.** The interview narrows from its first question, which is the wrong mode when you don't know what you want yet. brainstorm offers 3 to 5 ideas per turn and saves them in an ideas file you can come back to. It ends with a list of picked ideas for the interview.
 - **bootstrap-context.** A repo that never used these skills has no glossary and no architecture doc, so the interview has nothing to read. This skill writes those docs from the existing code. You correct its list of modules before it starts. It never overwrites a doc that already exists.
 - **review-spec.** The agent that wrote a spec can't see its own gaps. review-spec starts two fresh agents that never saw the interview. They report what to cut, what's missing and what contradicts itself, as one numbered list. You accept findings by number.
 - **rundown.** Upstream left me rereading tickets to work out the next command. rundown writes a checklist of copy-paste commands for the whole effort and prints the next unchecked one. It rebuilds the list from ticket status every time you run it, and the skills that change tickets (`to-tickets`, `wayfinder`, `builder`, `builder-spec`) refresh an existing generated checklist for you, so you stop rerunning it after every build.
 - **ship.** Upstream had no step that closes a piece of work, so the docs drifted away from the code after every build. ship updates the architecture doc to match what was built, marks the spec as shipped and deletes the scratch folder. All of that lands in one commit, and it asks every question before it writes anything.
+
+### New skills outside the code flow
+
+- **awesome-readme and showcase-media.** awesome-readme agrees on a reader and a focus with you, drafts the root README and can show a GitHub-style preview before it writes. showcase-media finds or captures the screenshot, GIF or diagram, and the same file works in a README and a post.
+- **larper.** Drafts a LinkedIn post about a repo or a personal milestone, tuned to the reader you pick.
+- **sketchnotes and inking.** Plan and draw illustrated study notes as one print-ready PDF. inking renders each page and flags ink that crosses a label.
 
 ### Changed skills
 
@@ -66,6 +98,8 @@ I kept upstream's folder layout and most skill names, so you can diff the two re
 - **Specs are kept.** Upstream specs lived in a scratch folder and got lost. Now each spec is a numbered file in `docs/specs/` with an index, so a later change to an old feature can find the spec behind it.
 - **Tickets say how to run them.** Each ticket now records a model tier, an effort level, where to run it (CLI, desktop or cloud), the steps that verify it and its constraints. `rundown` turns those into commands.
 - **builder reads less and checks more.** It reads the ticket, the spec, the glossary, the architecture doc and the ADRs for the modules it touches, and nothing else. After code review it runs the ticket's verify steps. If one fails, the ticket stays open. It leaves build notes for `ship`.
+- **retro covers more than one session and applies its fixes.** Upstream reviewed one session and listed suggestions. Now retro has three modes: this session, one earlier build, or several builds. For several, it reviews each in parallel and merges the results into one report that cites its sources. Each fix you pick is applied at its source, and a new check has to fail on the original mistake before it counts. A fix it can't reach becomes an Issue for its owner.
+- **code-review sees new files.** Upstream diffed against a fixed point, which misses files git doesn't track yet. It now reads uncommitted changes and new files too, so `builder` can review before it commits.
 - **Works in Codex too.** Upstream told the agent to call Claude Code's `Skill` tool when one skill loads another, and Codex has no such tool. Those lines now say "Load the X skill". `AGENTS.md` was a symlink, which breaks on Windows, and is now a real file. I test mostly in Claude Code, so treat Codex support as less proven.
 
 ### Renamed skills
@@ -80,9 +114,13 @@ I kept upstream's folder layout and most skill names, so you can diff the two re
 | `ask-matt` | `guide` | It's a guide to this plugin, not Matt |
 | `setup-matt-pocock-skills` | `setup-skills` | Shorter, and this is a different plugin |
 
+### Unchanged
+
+`diagnosing-bugs`, `pr`, `prototype`, `research`, `wizard`, `teach`, `wait-what` and `writing-for-agents` match upstream v1.3.1 file for file.
+
 ### Removed
 
-- The `misc` and `deprecated` skill folders.
+- Upstream's `deprecated` skill folder.
 - Upstream's publishing setup (docs site pages, changesets, release workflow, issue templates). This is a smaller project and doesn't need them.
 
 ## Skill reference
