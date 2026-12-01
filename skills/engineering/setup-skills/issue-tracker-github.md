@@ -28,10 +28,11 @@ GitHub shares one number space across issues and PRs, so a bare `#42` may be eit
 
 ## Ticket template
 
-A ticket body holds the sections below. A `**Scratch:**` line opens the body, above every section and outside `## Run`. A `## Run` section carries the Run metadata; no label does.
+A ticket body holds the sections below. A `**Scratch:**` line opens the body, above every section and outside `## Run`, followed by a `**Spec:**` line when the ticket comes from a spec. A `## Run` section carries the Run metadata; no label does.
 
 ```markdown
 **Scratch:** .scratch/<effort>/
+**Spec:** `docs/specs/NNNN-<slug>.md`
 
 ## What to build
 

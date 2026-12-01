@@ -114,7 +114,7 @@ Print:
 - files written
 - files skipped (already present)
 - files deleted (migration only)
-- For a kept `issue-tracker.md`, print one comparison hint if it lacks `## Ticket template` or if a local Markdown tracker lacks guidance for blockers in another effort. Name the missing guidance and the matching seed so the user can compare them. An existing custom convention for cross-effort blockers counts.
+- For a kept `issue-tracker.md`, print one comparison hint if it lacks `## Ticket template`, if its ticket template lacks a `**Spec:**` line, or if a local Markdown tracker lacks guidance for blockers in another effort. Name the missing guidance and the matching seed so the user can compare them. An existing custom convention for cross-effort blockers counts.
 - one next-step line: when the repo has source and any Context doc checked in step 1 is missing, "run `bootstrap-context` to write the missing Context docs from the code"; otherwise "run `/interview-with-docs` to start"
 
 Editing `docs/agents/*.md` by hand is fine. Re-running fills only what is missing.

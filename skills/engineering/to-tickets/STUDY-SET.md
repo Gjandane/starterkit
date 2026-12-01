@@ -4,11 +4,9 @@ The Issues of a sketchnote study set. A builder opens one in a fresh worktree an
 
 ## Content Issue
 
-One per numbered Learning objective, in study order, with all of that objective's images and pages. Use the tracker's ticket template, with a `**Spec:**` line under `**Scratch:**` and, after the template's last section, these sections copied from the spec. `<set folder>` is the path the spec records:
+One per numbered Learning objective, in study order, with all of that objective's images and pages. Use the tracker's ticket template, its `**Spec:**` line included, and, after the template's last section, these sections copied from the spec. `<set folder>` is the path the spec records:
 
 ```markdown
-**Spec:** `<repo-relative spec path>`
-
 ## Learning objective
 
 Objective <N> of <total>: <what the learner can explain or do>

@@ -22,6 +22,7 @@ Issues for this repo live as markdown files in `.scratch/`. Specs are files in `
 **Status:** ready-for-agent
 
 **Scratch:** .scratch/<effort>/
+**Spec:** [NNNN <spec title>](../../../docs/specs/NNNN-<slug>.md) (only when the ticket comes from a spec)
 
 **Model tier:** standard
 **Effort:** medium

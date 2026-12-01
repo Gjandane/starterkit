@@ -98,6 +98,8 @@ Publish the approved tickets. **How** depends on the tracker `/setup-skills` con
 
 Every ticket, on either tracker, names its Effort's Scratch folder on a `**Scratch:**` line, so a refresh finds the right `rundown.md`. The `<effort>` folder is the spec's `Effort:` header line, else the slug already used for the issues folder. Never ask the user for it.
 
+When the source is a spec, every ticket also links it on a `**Spec:**` line under `**Scratch:**`, so `rundown` and `builder-spec` find the ticket's spec.
+
 Work the **frontier**: any ticket whose blockers are all done. For a purely linear chain that means top to bottom.
 
 Do NOT close or modify any parent issue.
@@ -113,6 +115,7 @@ Do NOT close or modify any parent issue.
 **Status:** ready-for-agent
 
 **Scratch:** .scratch/<effort>/
+**Spec:** [<spec number and title>](<spec path, relative to this ticket's folder>) (only when the source is a spec; omit otherwise)
 
 **Model tier:** standard
 **Effort:** medium
@@ -133,6 +136,7 @@ Do NOT close or modify any parent issue.
 <issue-template>
 
 **Scratch:** .scratch/<effort>/
+**Spec:** `<repo-relative spec path>` (only when the source is a spec; omit otherwise)
 
 ## Parent
 

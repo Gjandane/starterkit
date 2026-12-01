@@ -96,6 +96,14 @@ A build step on Claude Code:
   ```
 ````
 
+**Outside Git.** When Workspace is not in a Git working tree, every step that needs a branch or a worktree is **n/a**, with no checkbox and no command:
+
+- **Rules**: the wave bullet reads "The tickets of one wave do not block each other. Run them one at a time."
+- **Whole build**: where it would open Build, the line "Whole build n/a: Workspace is not in a Git working tree. Run one ticket at a time." takes its place and the "Or run one wave or one ticket at a time:" line.
+- **Launch block**: where one would open a wave, the line "Launch block n/a: Workspace is not in a Git working tree. Run its tickets one at a time." takes its place and the "Or one ticket at a time:" line.
+- **Waves**, in either harness: a wave with K of two or more tickets not done is headed "Wave N: K tickets, one at a time", and its Order line carries no "(parallel)" tag.
+- **Ship**: the line `- **Ship**: n/a, Workspace is not in a Git working tree.`, and its Order line reads "Ship (n/a)".
+
 **Header.** Keep title, harness and source as the first three lines, followed by Workspace, with no blank lines between them:
 
 ```markdown
@@ -154,24 +162,24 @@ In a decision-only effort, the `to-spec`, `review-spec` and `to-tickets` steps a
 
 When every spec step is ticked, collapse them to the line "Spec steps: done." When any was skipped, keep every spec step with its skip note instead.
 
-**Build.** When a build ticket that is not done and not a Prerequisite links the effort's spec, open with the **whole build**: the line "Build every open ticket of `<effort's spec>` in dependency order on one branch, in a fresh session (model `<heavy model>`):" and one code block with the `builder-spec` skill command and the effort's spec, nothing else on the line (`/starterkit:builder-spec docs/specs/0006-x.md` on Claude Code). It has no checkbox. Then the line "Or run one wave or one ticket at a time:" and the waves. Otherwise (no build ticket yet, every build ticket done, or none of them linking the effort's spec) leave out the whole build and that line: the section starts with the waves, or with the placeholder below when there is no build ticket.
+**Build.** When a build ticket that is not done and not a Prerequisite links the effort's spec, open with the **whole build**: the line "Build every open ticket of `<effort's spec>` in dependency order on one branch, in a fresh session (model `<heavy model>`):" and one code block with the `builder-spec` skill command and the effort's spec, nothing else on the line (`/starterkit:builder-spec docs/specs/0006-x.md` on Claude Code). It has no checkbox. Then the line "Or run one wave or one ticket at a time:" and the waves. Otherwise (no build ticket yet, every build ticket done, or none of them linking the effort's spec) leave out the whole build and that line: the section starts with the waves, or with the placeholder below when there is no build ticket. Outside a Git working tree, the whole build follows **Outside Git**.
 
 Compute waves from `Blocked by` over all build tickets, done or not, so a wave keeps its number across runs. Wave 1 is every ticket whose blockers are all Prerequisite tickets or none; wave N is every ticket whose blockers all sit in earlier waves. Within a wave, list every build step in number order, the done ones as `[x]`.
 
 The heading counts the wave's tickets that are not done: "Wave N: one session" for one, "Wave N: up to K sessions in parallel" for K of two or more. A wave whose tickets are all done collapses to one line: "Wave N: done (<ticket numbers>)."
 
-On Claude Code, a wave with two or more tickets not done opens with its **launch block**: the line "Paste this block into one session to run the whole wave:", then one code block built from [LAUNCH-BLOCK.md](LAUNCH-BLOCK.md). After it, the line "Or one ticket at a time:" and the wave's build steps. The launch block has no checkbox; the build steps carry them. On Codex a wave is its build steps alone.
+On Claude Code, a wave with two or more tickets not done opens with its **launch block**: the line "Paste this block into one session to run the whole wave:", then one code block built from [LAUNCH-BLOCK.md](LAUNCH-BLOCK.md). After it, the line "Or one ticket at a time:" and the wave's build steps. The launch block has no checkbox; the build steps carry them. On Codex a wave is its build steps alone. Outside a Git working tree, waves follow **Outside Git**.
 
 With no build tickets, write the heading and one placeholder line: "No tickets yet. Run `/rundown` again after `to-tickets`." Never invent build steps. In a decision-only effort, the heading holds one skipped step instead, with no command: `- [x] **Separate build**.` and the skip note.
 
 **Retro.** One step, the `retro` skill with no argument: `heavy`, note "run before clearing the last build session". Below it, with no checkbox, the line "Or later, from a fresh chat, name one or several earlier builds by Claude session ID, Codex chat link or ID, title, or transcript path (`builder-spec` lists one per ticket):" and one code block with the `retro` skill and the placeholder `<reference> <reference>`. In a decision-only effort, the builds are the `wayfinder` sessions of its decision tickets: the note reads "run before clearing the last `wayfinder` session", and the parenthesis "(one `wayfinder` session per decision ticket)".
 
-**Ship.** One step, the `ship` skill with the effort path: `standard`, `low`, tagged "fresh session". `[x]` when the spec's `Status:` is `shipped`. Outside a Git working tree, Ship is the line `- **Ship**: n/a, Workspace is not in a Git working tree.` with no checkbox and no command, and its Order line reads "Ship (n/a)".
+**Ship.** One step, the `ship` skill with the effort path: `standard`, `low`, tagged "fresh session". `[x]` when the spec's `Status:` is `shipped`. Outside a Git working tree, Ship follows **Outside Git**.
 
 ### 5. Print
 
 A guarded run that failed a guard prints nothing, the whole build included. Every other run, guarded or requested, prints as follows.
 
-Print the Workspace folder. When a step under Before you start is unchecked, print the first one, its command included, and the absolute path of the file, and stop. Otherwise, when a build ticket of the effort's spec is ready and the Interview log's `Status:` is not `open` or `waiting`, print the whole build's line and command as the next step, then the absolute path of the file, and stop. Otherwise print the first unchecked step of the file that waits on no open upstream blocker, its command included, and the absolute path of the file. When every unchecked build step waits on one, print in its place each open upstream blocker's path, to finish in its own effort first. When that step sits under a launch block, print the launch block in its place. When it is Interview, print its open questions with it. When every box is checked, say so.
+Print the Workspace folder. When a step under Before you start is unchecked, print the first one, its command included, and the absolute path of the file, and stop. Otherwise, when Workspace is in a Git working tree, a build ticket of the effort's spec is ready and the Interview log's `Status:` is not `open` or `waiting`, print the whole build's line and command as the next step, then the absolute path of the file, and stop. Otherwise print the first unchecked step of the file that waits on no open upstream blocker, its command included, and the absolute path of the file. When every unchecked build step waits on one, print in its place each open upstream blocker's path, to finish in its own effort first. When that step sits under a launch block, print the launch block in its place. When it is Interview, print its open questions with it. When every box is checked, say so.
 
 Done when the file is written and the next step or launch block is printed.
