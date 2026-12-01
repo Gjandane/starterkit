@@ -103,7 +103,7 @@ These are the only Context doc writes (the Issues are tracker writes). ADRs and 
 
 ### 7. Delete Scratch
 
-`git rm -r` the effort folder. When step 5 keeps the discovery map and it sits in this folder, keep `ideas.md` and any pending trial's prototype, and remove everything else in the folder. When step 5 ends the ideas file and the map sits in another folder, `git rm` that map too.
+`git rm -r` the effort folder, then delete the untracked files it leaves on disk (the ignored `rundown.md` among them). When step 5 keeps the discovery map and it sits in this folder, keep `ideas.md` and any pending trial's prototype, and remove everything else in the folder. When step 5 ends the ideas file and the map sits in another folder, `git rm` that map too.
 
 ### 8. Commit
 

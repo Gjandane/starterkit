@@ -41,6 +41,8 @@ When the spec names a Feature group's picks, every pick is delivered by at least
 
 Give each ticket its **blocking edges**: the other tickets that must complete before it can start. A ticket with no blockers can start immediately.
 
+**Shared files.** Tickets with no edge between them may be built at the same time, each blind to the others' work. When two such tickets would change the same file, give one rule or definition a single owner: block one ticket on the other, or keep the shared piece in one ticket and name that ticket in the other's Constraints.
+
 **Upstream edges.** When the spec uses behaviour another Feature group delivers, read that group's Issues in its effort and find the one delivering each behaviour. Block each ticket that uses the behaviour on that Issue alone; a ticket that uses none of it gets no upstream blocker and can start before the upstream group ships. When no upstream Issue delivers the behaviour yet, say so in the quiz and keep the ticket's other edges.
 
 For a sketchnote study set (a spec with numbered Learning objectives and a set folder), draft its Issues by [STUDY-SET.md](STUDY-SET.md): one content Issue per objective, then one assembly Issue.

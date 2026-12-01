@@ -7,7 +7,7 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-DRIVE="$HERE/drive-codex.sh"
+DRIVE="${DRIVE:-$HERE/drive-codex.sh}"
 BASE="$(mktemp -d)"
 trap 'rm -rf "$BASE"' EXIT
 # A stand-in user Codex home, and private homes kept inside the temp folder.
@@ -107,5 +107,55 @@ grep -qF "! error stream reconnecting" <<<"$out" || fail retry "recoverable erro
 # A resume whose events carry no thread id still prints the chat id it was given.
 out="$(FAKE_NOTHREAD=1 CODEX_CLI="$FAKE" bash "$DRIVE" "$W" "again" t-123 2>&1)"
 [ "$(tail -n 1 <<<"$out")" = "chat: t-123" ] || fail resume-id "last line: $(tail -n 1 <<<"$out")"
+
+# NO_GIT=1 keeps a fixture outside Git on start and on every resume, even one that omits it.
+outside_git() { [ ! -e "$1/.git" ] && ! git -C "$1" rev-parse --is-inside-work-tree >/dev/null 2>&1; }
+N="$BASE/nogit"; : >"$CALLS"
+out="$(NO_GIT=1 CODEX_CLI="$FAKE" bash "$DRIVE" "$N" "remember" 2>&1)"; code=$?
+[ $code = 0 ] || fail nogit "exit $code: $out"
+[ "$(tail -n 1 <<<"$out")" = "chat: t-123" ] || fail nogit "last line is not the chat id: $(tail -n 1 <<<"$out")"
+outside_git "$N" || fail nogit "start turn put the fixture in Git"
+nohome="$(sed -n 's/^home=\([^ ]*\) .*/\1/p' "$CALLS" | head -n 1)"
+: >"$CALLS"
+out="$(NO_GIT=1 CODEX_CLI="$FAKE" bash "$DRIVE" "$N" "recall" t-123 2>&1)"; code=$?
+[ $code = 0 ] || fail nogit-resume "exit $code: $out"
+grep -q 'args=exec resume .*t-123 recall' "$CALLS" || fail nogit-resume "did not resume the id: $(cat "$CALLS")"
+[ "$(sed -n 's/^home=\([^ ]*\) .*/\1/p' "$CALLS" | head -n 1)" = "$nohome" ] || fail nogit-resume "resume used another CODEX_HOME"
+outside_git "$N" || fail nogit-resume "resume turn put the fixture in Git"
+out="$(CODEX_CLI="$FAKE" bash "$DRIVE" "$N" "recall again" t-123 2>&1)"; code=$?
+[ $code = 0 ] || fail nogit-sticky "exit $code: $out"
+outside_git "$N" || fail nogit-sticky "a resume without NO_GIT put the fixture in Git"
+
+# NO_GIT=1 refuses a folder that is already in Git, before the CLI runs.
+: >"$CALLS"
+out="$(NO_GIT=1 CODEX_CLI="$FAKE" bash "$DRIVE" "$W" "hi" 2>&1)"; code=$?
+[ $code = 1 ] || fail nogit-repo "exit $code, want 1"
+grep -qF "FAIL NO_GIT" <<<"$out" || fail nogit-repo "no refusal line: $out"
+grep -q 'args=exec' "$CALLS" && fail nogit-repo "ran the CLI in a Git fixture"
+
+# A second turn waits while another holds the machine-wide turn lock, then takes it.
+LOCKDIR="$DRIVE_HOMES/turn.lock"
+sleep 4 & HOLD=$!
+mkdir -p "$LOCKDIR" && echo "$HOLD" >"$LOCKDIR/pid"
+start=$(date +%s)
+out="$(CODEX_CLI="$FAKE" bash "$DRIVE" "$W" "locked" 2>&1)"; code=$?
+waited=$(( $(date +%s) - start ))
+[ $code = 0 ] || fail lock "exit $code: $out"
+grep -qF "waiting for another drive-codex turn" <<<"$out" || fail lock "no waiting line: $out"
+[ $waited -ge 3 ] || fail lock "ran after ${waited}s, before the holder finished"
+[ ! -e "$LOCKDIR" ] || fail lock "lock left behind"
+wait "$HOLD" 2>/dev/null
+
+# A lock whose holder has exited is stale: taken over without waiting.
+DEAD="$(bash -c 'echo $$')"
+mkdir -p "$LOCKDIR" && echo "$DEAD" >"$LOCKDIR/pid"
+out="$(CODEX_CLI="$FAKE" bash "$DRIVE" "$W" "stale" 2>&1)"; code=$?
+[ $code = 0 ] || fail stale-lock "exit $code: $out"
+grep -qF "waiting for" <<<"$out" && fail stale-lock "waited on a dead holder: $out"
+[ ! -e "$LOCKDIR" ] || fail stale-lock "lock left behind"
+
+# A builder prompt on the default sandbox gets the sandbox note.
+out="$(CODEX_CLI="$FAKE" bash "$DRIVE" "$W" 'run $starterkit:builder-spec docs/specs/x.md' 2>&1)"
+grep -qF "note: builder and builder-spec need SANDBOX=danger-full-access" <<<"$out" || fail sandbox-note "no note: $out"
 
 [ $FAILS = 0 ] && echo "ok drive-codex" || exit 1

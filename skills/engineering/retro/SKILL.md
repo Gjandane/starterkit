@@ -50,7 +50,7 @@ The user has asked for a **retrospective**. You find improvements to the coding 
 
    Done when every candidate carries its citations and its destination, and, with several records, every observation sits in one finding and the coverage line is written.
 
-6. **Pick.** List the candidates by number, each with its destination, reason and reach, and ask once which to apply (shorthand like "1 3", "all" or "none"). The user may name another destination for a pick. Write nothing before the answer. Unpicked candidates stay in the report. Done when the user has answered.
+6. **Pick.** List the candidates by number, each with its destination, reason and reach, and ask once which to apply (shorthand like "1 3", "all" or "none"). The user may name another destination for a pick. Write nothing before the answer. Unpicked candidates stay in the report. On "none", go to step 8. Done when the user has answered.
 
 7. **Hand off** each pick to its owner, one at a time.
 
@@ -65,6 +65,22 @@ The user has asked for a **retrospective**. You find improvements to the coding 
    A lesson goes into the check, skill, template or doc that the step needing it already reads, leaving `AGENTS.md`, `CLAUDE.md` and the block `setup-skills` writes into them as they were: those load into every session. Changes stay uncommitted for the user to review; `ship` commits a local follow-up Issue with its effort.
 
    Done when every pick is applied or filed and every new check has failed on the original case and passed on the fixed code. Report each pick's changed paths or Issue, and for a fix at a shared source, the reproduction case to run in a fresh project that loads the updated source.
+
+8. **Mark the effort.** The review is now **finished**. Each selected build belongs to an **effort**: the folder named by the `**Scratch:**` line of the ticket its record gave to `builder` or `builder-spec`, or the ticket or map its record gave to `wayfinder`; for a local ticket with no such line, the effort folder containing its `issues/` folder. Resolve the path from the build's working folder. A build whose record names no ticket marks no effort. For each effort, read its tickets through the operations in `docs/agents/issue-tracker.md` at the git root. A ticket is **done** when its Status is `resolved` or `done` (local) or the issue is closed (tracker). A ticket with a `Type:` line is a **decision ticket**; every other ticket is a **build ticket**. Take the first case that fits:
+
+   - **Shipped** (the effort folder is gone, because `ship` deleted it): write no marker and leave the folder deleted. Nothing reads a marker after Ship.
+   - **Decision-only** (the effort is **decision-only** by the rule in the `rundown` skill's step 2, both skip sources present): write the completion marker below. Its decision tickets delivered the work, so the review counts without a separate build.
+   - **No build ticket** (none exists yet, as before `to-tickets`): write no marker.
+   - **Mid-build** (any build ticket open): write no marker. The effort's Retro step stays open for a review after its last build. An earlier marker goes stale once a ticket changes after it (`rundown` reads it as not current), and finishing the rebuild never revives it. The same holds for a decision-only effort whose decision ticket reopens. A ticket `builder-spec` stopped stays open too, so its effort stays mid-build until that ticket is built and resolved and a later review finishes.
+   - **After the last build** (every build ticket done): write the **completion marker** `.scratch/<effort>/retro-done.md`, replacing any earlier one. `rundown` reads it to tick the effort's Retro step.
+
+     ```markdown
+     # Retro done: <effort>
+     Finished: <YYYY-MM-DD>
+     Sessions: <each selected reference, or this session's ID>
+     ```
+
+   Done when every effort of the selected builds has a marker or is named with the case that left it unmarked: shipped, no build ticket, or mid-build with its open tickets. Report each marker path, or each unmarked effort and its case.
 
 ## Reference
 

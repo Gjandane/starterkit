@@ -5,3 +5,4 @@
 - 0003 [Sketchnotes variety](0003-sketchnotes-variety.md), shipped: Compare three fresh Looks or reuse a familiar Look in a layout suited to the passage. Amends [0001 Sketchnotes](0001-sketchnotes.md) and [0002 Sketchnotes house style](0002-sketchnotes-house-style.md)
 - 0004 [Architecture docs and cross-session retrospectives](0004-bootstrap-and-retro.md), shipped: Maintain module maps through ship and carry accepted retro fixes into future projects.
 - 0005 [Brainstorm discovery](0005-brainstorm-discovery.md), shipped: Pitch overlooked user needs and carry each selected Feature group through interview, spec, and build Issues.
+- 0006 [Rundown orchestration](0006-rundown-orchestration.md), shipped: Refresh remaining steps from effort records and launch all ready build work with one command. Amends [0004 Architecture docs and cross-session retrospectives](0004-bootstrap-and-retro.md)

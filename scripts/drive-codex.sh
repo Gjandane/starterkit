@@ -7,10 +7,18 @@
 #   workdir  scratch folder outside this repo, as /c/... or C:/...; made if missing
 #   chat-id  resume that chat (the last line of the previous turn)
 # A skill is invoked as $<plugin>:<skill> in the prompt, e.g. $starterkit:guide.
+# One turn at a time per machine: parallel Codex turns stall on Windows, so a
+# second run waits for the first.
 # Env: MODEL (default gpt-6.1-sol, the standard tier), SANDBOX (default
-#   workspace-write), CODEX_CLI (the Codex binary; else the one inside the
-#   Codex desktop app), DRIVE_HOMES (where private Codex homes live).
+#   workspace-write, which keeps .git read-only: a prompt running builder or
+#   builder-spec, which commit and cut worktrees, needs danger-full-access;
+#   auto mode refuses that, so hand such a run's command to the user), CODEX_CLI (the Codex binary; else the one inside the
+#   Codex desktop app), DRIVE_HOMES (where private Codex homes live), NO_GIT
+#   (1 on the first turn keeps the workdir outside Git on every turn; the
+#   workdir must not already sit in a Git working tree).
 # Each turn's raw --json events are kept in <workdir>/.drive/ for later checks.
+# Every turn loads this checkout's skills as they are on disk, uncommitted edits
+# included: edit a skill under test only after its last driven turn.
 #
 # The run never touches the user's Codex config or installed plugins: each
 # workdir gets a private CODEX_HOME (one per workdir, so a resume finds its
@@ -55,8 +63,16 @@ PY=""; for c in python3 python; do "$c" -c "" >/dev/null 2>&1 && { PY="$c"; brea
 
 mkdir -p "$WORK" || exit 1
 WORK="$(cd "$WORK" && pwd)"
-[ -d "$WORK/.git" ] || git -C "$WORK" init -q
-grep -qxF ".drive/" "$WORK/.git/info/exclude" 2>/dev/null || echo ".drive/" >>"$WORK/.git/info/exclude"
+# A fixture started with NO_GIT=1 stays outside Git on every later turn, flag or not.
+if [ "${NO_GIT:-}" = 1 ] && [ ! -f "$WORK/.drive/no-git" ]; then
+  git -C "$WORK" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
+    && { echo "FAIL NO_GIT=1 but $WORK is already inside a Git working tree"; exit 1; }
+  mkdir -p "$WORK/.drive" && : >"$WORK/.drive/no-git"
+fi
+if [ ! -f "$WORK/.drive/no-git" ]; then
+  [ -d "$WORK/.git" ] || git -C "$WORK" init -q
+  grep -qxF ".drive/" "$WORK/.git/info/exclude" 2>/dev/null || echo ".drive/" >>"$WORK/.git/info/exclude"
+fi
 mkdir -p "$WORK/.drive"
 STAMP="$(date +%Y%m%d-%H%M%S)"; LOG="$WORK/.drive/turn-$STAMP.jsonl"; ERR="$WORK/.drive/turn-$STAMP.stderr"
 
@@ -65,6 +81,18 @@ USER_HOME="$(unix "${CODEX_HOME:-$HOME/.codex}")"
 HOMES="$(unix "${DRIVE_HOMES:-${TMPDIR:-/tmp}/starterkit-drive-codex}")"
 PRIVATE_HOME="$HOMES/$(printf '%s' "$WORK" | cksum | cut -d' ' -f1)"
 mkdir -p "$PRIVATE_HOME" || exit 1
+
+# Machine-wide turn lock (a directory, so taking it is atomic). A lock whose
+# holder has exited is stale and taken over.
+LOCK="$HOMES/turn.lock"; SAID=""
+until mkdir "$LOCK" 2>/dev/null; do
+  HOLDER="$(cat "$LOCK/pid" 2>/dev/null)"
+  if [ -n "$HOLDER" ] && ! kill -0 "$HOLDER" 2>/dev/null; then rm -rf "$LOCK"; continue; fi
+  [ -n "$SAID" ] || { echo "waiting for another drive-codex turn (pid ${HOLDER:-unknown}) to finish"; SAID=1; }
+  sleep 2
+done
+echo $$ >"$LOCK/pid"
+trap 'rm -rf "$LOCK"' EXIT
 manifest_name() { "$PY" -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["name"])' "$(native "$1")"; }
 PLUGIN="$(manifest_name "$ROOT/.claude-plugin/plugin.json")" || { echo "FAIL cannot read $ROOT/.claude-plugin/plugin.json"; exit 1; }
 MARKET="$(manifest_name "$ROOT/.claude-plugin/marketplace.json")" || { echo "FAIL cannot read $ROOT/.claude-plugin/marketplace.json"; exit 1; }
@@ -81,6 +109,9 @@ export CODEX_HOME="$(native "$PRIVATE_HOME")"
 AUTH_IN=""
 if [ -f "$USER_HOME/auth.json" ]; then cp "$USER_HOME/auth.json" "$PRIVATE_HOME/auth.json"; AUTH_IN="$(cksum <"$PRIVATE_HOME/auth.json")"; fi
 
+case "$PROMPT" in *starterkit:builder*)
+  [ -n "${SANDBOX:-}" ] || echo "note: builder and builder-spec need SANDBOX=danger-full-access to commit and cut worktrees" ;;
+esac
 ARGS=(--json --skip-git-repo-check -m "${MODEL:-gpt-6.1-sol}" -c "sandbox_mode=\"${SANDBOX:-workspace-write}\"")
 if [ -n "$CHAT" ]; then ARGS=(exec resume "${ARGS[@]}" "$CHAT" "$PROMPT")
 else ARGS=(exec "${ARGS[@]}" -C "$(native "$WORK")" "$PROMPT"); fi

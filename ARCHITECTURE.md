@@ -4,7 +4,7 @@ Starterkit is a library of agent skills that takes work from an idea through imp
 
 Kind of repo: library (a Claude Code plugin with Codex metadata). ADRs: `.agents/adr/` (new ones go to `docs/adr/`). Specs: [docs/specs/README.md](docs/specs/README.md). Terms: [GLOSSARY.md](GLOSSARY.md).
 
-Last updated: 0005 Brainstorm discovery
+Last updated: 0006 Rundown orchestration
 
 ## Shape
 
@@ -32,7 +32,7 @@ The manifest ships 35 skills (engineering, productivity). Claude Code runs `/sta
 - Interface: `setup-skills` previews config changes and writes the local tracker doc (cross-effort `Blocked by:`); `bootstrap-context` shows drafts and resumes against current source; `guide` answers in chat with one next command and the Flow map, including Feature groups and dependent groups.
 - Uses: domain-modeling
 - ADRs: [0001 Explicit setup pointer only for hard dependencies](.agents/adr/0001-explicit-setup-pointer-only-for-hard-dependencies.md)
-- Specs: [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0003 Sketchnotes variety](docs/specs/0003-sketchnotes-variety.md), amends 0001 and 0002, [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md)
+- Specs: [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0003 Sketchnotes variety](docs/specs/0003-sketchnotes-variety.md), amends 0001 and 0002, [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004
 
 ### Ideas and interviews
 
@@ -41,7 +41,7 @@ The manifest ships 35 skills (engineering, productivity). Claude Code runs `/sta
 - Interface: `brainstorm` keeps `ideas.md` (walkthrough, ranked pitches, Feature groups, trials; `FEATURE-GROUPS.md`, `PRE-SPEC-PASS.md`); `interview` owns the loop, log (`done` or `waiting`) and `ORIENT.md` reading path; `interview-with-docs` records terms and ADRs; `interview-me` runs without a log.
 - Uses: brainstorm uses prototype; interview-me and interview-with-docs use interview; interview-with-docs uses domain-modeling
 - ADRs: none
-- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0003 Sketchnotes variety](docs/specs/0003-sketchnotes-variety.md), amends 0001 and 0002, [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md)
+- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0003 Sketchnotes variety](docs/specs/0003-sketchnotes-variety.md), amends 0001 and 0002, [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004
 
 ### Architecture and domain modeling
 
@@ -59,25 +59,25 @@ The manifest ships 35 skills (engineering, productivity). Claude Code runs `/sta
 - Interface: `to-spec` writes spec and index line, or `spec-draft.md` with `## Waiting on` for a waiting log; `review-spec` returns one numbered list and can reopen the log.
 - Uses: none
 - ADRs: [0001 Explicit setup pointer only for hard dependencies](.agents/adr/0001-explicit-setup-pointer-only-for-hard-dependencies.md)
-- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md)
+- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004
 
 ### Issue planning
 
-- Does: triages Issues, maps Decision tickets, publishes ordered Issues, keeps the effort's checklist.
+- Does: triages Issues, maps Decision tickets, publishes ordered Issues, keeps the effort's checklist from Issue status and effort records.
 - Lives in: `skills/engineering/triage/`, `skills/engineering/wayfinder/`, `skills/engineering/to-tickets/`, `skills/engineering/rundown/`
-- Interface: `triage` applies roles; `wayfinder` works a map and links waiting questions to Decision tickets; `to-tickets` publishes Issues with upstream edges to other efforts; `rundown` rebuilds the checklist, keeps upstream blockers outside the waves, printing commands in each harness's syntax and the Retro step with both review forms.
+- Interface: `triage` applies roles; `wayfinder` works a map, links waiting questions to Decision tickets, reports a complete map; `to-tickets` publishes Issues with upstream edges to other efforts and one owner per shared file; `rundown` rebuilds the checklist from Issue status, the Interview log, the spec's `Status:` and `Reviewed:` lines and `retro-done.md`, recognizes a decision-only effort, shows Ship `n/a` outside Git, prints the whole-build `builder-spec` command as next action with wave and single-Issue commands kept, keeps upstream blockers outside the waves, in each harness's syntax.
 - Uses: triage uses interview, domain-modeling; wayfinder uses research, prototype, rundown; to-tickets uses rundown
 - ADRs: [0001 Explicit setup pointer only for hard dependencies](.agents/adr/0001-explicit-setup-pointer-only-for-hard-dependencies.md)
-- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md)
+- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004
 
 ### Building
 
-- Does: builds one Issue or all unblocked Issues of a spec; records verified work as Build notes.
+- Does: builds one Issue or all ready Issues of a spec in dependency order; records verified work as Build notes.
 - Lives in: `skills/engineering/builder/`, `skills/engineering/builder-spec/`, `skills/engineering/tdd/`
-- Interface: `builder` takes an Issue or description and ends with a one-line retro offer; `builder-spec` runs implementer sub-agents on one branch and lists a retro reference per build; `tdd`.
+- Interface: `builder` takes an Issue or description, stops with the user's command on a refused permission, ends with a one-line retro offer; `builder-spec` selects Issues by their `**Spec:**` link, runs implementer sub-agents on one branch, merges one at a time, holds an Issue on an open upstream blocker, reports stopped Issues with the rerun command (a rerun re-merges a kept verified branch), lists a retro reference per build; `tdd`.
 - Uses: builders use tdd, code-review, rundown; tdd uses codebase-design
 - ADRs: [0001 Explicit setup pointer only for hard dependencies](.agents/adr/0001-explicit-setup-pointer-only-for-hard-dependencies.md)
-- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md)
+- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004
 
 ### Investigation
 
@@ -92,10 +92,10 @@ The manifest ships 35 skills (engineering, productivity). Claude Code runs `/sta
 
 - Does: reviews changes, drafts PR bodies, closes an effort against the docs, reviews finished builds.
 - Lives in: `skills/engineering/code-review/`, `skills/engineering/pr/`, `skills/engineering/ship/`, `skills/engineering/retro/`
-- Interface: `code-review` Standards and Spec axes; `pr`; `ship` (effort form, commit form, first Architecture doc, ADR-mismatch Issues, retro follow-ups, discovery map kept until its last group ships); `retro` (this session, one earlier build, several builds; hands each pick to its owner).
+- Interface: `code-review` Standards and Spec axes; `pr`; `ship` (effort form, commit form, first Architecture doc, ADR-mismatch Issues, retro follow-ups, discovery map kept until its last group ships, untracked Scratch removed); `retro` (this session, one earlier build, several builds; hands each pick to its owner; writes `retro-done.md` after the last build, current only while newer than its tickets).
 - Uses: ship uses domain-modeling; retro uses writing-for-agents
 - ADRs: none
-- Specs: [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md)
+- Specs: [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004
 
 ### Sketchnotes
 
@@ -137,10 +137,10 @@ The manifest ships 35 skills (engineering, productivity). Claude Code runs `/sta
 
 - Does: registers skills, checks structure, drives real skill runs in both harnesses, seeds fixture projects.
 - Lives in: `.claude-plugin/`, `scripts/`
-- Interface: `plugin.json`, `marketplace.json`; `check.sh` (pass stamp, `CHECK_FRESH=1`), `load-test.sh`, `list-skills.sh`, `drive-skill.sh`, `drive-codex.sh`, `seed-fixture.sh` (`single|multi|shipped|index-only`)
+- Interface: `plugin.json`, `marketplace.json`; `check.sh` (pass stamp, `CHECK_FRESH=1`), `load-test.sh`, `list-skills.sh`, `drive-skill.sh`, `drive-codex.sh` (`NO_GIT=1`: fixture outside Git), `test-drive-codex.sh`, `seed-fixture.sh` (`single|multi|shipped|index-only`)
 - Uses: none
 - ADRs: none
-- Specs: [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md)
+- Specs: [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004
 
 ## Flows
 
@@ -166,6 +166,7 @@ The manifest ships 35 skills (engineering, productivity). Claude Code runs `/sta
 1. `retro` resolves one or several references (session ID, chat, transcript) to records and starts one reviewer per record.
 2. It ranks findings and hands each pick to its owner; an out-of-reach pick becomes a `needs-triage` Issue.
 3. `ship` commits uncommitted retro follow-ups on a local tracker.
+4. After the last build, `retro` writes `retro-done.md`; `rundown` ticks Retro from it until a ticket changes again.
 
 ## Rules across modules
 

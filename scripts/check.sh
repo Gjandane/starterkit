@@ -118,9 +118,12 @@ for f in "${TEXT[@]}"; do
   # implement, implement-spec) and no word built on grill (Grill log, grilled).
   # "implement" is an ordinary verb, so only its skill-name forms count:
   # backticked, after / or : (slash command, path), or as a frontmatter name.
+  # "grill" after a hyphen is part of another name (muji-grill-plate), not ours.
   # README.md is exempt: its changes section maps old names to new ones.
+  # Scratch tickets are records and may quote a project name that contains one.
   [ "$f" = README.md ] && continue
-  old=$(grep -oEi '\bgrill[a-z-]*|\bimplement-spec\b|`implement`|[/:]implement\b|^name: implement\r?$' "$f" | sort -u | tr '\n' ' ')
+  case "$f" in .scratch/*) continue ;; esac
+  old=$(grep -oEi '(^|[^a-z-])grill[a-z-]*|\bimplement-spec\b|`implement`|[/:]implement\b|^name: implement\r?$' "$f" | sed -E 's/^[^a-z/:`]//I' | sort -u | tr '\n' ' ')
   [ -n "$old" ] && fail "$f" "uses a renamed skill's old name: $old(now interview, interview-me, interview-with-docs, builder, builder-spec)"
 done
 
