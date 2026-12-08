@@ -58,14 +58,14 @@ Give each ticket its Run metadata by the rules below.
 - **Model tier**: `heavy`, `standard` or `light`. Default `standard`. `heavy` when the ticket touches a Module boundary, creates an interface other tickets depend on, or is hard to undo. `light` for mechanical work. Record the tier only, never a model name.
 - **Effort**: `low`, `medium` or `high`. Default `medium`. `high` when the acceptance criteria leave design open, `low` when they fully specify the work.
 - **Where**: `desktop`, `cli` or `cloud`, the least-capable place that works. `desktop` only when Verify needs the browser (the plugin must then be installed in the Claude desktop app, since `--plugin-dir` is CLI only), `cloud` only when the ticket is safe to run unattended, otherwise `cli`.
-- **Verify**: the steps that show the ticket works, each one a thing to run or check. Verify sits apart from the acceptance criteria: criteria say what must be true, Verify says how to see it.
+- **Verify**: the steps that show the ticket works, each one a thing to run or check. A step may cite `.claude/skills/verify-<app>/features/<feature>.md` when that Verify skill exists. Verify sits apart from the acceptance criteria: criteria say what must be true, Verify says how to see it.
 - **Constraints** (optional): limits the builder must respect that the criteria do not state.
 
 </run-metadata>
 
 **Every Verify step runs somewhere.** `Where` names the harness surface; the **environment** is what the step runs against (a test command, a dev server, a deploy target, seeded data, a device). For each Verify step, find that environment in the repo: scripts, config files, README, deploy config. A step with an environment it can run against passes. A step whose environment the repo cannot provide (a UI that only runs once deployed, a seeded database nothing seeds, a device with no emulator) has a **missing environment**. Collect each one per ticket.
 
-A missing environment becomes a proposed **environment ticket**: a ticket that sets it up, numbered before the tickets it serves and listed in the blockers of every ticket whose Verify needs it. Its own Verify shows the environment up (the server answers, the deploy loads). Do not mark it `Prerequisite` until the user approves it in the quiz.
+A missing environment becomes a proposed **environment ticket**: a ticket that sets it up, numbered before the tickets it serves and listed in the blockers of every ticket whose Verify needs it. Its own Verify shows the environment up (the server answers, the deploy loads), or reads "the Doctor of `verify-<app>` passes" when that App's Verify skill exists. Do not mark it `Prerequisite` until the user approves it in the quiz.
 
 ### 4. Quiz the user
 

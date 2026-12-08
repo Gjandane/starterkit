@@ -18,6 +18,6 @@ Write or edit every skill with the `writing-for-agents` skill (and its `SKILL-ME
 
 [`guide`](./skills/engineering/guide/SKILL.md) holds the Flow map of every user-reachable skill and how they relate. Whenever you add, rename, remove, or change how a user-reachable skill fits the flows, re-read `guide`'s `SKILL.md` and update the Flow map. A skill it never mentions, or a stale one it still routes to, is a map that lies.
 
-Only `setup-skills` writes the agent-skills block and the agent docs in a user's repo. Any change there keeps the second-run rule.
+Only `setup-skills` writes the agent-skills block and the agent docs in a user's repo. Any change there keeps the second-run rule. Only `setup-verify` writes its output in a user's repo: `.claude/skills/verify-<app>/` and the Codex stub `.agents/skills/verify-<app>/`.
 
 No em-dashes anywhere in this repo's prose (`SKILL.md` files, `README.md`s, ADRs, code comments). Where a sentence reaches for one, rewrite it with a comma, colon, period, parentheses, or a conjunction, whichever the sentence actually wants; never do a blind character substitution.

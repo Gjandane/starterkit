@@ -12,6 +12,7 @@ Reachable only when you type them (Claude Code: `disable-model-invocation: true`
 - **[triage](./triage/SKILL.md)**: Move issues through a state machine of triage roles.
 - **[improve-codebase-architecture](./improve-codebase-architecture/SKILL.md)**: Scan a codebase for deepening opportunities, present them as a visual HTML report, then interview you on whichever one you pick.
 - **[setup-skills](./setup-skills/SKILL.md)**: Configure this repo for the engineering skills (issue tracker, triage labels, domain doc layout). Run once per repo.
+- **[setup-verify](./setup-verify/SKILL.md)**: Write or repair the Verify skill for one App in your repo (Doctor, launch, drive rules and a Feature map of features proven in the running App), leaving changes uncommitted.
 - **[to-spec](./to-spec/SKILL.md)**: Turn a done Interview log into a numbered spec file with a Spec index line.
 - **[review-spec](./review-spec/SKILL.md)**: Review a draft spec with reviewers who never saw the interview, on three axes: Cut, Gaps, Conflicts. One numbered list, accept by number.
 - **[to-tickets](./to-tickets/SKILL.md)**: Break any plan, spec, or conversation into a set of tracer-bullet tickets, each declaring its blocking edges and Run metadata (Model tier, effort, where, Verify), whether as text in a local file or as native blocking links on a real tracker.

@@ -140,6 +140,7 @@ Skills split by who can start them. **User-invoked** skills run only when you ty
 - **[improve-codebase-architecture](./skills/engineering/improve-codebase-architecture/SKILL.md).** Scan a codebase for places to simplify, show them in an HTML report, then interview you on the one you pick.
 - **[bootstrap-context](./skills/engineering/bootstrap-context/SKILL.md).** Write the missing docs (architecture doc, glossary, ADRs, spec index) from an existing codebase. Resumable, never overwrites.
 - **[setup-skills](./skills/engineering/setup-skills/SKILL.md).** Configure a repo for the engineering skills (issue tracker, triage labels, doc layout). Run once per repo before the others.
+- **[setup-verify](./skills/engineering/setup-verify/SKILL.md).** Write or repair a skill in your repo that proves changes in one running app, with one live-tested file per feature.
 - **[to-spec](./skills/engineering/to-spec/SKILL.md).** Turn a finished interview log into a numbered spec file with an index line. No interview, only synthesis.
 - **[review-spec](./skills/engineering/review-spec/SKILL.md).** Two reviewers who never saw the interview check a draft spec for things to cut, gaps and conflicts. One numbered list, accept by number.
 - **[to-tickets](./skills/engineering/to-tickets/SKILL.md).** Break a plan, spec or conversation into thin end-to-end tickets. Each lists what blocks it and how to run it (model tier, effort, where, verify steps). Written to a local file or to a real tracker with native blocking links.
@@ -192,6 +193,10 @@ claude --plugin-dir <path-to-checkout>
 ```
 
 Rules for editing skills are in [AGENTS.md](./AGENTS.md). Run `bash scripts/check.sh` before committing.
+
+## Credits
+
+`setup-verify` rewrites ideas from Lauren Tan's [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT) in this kit's words.
 
 ## License
 

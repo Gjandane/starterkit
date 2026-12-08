@@ -44,6 +44,8 @@ Accept shorthand answers: "1 yes 2a 3b", "yes to all". After the last question, 
 
 Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
 
+Every drafted wording and the closing summary agrees with every earlier answer in the session. Before you put one to the user, check it against those answers, for example a rule sentence that quietly widens a scope an earlier answer limited. A clash is an open decision: raise it as a question in that same round, citing the earlier answer.
+
 Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. The _decisions_ are the user's: put each to them and wait.
 
 When a decision needs a quick throwaway to judge, suggest `/prototype`.

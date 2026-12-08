@@ -6,3 +6,4 @@
 - 0004 [Architecture docs and cross-session retrospectives](0004-bootstrap-and-retro.md), shipped: Maintain module maps through ship and carry accepted retro fixes into future projects.
 - 0005 [Brainstorm discovery](0005-brainstorm-discovery.md), shipped: Pitch overlooked user needs and carry each selected Feature group through interview, spec, and build Issues.
 - 0006 [Rundown orchestration](0006-rundown-orchestration.md), shipped: Refresh remaining steps from effort records and launch all ready build work with one command. Amends [0004 Architecture docs and cross-session retrospectives](0004-bootstrap-and-retro.md)
+- 0007 [Setup-verify: a Verify skill per app](0007-setup-verify.md), shipped: `/setup-verify` writes and repairs a per-app Verify skill with its Doctor and Feature map, which ticket Verify steps and builds cite.

@@ -27,6 +27,7 @@ Read what exists; assume nothing:
 - `docs/agents/`: which of this skill's docs exist already
 - An upstream setup: an `## Agent skills` block with a `### Domain docs` sub-block, in `CLAUDE.md` or `AGENTS.md`. The file that sub-block points to is the upstream domain doc
 - The Context docs, only to choose the next-step line in step 5. Paths come from the layout in `docs/agents/context-docs.md`, or from the layout chosen in step 2 when that doc is new; root paths (`GLOSSARY.md`, `ARCHITECTURE.md`, `docs/adr/`, `docs/specs/README.md`) only with no layout at all. Check each context's Architecture doc and glossary (in multi-context, each context `GLOSSARY-MAP.md` lists, plus the root `ARCHITECTURE.md`), the ADRs, and the Spec index. ADRs are present when any ADR folder holds a numbered ADR (`NNNN-<slug>.md`) or `docs/adr/README.md` holds the record of a reviewed Brownfield bootstrap that kept none
+- A runnable App (a `.claude/launch.json`, a `run-*` skill, or a `dev` or `start` script in a package manifest) and any `.claude/skills/verify-*/`, only for step 5. Start nothing
 - `.scratch/`: a local-markdown tracker already in use
 - Source files present or not
 - `triage` installed: a `triage` skill folder beside this one, or `triage` in your available skills
@@ -116,5 +117,6 @@ Print:
 - files deleted (migration only)
 - For a kept `issue-tracker.md`, print one comparison hint if it lacks `## Ticket template`, if its ticket template lacks a `**Spec:**` line, or if a local Markdown tracker lacks guidance for blockers in another effort. Name the missing guidance and the matching seed so the user can compare them. An existing custom convention for cross-effort blockers counts.
 - one next-step line: when the repo has source and any Context doc checked in step 1 is missing, "run `bootstrap-context` to write the missing Context docs from the code"; otherwise "run `/interview-with-docs` to start"
+- a second next-step line, only with a runnable App and no `.claude/skills/verify-*/`: "run `/starterkit:setup-verify`" (Codex: `$starterkit:setup-verify`). Printed, never chained
 
 Editing `docs/agents/*.md` by hand is fine. Re-running fills only what is missing.

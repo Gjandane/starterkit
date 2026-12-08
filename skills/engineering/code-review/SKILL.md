@@ -60,7 +60,11 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 
 Issue both sub-agent calls together, in the foreground, and aggregate the reports they return. Start both on the `standard` tier: the model `docs/agents/model-tiers.md` at the git root maps it to.
 
-Complete this step when every applicable reviewer has returned: both with a spec, Standards alone when Spec was explicitly skipped below. This applies to every diff size.
+Complete this step when every applicable reviewer has returned its report with its coverage lists: both with a spec, Standards alone when Spec was explicitly skipped below. This applies to every diff size. A report without its lists has not returned yet: ask that reviewer to finish, or dispatch it again.
+
+Both prompts carry the **coverage clause** below, pasted verbatim; the Spec prompt adds its **Not verified** line:
+
+> Coverage: tick off every path in the changed-path and new-file lists you were given. You are done when each path is read in full, or named under **Unread** with the part skipped and the reason; a path read in part goes on **Unread**. Close your report with `**Unread**:` followed by the list, or `none`. These lists sit outside the word limit.
 
 **Standards sub-agent prompt** should include:
 
@@ -73,14 +77,15 @@ Complete this step when every applicable reviewer has returned: both with a spec
 - The same recorded review scope and new-file reading instructions as the Standards sub-agent.
 - The path or fetched contents of the spec.
 - The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. Under 400 words."
+- The **Not verified** line, after the coverage clause: "You are done when every spec requirement is verified against the diff, or named under **Not verified** with its spec line quoted and the reason. Close your report with `**Not verified**:` followed by the list, or `none`."
 
 If the spec is missing, skip the Spec sub-agent and note this in the final report.
 
 ### 5. Aggregate
 
-Present the two reports under `## Standards` and `## Spec` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the two axes are deliberately separate (see _Why two axes_).
+Present the two reports under `## Standards` and `## Spec` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the two axes are deliberately separate (see _Why two axes_). Each axis section ends with its reviewer's **Unread** and **Not verified** lists copied verbatim, `none` included, so a calling skill can pass them to the user.
 
-End with a one-line summary: total findings per axis, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
+End with a one-line summary: total findings per axis, the worst issue _within each axis_ (if any), and coverage: `full`, or the count of **Unread** paths and **Not verified** requirements. Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
 
 ## Why two axes
 

@@ -18,9 +18,9 @@ Recommended after `/to-spec`, never required. Works on any draft spec.
 
    - **Fresh-eyes** reads the spec and the Orient reading path. Axes:
      - **Cut**: a section, story or decision the problem does not need.
-     - **Gaps**: something the spec needs and lacks, such as a story with no decision behind it, an unnamed Module, a Prerequisite that names no Module or a missing test seam.
+     - **Gaps**: something the spec needs and lacks, such as a story with no decision behind it, an unnamed Module, a Prerequisite that names no Module or a missing test seam. Hunt **builder's choices** too: a caller-visible name or rule left for the implementer to invent, such as an error or finding code, an enum value, or what a pattern or match counts.
    - **Conflicts** reads the same plus the Interview log. Axis:
-     - **Conflicts**: a spec line that contradicts a Settled decision, an ADR or a glossary term. Cite the Settled decision by its `D` number.
+     - **Conflicts**: a spec line that contradicts a Settled decision, an ADR, a glossary term or another line of the spec (or of a spec it amends). Cite the Settled decision by its `D` number.
 
    Every finding quotes the spec line and is one of:
    - **Edit**: the exact change to the draft.

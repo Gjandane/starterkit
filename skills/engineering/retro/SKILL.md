@@ -11,7 +11,7 @@ The user has asked for a **retrospective**. You find improvements to the coding 
 
 1. Load the `writing-for-agents` skill for the writing style guide.
 
-2. **Pick the records.** With no argument, the build is the current session: this conversation, cited through its record, the newest record for this working folder in your own harness's store. Otherwise each argument is one **reference**, and retro reviews only the builds they name. Resolve each to exactly one record, searching both harnesses' stores whichever harness you run in:
+2. **Pick the records.** With no argument, the build is the current session: this conversation, cited through its record, the newest record for this working folder in your own harness's store. A current session that holds no build (a fresh chat whose only request is this retro) points to the previous one: offer the newest earlier record for this working folder, with its ID, title and last date, and wait for the user's yes or other pick. Otherwise each argument is one **reference**, and retro reviews only the builds they name. Resolve each to exactly one record, searching both harnesses' stores whichever harness you run in:
 
    - **Claude session ID**: the file `<id>.jsonl` in any folder under `~/.claude/projects/`.
    - **Codex chat ID or link** (take the ID from the link): the file `rollout-*-<id>.jsonl` under `sessions/` or `archived_sessions/` in the Codex home. Read the `CODEX_HOME` environment variable before searching: the home is its value, and `~/.codex` only when it is empty.
@@ -66,21 +66,17 @@ The user has asked for a **retrospective**. You find improvements to the coding 
 
    Done when every pick is applied or filed and every new check has failed on the original case and passed on the fixed code. Report each pick's changed paths or Issue, and for a fix at a shared source, the reproduction case to run in a fresh project that loads the updated source.
 
-8. **Mark the effort.** The review is now **finished**. Each selected build belongs to an **effort**: the folder named by the `**Scratch:**` line of the ticket its record gave to `builder` or `builder-spec`, or the ticket or map its record gave to `wayfinder`; for a local ticket with no such line, the effort folder containing its `issues/` folder. Resolve the path from the build's working folder. A build whose record names no ticket marks no effort. For each effort, read its tickets through the operations in `docs/agents/issue-tracker.md` at the git root. A ticket is **done** when its Status is `resolved` or `done` (local) or the issue is closed (tracker). A ticket with a `Type:` line is a **decision ticket**; every other ticket is a **build ticket**. Take the first case that fits:
+8. **Mark the effort.** The review is now **finished**. Each selected build belongs to an **effort**: the folder named by the `**Scratch:**` line of the ticket its record gave to `builder` or `builder-spec`, or the ticket or map its record gave to `wayfinder`; for a local ticket with no such line, the effort folder containing its `issues/` folder. Resolve the path from the build's working folder. A build whose record names no ticket marks no effort. For each effort, read [the completion marker rules](COMPLETION-MARKER.md) to decide whether this finished review qualifies.
 
-   - **Shipped** (the effort folder is gone, because `ship` deleted it): write no marker and leave the folder deleted. Nothing reads a marker after Ship.
-   - **Decision-only** (the effort is **decision-only** by the rule in the `rundown` skill's step 2, both skip sources present): write the completion marker below. Its decision tickets delivered the work, so the review counts without a separate build.
-   - **No build ticket** (none exists yet, as before `to-tickets`): write no marker.
-   - **Mid-build** (any build ticket open): write no marker. The effort's Retro step stays open for a review after its last build. An earlier marker goes stale once a ticket changes after it (`rundown` reads it as not current), and finishing the rebuild never revives it. The same holds for a decision-only effort whose decision ticket reopens. A ticket `builder-spec` stopped stays open too, so its effort stays mid-build until that ticket is built and resolved and a later review finishes.
-   - **After the last build** (every build ticket done): write the **completion marker** `.scratch/<effort>/retro-done.md`, replacing any earlier one. `rundown` reads it to tick the effort's Retro step.
+   For each qualifying effort, write or replace its marker with the references selected for that effort. For a current-session review, use the ID of the build record selected in step 2.
 
-     ```markdown
-     # Retro done: <effort>
-     Finished: <YYYY-MM-DD>
-     Sessions: <each selected reference, or this session's ID>
-     ```
+   ```markdown
+   # Retro done: <effort>
+   Finished: <YYYY-MM-DD>
+   Sessions: <reviewed references for this effort>
+   ```
 
-   Done when every effort of the selected builds has a marker or is named with the case that left it unmarked: shipped, no build ticket, or mid-build with its open tickets. Report each marker path, or each unmarked effort and its case.
+   Report each marker path. For every effort left unmarked, name the reason and any open tickets that prevented completion.
 
 ## Reference
 

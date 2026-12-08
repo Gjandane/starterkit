@@ -137,12 +137,15 @@ if [ "${#CODEX_MD[@]}" -gt 0 ]; then
   done < <(grep -oHE "\`\\\$($CODEX_BARE)([^a-z0-9:-]|\$)" "${CODEX_MD[@]}" | sort -u)
 fi
 
-# Rule: no reference to the origin repo or its author, in any file. Exempt: LICENSE
-# (the MIT notice must stay), this script (holds the pattern) and, once one exists,
-# the README credits line.
+# Rule: no reference to the origin repos or their authors, in any file: the
+# matt pocock repo (matt pocock / aihero) and pstack (pstack / poteto / lauren tan).
+# Exempt: LICENSE (the MIT notice must stay), this script (holds the patterns), the
+# top README.md as a whole (credits), .scratch/ (records quote source names) and
+# docs/specs/ (specs record provenance and credit, e.g. 0007's pstack lines).
 while IFS= read -r f; do
-  case "$f" in LICENSE|README.md|scripts/check.sh) continue ;; esac
-  grep -Eqi 'matt[- ]?pocock|aihero' "$f" && fail "$f" "names the origin repo or author (matt pocock / aihero)"
+  case "$f" in LICENSE|README.md|scripts/check.sh|.scratch/*|docs/specs/*) continue ;; esac
+  src=$(grep -oEi 'matt[- ]?pocock|aihero|pstack|poteto|lauren tan' "$f" | head -1)
+  [ -n "$src" ] && fail "$f" "names an origin repo or author: $src (matt pocock / aihero / pstack / poteto / lauren tan)"
 done < <(all_files)
 
 if [ "$FAILS" -gt 0 ]; then echo "$FAILS check(s) failed"; [ -n "$STAMP" ] && rm -f "$STAMP"; exit 1; fi

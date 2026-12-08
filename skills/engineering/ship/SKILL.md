@@ -21,7 +21,7 @@ Paths, each from the git root: the Context docs sit where `docs/agents/context-d
 
 A commit, range or diff from the user selects the commit form. Skip to step 3.
 
-Otherwise take the path from the user. Without one, list the folders in `.scratch/`, leaving out every `*-follow-ups/` folder (a follow-up tracker, not an effort) and every folder holding only `ideas.md` and any pending trial's prototype (a discovery map kept for unshipped groups or a pending trial): one folder is the effort, several means ask which, none means there is nothing to ship; say so and stop.
+Otherwise take the path from the user. Without one, list the folders in `.scratch/`, leaving out every `*-follow-ups/` folder and every folder holding only a discovery map and its pending trial prototypes. One folder is the effort. With several, ask which. With none, say there is nothing to ship and stop.
 
 On a real tracker, also take the parent issue: the reference the user gives, else the `## Parent` section of a ticket.
 
@@ -54,6 +54,7 @@ A **touched Module** is one whose `Lives in:` path holds a changed file, or one 
 
 - Module sections added or removed as Build notes say. A new top-level source folder with its own interface in the changed paths is a new Module.
 - On each touched Module, the six fields brought up to date (`Does`, `Interface`, `Uses` from Interface renames and new cross-module calls), and the spec link appended to `Specs:` (replacing `none`). The link uses number and title; an amending spec adds what it amends: `[0007 Recurring invoices](docs/specs/0007-recurring-invoices.md), amends 0001`.
+- Every name the **Public API check** reports, added to `## Public API` (a library) or its Module's `Interface:` line. The check is `scripts/check_public_api.py` in this skill's folder, run by absolute path from the git root with the first of `python3` or `python` that runs: `--base <merge-base from step 3>`; in the commit form `--base <commit>^ --head <commit>`, or the range's two ends (a bare diff skips it). Exit 1 lists each name added to a Python `__all__` that the doc's `## Public API` and `Interface:` lines lack, or every added name when there is no doc yet; exit 0 is a pass or a skip; exit 2 names the git or usage error, so correct that argument and run again.
 - `## Shape` and `## Flows` changed only where a new or removed cross-module call changes them.
 - Each Build note mismatch about the Architecture doc fixed in the doc, in a section the format defines. A mismatch the format gives no place (test setup, anything under "Stays out") is left out of the doc and listed in step 9.
 - Missing links repaired: run the link check from `ARCHITECTURE-SCAN.md` over every Module, and add each missing link to its `Specs:` or `ADRs:` line, whether or not the Module is touched. Nothing is removed.
@@ -66,13 +67,14 @@ A **touched Module** is one whose `Lives in:` path holds a changed file, or one 
 - The Module list: the Module rule applied to the folder tree, grouped into about 12 sections. This approval is what confirms the list.
 - The Build notes as the scan's hints. Keep every report in this conversation, so a stop still leaves the repo as it was.
 - Each Module's `Specs:` and `ADRs:` lines come from Links in `ARCHITECTURE-SCAN.md`, and this effort's spec is on each touched Module's `Specs:` line. `Last updated: <NNNN Title>`.
+- Every name the Public API check reports, placed as in the edit above.
 
 Done when every Module on the list has its six fields.
 
 Show, in one message:
 
 1. The Architecture doc edit as a diff, or the first Architecture doc in full.
-2. The other writes, one line each: the spec flip, its index line, the `superseded` flip and its index line (only with `Supersedes:`), the `Effort:` line removed, the discovery map's group entry marked shipped (with the new active group), each retro follow-up committed by path, the effort folder deleted (or what is kept, see step 5).
+2. The other writes, one line each: the spec flip, its index line, the `superseded` flip and its index line (only with `Supersedes:`), the `Effort:` line removed, each retro follow-up committed by path, and the Scratch cleanup. Use the discovery map rules in step 5 to show which files survive and which group, if any, stays active.
 
 Wait for one approval. The user approves, corrects (apply the correction, show the diff again, wait again), or stops. A stop ends the skill with nothing written. A first Architecture doc adds a fourth answer: ship without it, which keeps every other write and leaves the doc missing.
 
@@ -80,8 +82,15 @@ Wait for one approval. The user approves, corrects (apply the correction, show t
 
 **Parked ideas.** Look at the discovery map from step 3. No map: skip this part and go to ADR mismatches.
 
-- **Keep the map** if another group has no `Shipped:` line, an ungrouped bucket line has the exact tag `[picked]`, or a `Pending trial:` entry exists. Read older tags according to [Interview completion](../../productivity/interview/SKILL.md#done). Keep the map even in this effort's folder. Skip the parked-ideas question and report the kept map in step 9.
-- **When the map can close**, collect every completed trial from its bucket lines for the ship commit, including rejected pitches. For each, keep the pitch title, trial question and user's verdict. List any `parked` ideas, numbered, and ask which to carry forward (shorthand like "1 3" or "none"). With no `parked` ideas, skip the question.
+Read the map as it will stand after this group ships. List every remaining `Pending trial:`, group without a `Shipped:` line, and `[picked]` bucket line outside any group's `Picks:`. Read older tags according to [Interview completion](../../productivity/interview/SKILL.md#done).
+
+**Keep the map** when that list has any entries. Keep its pending trials' linked prototypes too, including in the folder being shipped. Skip the parked-ideas question. Keep the active group if it is still unshipped, otherwise use the first unshipped group in map order. With none, remove the `Active group:` line. Choose the first applicable handoff below. Use the actual path and group name, and the `$starterkit:` prefix in Codex.
+
+1. A pending trial resumes before any group. Print `/starterkit:brainstorm <folder containing ideas.md>` to ask for the verdict on the saved prototype.
+2. An active group resumes with `/starterkit:interview-with-docs <map path> <active group>`.
+3. Only ungrouped picks remain. Print `/starterkit:brainstorm <folder containing ideas.md>` to group them.
+
+**When the map can close**, collect every completed trial from its bucket lines for the ship commit, including rejected pitches. For each, keep the pitch title, trial question and user's verdict. List any `parked` ideas, numbered, and ask which to carry forward (shorthand like "1 3" or "none"). With no `parked` ideas, skip the question.
 
 Carried ideas go to a new effort: propose a slug and write `.scratch/<new-effort>/ideas.md` in the brainstorm shape, each carried idea as a `[picked]` line under `## Unsorted`, with its why and any trial fields. An idea always lands in an ideas file; ticket creation stays with `/to-tickets` after the interview. Ideas not carried are deleted with the folder.
 
@@ -96,14 +105,16 @@ Every edit, in the working tree:
 - Its index line in `docs/specs/README.md`: status word to `shipped`.
 - With `Supersedes:`: the superseded spec's `Status:` to `superseded`, and its index line likewise.
 - The new effort's ideas file, when step 5 carried ideas.
-- A kept discovery map: this group's entry keeps its `Picks:` line and has its `Interview effort:` and `Open questions:` lines replaced by `- Shipped: [<NNNN Title>](<spec path relative to the map>)`. When `Active group:` names this group, set it to the first unshipped group in map order.
+- A kept discovery map: on the shipping group's entry, preserve `Picks:` and replace `Interview effort:` and `Open questions:` with `- Shipped: [<NNNN Title>](<spec path relative to the map>)`. Apply the active group choice from step 5.
 - One Issue per accepted ADR mismatch, in the owning Issue tracker through the tracker doc's create operation, outside the effort being cleaned. On a local tracker that is `.scratch/adr-follow-ups/issues/<NN>-<slug>.md` (next free number), never under this effort's folder, so step 7 leaves it. Status `needs-triage` (the role string from `docs/agents/triage-labels.md` at the git root). The body names the conflicting code path, links the ADR file, and states the decision and how the code differs, so a reader finds both after cleanup.
+
+Then, unless the user shipped without a first Architecture doc, run the Public API check again with the same arguments. Done when it exits 0; a name it lists is a step 4 line that did not land, so apply it as approved and run again. A name the user's step 4 correction dropped goes to step 9's left-out list instead.
 
 These are the only Context doc writes (the Issues are tracker writes). ADRs and the glossary are read-only here, and any other missing Context doc stays missing.
 
 ### 7. Delete Scratch
 
-`git rm -r` the effort folder, then delete the untracked files it leaves on disk (the ignored `rundown.md` among them). When step 5 keeps the discovery map and it sits in this folder, keep `ideas.md` and any pending trial's prototype, and remove everything else in the folder. When step 5 ends the ideas file and the map sits in another folder, `git rm` that map too.
+Exclude the paths step 5 keeps before removing tracked and untracked files in the effort folder, including its ignored `rundown.md` and `evidence/` folder. With no retained paths there, remove the whole folder. When step 5 closes a map in another folder, `git rm` that map too.
 
 ### 8. Commit
 
@@ -117,15 +128,17 @@ On a real tracker, first close the parent issue with a comment linking the spec 
 
 Then print, in order:
 
-1. The kept map line, when step 5 kept it: "Kept `<map path>`: it still holds unshipped groups. Next group: <name>."
+1. When step 5 kept the map, report its path and the remaining trials, groups or picks it holds.
 2. ADR mismatches: each accepted one with its Issue path or link; each declined one with the ADR path and the code path. Fixed by nobody here. A reversed decision takes a new ADR through an interview. Write "ADR mismatches: none" when there are none.
 3. Retro follow-ups: each committed Issue path. Write "Retro follow-ups: none" when there are none.
 4. Mismatches left out of the doc: each Build note mismatch the format gave no place, one line each. Write "Left out of the doc: none" when there are none.
 5. On a real tracker: "The PR is ready to mark for review."
 6. The next command, one line:
-   - Carried ideas: `/interview-with-docs` on `.scratch/<new-effort>/ideas.md`.
-   - A kept discovery map: `/starterkit:interview-with-docs <map path> <next group>` (Codex: `$starterkit:interview-with-docs` with the same arguments), for the first unshipped group in map order.
-   - Otherwise: `/interview-with-docs` for the next piece of work.
+   - Carried ideas: `/starterkit:interview-with-docs .scratch/<new-effort>/ideas.md`.
+   - A kept discovery map: print the handoff chosen in step 5.
+   - Otherwise: `/starterkit:interview-with-docs` for the next piece of work.
+
+   Use the `$starterkit:` prefix in Codex.
 
 Done when the commit exists and the next command is printed.
 

@@ -1,6 +1,6 @@
 {
   "name": "starterkit",
-  "version": "0.1.12",
+  "version": "0.1.14",
   "description": "Interviews, spec/ticket flows, TDD, code review, domain modelling and more.",
   "author": {
     "name": "gjandane",
@@ -26,6 +26,7 @@
     "./skills/engineering/triage",
     "./skills/engineering/improve-codebase-architecture",
     "./skills/engineering/setup-skills",
+    "./skills/engineering/setup-verify",
     "./skills/engineering/tdd",
     "./skills/engineering/to-spec",
     "./skills/engineering/review-spec",

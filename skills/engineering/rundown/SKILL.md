@@ -24,6 +24,8 @@ Choose the entry path from what the user asked this turn:
 
 The guarded path updates only this file. Keep the refreshed file uncommitted. On a real tracker it stays local; post nothing.
 
+The guarded refresh is a full rebuild (steps 2 to 5). It is done when every box, the header, the Order block and the printed next step equal what a requested rebuild would write from a fresh read of the source's tickets and effort records.
+
 ### 2. Read
 
 - **Tickets.** On the requested path, use `.scratch/<effort>/issues/*.md` on a local tracker, or the parent issue or spec reference the user gives on a real tracker. On the guarded path, use only the existing file's `Source:`. Read the source's tickets, their `## Run` sections and their blocking links through the operations in `docs/agents/issue-tracker.md` at the git root. Record that same source in the generated file.
@@ -36,7 +38,7 @@ The guarded path updates only this file. Keep the refreshed file uncommitted. On
   - **The spec**: the effort's spec, defined below. Read its path, `Status:` and `Reviewed:` lines only. `.scratch/<effort>/spec-draft.md` is a draft, never the spec.
   - The section headings of `.scratch/<effort>/ideas.md`, to see whether it has a Picked section.
   - **The map**, `.scratch/<effort>/map.md` (on a real tracker, the `wayfinder:map` issue): its Destination, Notes, Decisions so far and Not yet specified sections.
-- **Retro marker.** Whether `.scratch/<effort>/retro-done.md` exists: the `retro` skill's completion marker. The marker is **current** only when it is newer than the last change to every ticket it covers and every one of them is done. It covers each build ticket of the effort, or, in an effort with no build ticket, each decision ticket. A ticket's last change is a local ticket file's modification time, a tracker issue's last-updated time. A reopened or rebuilt ticket changes after the marker, so the marker is stale: treat Retro as pending and leave the marker where it is. Only a new `retro` review, which writes a newer marker, makes Retro complete again.
+- **Retro marker and skip sources.** Read [the completion marker rules](../retro/COMPLETION-MARKER.md) to classify the effort's tickets, identify a decision-only effort and determine whether its marker is current.
 - **Nothing else.** Skip the spec body and the code.
 
 Per ticket take: number, title, `Blocked by`, `Status`, `Type:` (wayfinder decision tickets only), `**Spec:**` link, Model tier, Effort, Where, Constraints, `**Prerequisite:** yes`, and the objective number and set folder of a sketchnote content Issue (a ticket with an `## Approved rules` section). A field the ticket lacks prints as `not set`.
@@ -45,14 +47,9 @@ Derive each ticket's **Blocks**: the numbers of the tickets that list it in thei
 
 An **upstream blocker** is a `Blocked by` entry in another effort (a path to its ticket on a local tracker). Read only its status. It prints by its path, plays no part in waves, and while it is not done its ticket's note reads "waits on <path>".
 
-A ticket is **done** when its Status is `resolved` or `done` (local) or the issue is closed (tracker). A ticket with a `Type:` line is a **decision ticket**; every other ticket is a **build ticket**. A build ticket is **ready** when it is not done, is not a Prerequisite, and every blocker it lists, local or upstream, is done.
+A build ticket is **ready** when it is open, is not a Prerequisite, and every blocker it lists, local or upstream, is done.
 
-An effort is **decision-only** when it has no build ticket and both records below prove it. Each is a **skip source**, cited by its path and line:
-
-- **Skip decision**: the Interview log's `Status:` is `done` and one of its Settled decisions, `D<n>`, records the user's choice to skip writing a spec and creating build tickets, in any wording ("skip to-spec → to-tickets").
-- **Completed map**: the map credits the decision tickets with producing the deliverable (in its Destination or Notes), its Not yet specified section holds no open item, and every decision ticket is done.
-
-One source alone proves nothing, and neither does a missing spec. Then each spec step keeps the tick and note its own record gives, and no line says the user chose to skip.
+For a decision-only effort, cite each skip source by path and line. When either source is missing, derive each spec step from its own record.
 
 The **effort's spec** is the spec the build tickets' `**Spec:**` links name. Resolve a local link against the ticket's own folder and write it relative to Workspace (`../../../docs/specs/0006-x.md` from `.scratch/<effort>/issues/` becomes `docs/specs/0006-x.md`); on a real tracker, use the spec or parent reference the tickets carry. When the links name several specs, the effort's spec is the one whose `Effort:` line names this effort's folder; a ticket linking another spec keeps its own build step and stays out of the whole build. With no build ticket linking a spec yet, it is the file in `docs/specs/` whose `Effort:` line names this effort. The links still find the spec after Ship removes its `Effort:` line.
 

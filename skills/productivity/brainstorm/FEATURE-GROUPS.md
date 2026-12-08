@@ -28,7 +28,7 @@ Active group: Seat a party
 
 **Switch.** When the user chooses another group, save the outgoing group's progress, set the map's active group to the choice, then follow its effort link. Resume its existing log or start its first interview there. Returning to a group follows the same link.
 
-**Ship.** When `ship` closes a group's effort, the group's entry keeps its picks and replaces its effort and open-question links with `- Shipped: [<NNNN Title>](<spec path>)`. A shipped group is finished: resume, switch and "next group" skip it. The map stays while any other group is unshipped, so it may sit alone in the folder the first group used.
+**Ship.** A group with a `Shipped:` spec link is finished. Skip it on resume, switch and "next group". If the map has only shipped groups and ungrouped `[picked]` bucket lines, use Select on those picks. Give each new group an unused interview effort.
 
 **Older files.** With one pick and no group entries, treat the pick as one group. Use its original wording and questions, and reuse its effort and existing log. Read the pick from the old Picked summary or its bucket's `[picked]` line, counting the same pick once. Save the group in the map on the next write. With several ungrouped picks, establish their outcomes with the user and keep any interviews already underway.
 
