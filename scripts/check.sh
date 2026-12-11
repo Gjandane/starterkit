@@ -111,11 +111,13 @@ split_hit() {
 # this script (it holds the patterns). README.md, .scratch/ and docs/specs/
 # drop out of the rules that name them below.
 mapfile -t TEXT < <(all_files | grep -E '\.(md|sh|yaml|json)$' | grep -Ev '(^|/)LICENSE$')
-RULED=(); SKILL_TEXT=(); RENAMED=(); LIVE_MD=()
+RULED=(); SKILL_TEXT=(); GUIDE_TEXT=(); SHIPPED=(); RENAMED=(); LIVE_MD=()
 for f in "${TEXT[@]}"; do
   [ "$f" = scripts/check.sh ] && continue
   RULED+=("$f")
   case "$f" in skills/*) SKILL_TEXT+=("$f") ;; esac
+  case "$f" in skills/engineering/guide/*) GUIDE_TEXT+=("$f") ;; esac
+  case "$f" in .scratch/*|docs/specs/*|scripts/*) ;; *) SHIPPED+=("$f") ;; esac
   case "$f" in README.md|.scratch/*) ;; *) RENAMED+=("$f") ;; esac
   case "$f" in .scratch/*) ;; *.md) LIVE_MD+=("$f") ;; esac
 done
@@ -167,6 +169,23 @@ done
 while IFS= read -r hit; do
   fail "${hit%%:*}" "Codex command without the plugin prefix: ${hit#*:} (write \`\$starterkit:<skill>\`)"
 done < <(grep_in LIVE_MD -oHE -e "\`\\\$($CODEX_BARE)([^a-z0-9:-]|\$)" | sort -u)
+
+# Rule: a prefixed command names a shipped skill. `/starterkit:<name>` is what
+# the user types, so a misspelt, renamed or misc name there reaches nothing.
+# Exempt: .scratch/ and docs/specs/ (records), scripts/ (tests make up names).
+while IFS= read -r hit; do
+  split_hit "$hit"
+  [[ $MANIFEST == *"/${HIT_TEXT#*:}\""* ]] || fail "$HIT_FILE" "command '$HIT_TEXT' names no skill in .claude-plugin/plugin.json"
+done < <(grep_in SHIPPED -oHE -e '[/$]starterkit:[a-z0-9][a-z0-9-]*' | sort -u)
+
+# Rule: guide's files write a skill as its bare name (`builder`) or a full
+# command (`/starterkit:builder <arg>`), never `/builder`. The model copies the
+# form it reads, and its answer holds one command at most. /clear and /compact
+# belong to the harness, so they keep the slash.
+while IFS= read -r hit; do
+  split_hit "$hit"
+  fail "$HIT_FILE" "slash name without the plugin prefix: $HIT_TEXT (write \`builder\`, or \`/starterkit:builder <arg>\` for a command)"
+done < <(grep_in GUIDE_TEXT -oHE -e "(^|[^a-z0-9:/._>-])/($CODEX_BARE)([^a-z0-9/-]|\$)" | sort -u)
 
 # Rule: a paragraph after a list item starts after a blank line. Text at column
 # 0 straight under an item joins that item, so the list around it renders wrong

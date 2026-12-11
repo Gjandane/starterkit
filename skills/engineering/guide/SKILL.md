@@ -16,7 +16,7 @@ You don't remember every skill, so ask. The answer is plain English with at most
 - **Plugin side**: which skill fits, what comes next in the flow, what a skill does, how skills relate.
 - **Repo side**: how the user's code or domain works, what a term means, why something is shaped as it is.
 - **A run that went wrong**: a kit run that did not do what the user expected (a skill that never loaded, a stale next step, a build left open, a wave left unmerged).
-- **Neither**: answer in one line and name the skill that fits (a bug or slowdown in the user's own code is `/diagnosing-bugs`, a concept to learn is `/teach`). Stop there.
+- **Neither**: answer in one line and name the skill that fits (a bug or slowdown in the user's own code is `diagnosing-bugs`, a concept to learn is `teach`). Stop there.
 
 A question with both sides gets the plugin side first, then the repo side. Read only what each side needs.
 
@@ -24,13 +24,15 @@ A question with both sides gets the plugin side first, then the repo side. Read 
 
 Read the Flow map below. Before stating what a skill does, comparing two skills or recommending a step be skipped, read each named skill's `SKILL.md`: the map is for orientation only, and a close-call line does not stand in for the read.
 
-Asked how to start or resume a selected Feature group, give the interview command from Flow map step 2 with its discovery map and group name. After shipping a group, read the kept map and use Ship's handoff in step 9 of the Flow map. For a general "what next?" mid-effort (a `.scratch/<effort>/` folder with tickets or an Interview log exists), point at `/rundown`: it reads the effort's records and tells you what can run next.
+Asked how to start or resume a selected Feature group, give the interview command from Flow map step 2 with its discovery map and group name. After shipping a group, read the kept map and use Ship's handoff in step 9 of the Flow map. For a general "what next?" mid-effort (a `.scratch/<effort>/` folder with tickets or an Interview log exists), point at `rundown`: it reads the effort's records and tells you what can run next.
 
 Asked how to review or look back on a build, name all three of retro's modes (Flow map step 8), each with when it fits, then recommend the one that fits the question, with its command.
 
-A run that went wrong: read [TROUBLESHOOT.md](TROUBLESHOOT.md) for this class only. Read its matching row, then that skill's whole `SKILL.md` (a grep or partial read does not count) and the file it links for the rule, before giving the fix: current instructions beat a stale row. With no matching row, answer from the named skill's `SKILL.md`. A fix that is a command is the one recommended command. Name `/retro` for a cause that may repeat, a missing row included.
+### 3. A run that went wrong
 
-### 3. Repo side
+Read [TROUBLESHOOT.md](TROUBLESHOOT.md), for this class only. Read its matching row, then that skill's whole `SKILL.md` (a grep or partial read does not count) and the file it links for the rule, before giving the fix: current instructions beat a stale row. With no matching row, answer from the named skill's `SKILL.md`. A fix that is a command is the one recommended command. Name `retro` for a cause that may repeat, a missing row included.
+
+### 4. Repo side
 
 There is no map here. Read the Orient reading path on demand, matched the way the Orient step matches:
 
@@ -41,19 +43,19 @@ There is no map here. Read the Orient reading path on demand, matched the way th
 
 For a "why is it shaped this way" question that no ADR answers, read `git log` on the matched Module's `Lives in` path and label each inference as one. For any other gap, say the docs do not answer and name where in the code to look: the Module's `Lives in` path and its Interface file. The user reads the code from there. Start no explorer sub-agent.
 
-With no Context docs, answer the plugin side only and suggest `/bootstrap-context`.
+With no Context docs, answer the plugin side only and suggest `bootstrap-context`.
 
-### 4. An effort in progress
+### 5. An effort in progress
 
 When the question concerns an effort that has not shipped, also read that effort's Scratch (`.scratch/<effort>/`: Interview log, ideas file, tickets, Rundown), read-only, and label that part of the answer "not yet shipped". Take the effort the question names, the only folder when there is one, and ask which when there are several.
 
-### 5. Answer
+### 6. Answer
 
-- Give the smallest complete answer first, with the context the user lacked folded into it, in a few sentences. Order: answer, then the command on its own line, then a final line that is a question offering the next layer, naming it (for example "Want the repair flow too?"). Nothing follows that question.
+- Give the smallest complete answer first, with the context the user lacked folded into it, in a few sentences. Order: answer, then the command on its own line, then a final line that is a question offering the next layer of explanation, naming it (for example "Want the repair flow too?"). Nothing follows that question.
 - A term opens with its plain meaning and its common name, once, as a bridge (even when the glossary lists that name under _Avoid_). Then tie it to the repo with the **bold** glossary term, in the sense `GLOSSARY.md` gives it. The bold term stays the name used.
-- Plain English, short sentences, every line carrying content: no framing labels (no lead-ins such as "Next:", "Run:" or "Caveat:", no "Sources:" line; name a source inside the sentence that uses it).
+- Plain English, short sentences, every line carrying content: no framing labels (no lead-ins such as "Next:", "Fix:", "Run:" or "Caveat:", no "Sources:" line; name a source inside the sentence that uses it).
 - For three or more parts, offer a diagram series only when the user asks for one.
-- Exactly one command appears in the whole answer, none for pure information; every other skill is a bare name in words (builder, not `/builder` or `/starterkit:builder`), never a second command. Write the command in the harness's syntax (`/starterkit:<skill>`, Codex `$starterkit:<skill>`) and complete: add the argument the skill takes, read from the repo (list the folders with `ls`; a glob can miss a directory), such as `/starterkit:rundown .scratch/export-csv`, so the user pastes it as is: no `<placeholder>`, no missing argument.
+- Exactly one command appears in the whole answer, none for pure information. Every other skill, an alternative you mention included, goes by its bare name as in the Flow map, never as a second command. Write the command in the harness's syntax (`/starterkit:<skill>`, Codex `$starterkit:<skill>`) and complete: add the argument the skill takes, read from the repo (list the folders with `ls`; a glob can miss a directory), such as `/starterkit:rundown .scratch/export-csv`, so the user pastes it as is: no `<placeholder>`, no missing argument.
 
 Done when the answer is given, its sources are named, and no file is touched.
 
@@ -65,87 +67,87 @@ A **flow** is a path through the skills. Most paths run along one **main flow**,
 
 The route most work travels, from an idea to a shipped build.
 
-1. **`/brainstorm`** (optional) is **discovery**, the entry before the interview. Give it a rough idea, a named app area, an open audit of an app, or a skill. It pitches up to three overlooked needs at a time, strongest first. When trying a pitch could change your choice, it offers a detour through `/prototype`: the question and the prototype's link wait in the discovery map, and a later `/brainstorm` on the same effort asks what you found. Picks for one user outcome form a **Feature group**, under `## Picked` in `.scratch/<effort>/ideas.md`. Skip discovery when the idea is already sharp.
-2. **`/interview-with-docs`** sharpens the idea after its **Orient step** reads the Context docs. For a selected group, run `/starterkit:interview-with-docs .scratch/<effort>/ideas.md <group name>` (Codex: `$starterkit:interview-with-docs` with the same arguments). All its picks share one **Interview log** in its linked effort. It writes glossary terms and ADRs as it goes. For a design question that needs a runnable prototype, use `/handoff` out, `/prototype` in the new session and `/handoff` back with what you learned.
-   When the interview uncovers a specific need nobody explored, its handoff offers one **pre-spec pass**: `/brainstorm <log path> <need>`. A pick for the same outcome joins the group and reopens only the decisions it touches; a pick for another outcome starts a new group with its own interview. Passing on every pitch leaves the finished log ready for `/to-spec`.
-3. **`/to-spec`** turns the finished Interview log into a numbered spec in `docs/specs/` and adds its line to the Spec index. A group that depends on another group need not wait for it: its interview holds each question that needs an upstream answer as a **waiting question**, and `/to-spec` writes an unnumbered draft in the effort until the upstream group settles them. For an upstream decision that needs several sessions, the interview or waiting draft offers `/wayfinder` once. If a Decision ticket already exists, follow its link.
-4. **`/review-spec`** (optional) reads the draft spec with reviewers who never saw the interview, on three axes: Cut, Gaps, Conflicts. A question it raises that you accept reopens the interview.
-5. **`/to-tickets`** splits the spec into tracer-bullet tickets, each with a link to the spec, its **blocking edges** and **Run metadata** (Model tier, effort, where, Verify). It flips the spec from `draft` to `building`. A Verify step may cite a **Verify skill**'s feature file (see Precondition). Each group's Issues go in its own effort, and an Issue that uses another group's behaviour is blocked only by the upstream Issue that delivers it.
-6. **`/rundown`** rebuilds the effort's checklist and prints the project folder and next action. Open that folder for the next session. An open Prerequisite comes first. While a `Where: desktop` ticket is open and no Verify skill exists, it also names an optional `/starterkit:setup-verify` step beside the next action. In a Git working tree it offers `/builder-spec` when a ticket linked to the effort's spec is ready and the interview is neither open nor waiting; outside Git, build one ticket at a time and skip Ship. Skills that change tickets refresh it themselves.
+1. **`brainstorm`** (optional) is **discovery**, the entry before the interview. Give it a rough idea, a named app area, an open audit of an app, or a skill. It pitches up to three overlooked needs at a time, strongest first. When trying a pitch could change your choice, it offers a detour through `prototype`: the question and the prototype's link wait in the discovery map, and a later `brainstorm` on the same effort asks what you found. Picks for one user outcome form a **Feature group**, under `## Picked` in `.scratch/<effort>/ideas.md`. Skip discovery when the idea is already sharp.
+2. **`interview-with-docs`** sharpens the idea after its **Orient step** reads the Context docs. For a selected group, run `/starterkit:interview-with-docs .scratch/<effort>/ideas.md <group name>` (Codex: `$starterkit:interview-with-docs` with the same arguments). All its picks share one **Interview log** in its linked effort. It writes glossary terms and ADRs as it goes. For a design question that needs a runnable prototype, use `handoff` out, `prototype` in the new session and `handoff` back with what you learned.
+   When the interview uncovers a specific need nobody explored, its handoff offers one **pre-spec pass**: `/starterkit:brainstorm <log path> <need>`. A pick for the same outcome joins the group and reopens only the decisions it touches; a pick for another outcome starts a new group with its own interview. Passing on every pitch leaves the finished log ready for `to-spec`.
+3. **`to-spec`** turns the finished Interview log into a numbered spec in `docs/specs/` and adds its line to the Spec index. A group that depends on another group need not wait for it: its interview holds each question that needs an upstream answer as a **waiting question**, and `to-spec` writes an unnumbered draft in the effort until the upstream group settles them. For an upstream decision that needs several sessions, the interview or waiting draft offers `wayfinder` once. If a Decision ticket already exists, follow its link.
+4. **`review-spec`** (optional) reads the draft spec with reviewers who never saw the interview, on three axes: Cut, Gaps, Conflicts. A question it raises that you accept reopens the interview.
+5. **`to-tickets`** splits the spec into tracer-bullet tickets, each with a link to the spec, its **blocking edges** and **Run metadata** (Model tier, effort, where, Verify). It flips the spec from `draft` to `building`. A Verify step may cite a **Verify skill**'s feature file (see Precondition). Each group's Issues go in its own effort, and an Issue that uses another group's behaviour is blocked only by the upstream Issue that delivers it.
+6. **`rundown`** rebuilds the effort's checklist and prints the project folder and next action. Open that folder for the next session. An open Prerequisite comes first. While a `Where: desktop` ticket is open and no Verify skill exists, it also names an optional `/starterkit:setup-verify` step beside the next action. In a Git working tree it offers `builder-spec` when a ticket linked to the effort's spec is ready and the interview is neither open nor waiting; outside Git, build one ticket at a time and skip Ship. Skills that change tickets refresh it themselves.
 7. **Build**, in a fresh session per step:
-   - **`/builder`** one ticket at a time, blockers first. Each ticket is self-contained, so the last one's context is disposable.
-   - **`/builder-spec`** builds the spec's ready **frontier** in parallel on one **integration branch**. A stopped ticket and its dependents stay open while independent work continues. The report gives one rerun command for the open list, plus a line per stopped or Prerequisite ticket. You choose when to run `/retro` and `/ship`.
+   - **`builder`** one ticket at a time, blockers first. Each ticket is self-contained, so the last one's context is disposable.
+   - **`builder-spec`** builds the spec's ready **frontier** in parallel on one **integration branch**. A stopped ticket and its dependents stay open while independent work continues. The report gives one rerun command for the open list, plus a line per stopped or Prerequisite ticket. You choose when to run `retro` and `ship`.
 
-   Both builders draw and check sketchnote pages or assemble their PDF with `/inking`. For code, each uses **`/tdd`** and reviews the work with **`/code-review`** (Standards and Spec axes). Reach for `/tdd` or `/code-review` on its own to build test-first or to review uncommitted work, a branch or a PR. When the work goes up as a pull request, **`/pr`** shapes the body; the agent reaches for it whenever it writes one. Small work needs no spec: `/builder` takes a plain description too.
-8. **`/retro`** (optional) looks back over a build and suggests changes to the agent's **environment**, not the code: structural fixes and missed skill triggers. It has three modes, picked by what you pass it:
-   - **This session**: no argument. Run it at the end of a build, before clearing, while the work is fresh. `/builder` ends by offering it.
-   - **One earlier build**: one **reference**, from a fresh chat. Fits when you come back later, after `/ship` has removed Scratch; the session record still holds what happened.
-   - **Several builds**: several references, from a fresh chat. Fits when a mistake may repeat across sessions, or after a `/builder-spec` run. Each build gets its own parallel reviewer, and the report merges repeated findings.
+   Both builders draw and check sketchnote pages or assemble their PDF with `inking`. For code, each uses **`tdd`** and reviews the work with **`code-review`** (Standards and Spec axes). Reach for `tdd` or `code-review` on its own to build test-first or to review uncommitted work, a branch or a PR. When the work goes up as a pull request, **`pr`** shapes the body; the agent reaches for it whenever it writes one. Small work needs no spec: `builder` takes a plain description too.
+8. **`retro`** (optional) looks back over a build and suggests changes to the agent's **environment**, not the code: structural fixes and missed skill triggers. It has three modes, picked by what you pass it:
+   - **This session**: no argument. Run it at the end of a build, before clearing, while the work is fresh. `builder` ends by offering it.
+   - **One earlier build**: one **reference**, from a fresh chat. Fits when you come back later, after `ship` has removed Scratch; the session record still holds what happened.
+   - **Several builds**: several references, from a fresh chat. Fits when a mistake may repeat across sessions, or after a `builder-spec` run. Each build gets its own parallel reviewer, and the report merges repeated findings.
 
-   A reference is a Claude session ID, a Codex chat link or ID, a session title, or a transcript path. `/builder-spec` lists one for every ticket an implementer worked on.
-9. **`/ship`** closes the effort in one commit: it updates the Architecture doc to what now exists, marks the spec `shipped` and deletes Scratch. When a Build note names a wrong feature file, its approval message prints the `/starterkit:setup-verify <app>` repair command first, since Scratch takes the note with it. For ticketless work, `/ship <commit>` (or a range or diff) updates the Architecture doc from that change alone. Ship keeps unfinished discovery in its original folder. A pending trial comes first: resume its prototype with `/starterkit:brainstorm <map folder>`. Otherwise resume the active group with the interview command in step 2. If only ungrouped picks remain, use the brainstorm command to group them. In Codex, use the `$starterkit:` prefix. A shipped effort is a good moment for `/larper` (see Standalone).
+   A reference is a Claude session ID, a Codex chat link or ID, a session title, or a transcript path. `builder-spec` lists one for every ticket an implementer worked on.
+9. **`ship`** closes the effort in one commit: it updates the Architecture doc to what now exists, marks the spec `shipped` and deletes Scratch. When a Build note names a wrong feature file, its approval message prints the `/starterkit:setup-verify <app>` repair command first, since Scratch takes the note with it. For ticketless work, `/starterkit:ship <commit>` (or a range or diff) updates the Architecture doc from that change alone. Ship keeps unfinished discovery in its original folder. A pending trial comes first: resume its prototype with `/starterkit:brainstorm <map folder>`. Otherwise resume the active group with the interview command in step 2. If only ungrouped picks remain, use the brainstorm command to group them. In Codex, use the `$starterkit:` prefix. A shipped effort is a good moment for `larper` (see Standalone).
 
-The interview, `/to-spec`, `/review-spec` and `/to-tickets` normally share a session. Without sub-agents, run `/review-spec` in a fresh session so the reviewer reads the spec cold. If the **smart zone** runs out before `/to-tickets`, resume from the Interview log in a fresh session (see Phase boundaries).
+The interview, `to-spec`, `review-spec` and `to-tickets` normally share a session. Without sub-agents, run `review-spec` in a fresh session so the reviewer reads the spec cold. If the **smart zone** runs out before `to-tickets`, resume from the Interview log in a fresh session (see Phase boundaries).
 
 ### On-ramps
 
 Starting situations that generate work, then merge onto the main flow.
 
-- **Illustrated study notes** → **`/sketchnotes`**. Bring a topic or Markdown files, and choose how the pages are drawn: reuse a saved **House style** by name, design a fresh one, or keep a **reference image**'s whole Look. Run `/starterkit:to-spec` on the finished log, then `/starterkit:to-tickets` on the spec. Rundown offers `/starterkit:builder` by Issue and, in Git, `/starterkit:builder-spec` for the set. The assembly Issue records the finished study-set PDF.
-- **A repo with code but no Context docs** → **`/bootstrap-context`** (the **Brownfield bootstrap**). It fills a missing Architecture doc and glossary, the ADRs and a missing Spec index from the code, never overwrites, and is resumable. Merge onto the main flow at `/interview-with-docs`, whose Orient step then has something to read.
-- **Bugs and requests piling up** → **`/triage`**. It moves issues through triage roles and produces agent-ready issues, which `/builder` later picks up. Triage is for issues **you didn't create**: tickets from `/to-tickets` are already agent-ready.
-- **Something's broken or slow** → **`/diagnosing-bugs`**. For the hard ones: the bug that resists a first glance, the flake, the regression, the slowdown. It builds a **tight feedback loop** before it theorises, then fixes with a regression test. When no seam can lock the bug down, `/improve-codebase-architecture` is the skill for it.
-- **An effort too large for one session** → **`/wayfinder`**. It charts a **shared map** of **Decision tickets** and resolves them one at a time. When the map is complete, use `/rundown` for the next step. You can review the Wayfinder sessions with `/retro`.
+- **Illustrated study notes** → **`sketchnotes`**. Bring a topic or Markdown files, and choose how the pages are drawn: reuse a saved **House style** by name, design a fresh one, or keep a **reference image**'s whole Look. Run `/starterkit:to-spec` on the finished log, then `/starterkit:to-tickets` on the spec. Rundown offers `/starterkit:builder` by Issue and, in Git, `/starterkit:builder-spec` for the set. The assembly Issue records the finished study-set PDF.
+- **A repo with code but no Context docs** → **`bootstrap-context`** (the **Brownfield bootstrap**). It fills a missing Architecture doc and glossary, the ADRs and a missing Spec index from the code, never overwrites, and is resumable. Merge onto the main flow at `interview-with-docs`, whose Orient step then has something to read.
+- **Bugs and requests piling up** → **`triage`**. It moves issues through triage roles and produces agent-ready issues, which `builder` later picks up. Triage is for issues **you didn't create**: tickets from `to-tickets` are already agent-ready.
+- **Something's broken or slow** → **`diagnosing-bugs`**. For the hard ones: the bug that resists a first glance, the flake, the regression, the slowdown. It builds a **tight feedback loop** before it theorises, then fixes with a regression test. When no seam can lock the bug down, `improve-codebase-architecture` is the skill for it.
+- **An effort too large for one session** → **`wayfinder`**. It charts a **shared map** of **Decision tickets** and resolves them one at a time. When the map is complete, use `rundown` for the next step. You can review the Wayfinder sessions with `retro`.
 
 ### Codebase health
 
 Upkeep, not feature work.
 
-- **`/improve-codebase-architecture`** surfaces **deepening opportunities**. Picking one starts an interview session on that candidate. `/codebase-design` (below) is the bench you design the chosen one on.
+- **`improve-codebase-architecture`** surfaces **deepening opportunities**. Picking one starts an interview session on that candidate. `codebase-design` (below) is the bench you design the chosen one on.
 - **`/starterkit:setup-verify <app>`** re-run repairs a **Verify skill** as the app's features change.
 
 ### Vocabulary underneath
 
 Two model-invoked references that run beneath the other skills, each the single source of truth for its vocabulary. Reach for them directly when the **words**, not the process, are the problem.
 
-- **`/domain-modeling`**: sharpen the project's domain language: challenge a fuzzy term, resolve an overloaded word, record a hard-to-reverse decision as an ADR. `/interview-with-docs` drives it to keep `GLOSSARY.md` clean.
-- **`/codebase-design`**: the deep-module vocabulary (module, interface, depth, seam, adapter, leverage, locality) for designing a module's *shape*. `/tdd` and `/improve-codebase-architecture` both speak it.
+- **`domain-modeling`**: sharpen the project's domain language: challenge a fuzzy term, resolve an overloaded word, record a hard-to-reverse decision as an ADR. `interview-with-docs` drives it to keep `GLOSSARY.md` clean.
+- **`codebase-design`**: the deep-module vocabulary (module, interface, depth, seam, adapter, leverage, locality) for designing a module's *shape*. `tdd` and `improve-codebase-architecture` both speak it.
 
 ### Standalone
 
 Off the main flow entirely.
 
-- **`/prototype`**: a throwaway program that answers one question by running code. A design prototype is kept as a **primary source** on a throwaway branch out of main; a probe is recorded as its script path and output.
-- **`/research`**: delegate reading legwork to a **background agent**. It investigates a question against **primary sources** and leaves a cited Markdown file. Take the file into the main flow at `/brainstorm` or `/interview-with-docs`.
-- **`/to-questionnaire`**: for when the thing blocking you is in someone else's head. It interviews you about the send and writes them a questionnaire.
-- **`/inking`**: the drawing tools under `/sketchnotes` and the pages both builders draw. Reach for it directly to draw or check one page.
-- **`/wizard`**: for steps only a **human** can take (credentials, CI secrets, a third-party dashboard, a one-off cutover). It generates an interactive bash script. Model-invoked, so the agent reaches for it when it hits a wall only you can pass.
-- **`/wait-what`**: the corrective for a message that did not land. The agent re-pitches what it just said with the context you were missing, in the `GLOSSARY.md` vocabulary.
-- **`/awesome-readme`** helps visitors understand and try a repo, with one GitHub-style web preview before it updates the root README.
-- **`/larper`** drafts a LinkedIn post in chat about a repo or personal milestone.
-- **`/showcase-media`** finds or captures visuals for either workflow. Use it directly when all you need is the visual.
-- **`/teach`**: learn a concept over multiple sessions, using the current directory as a stateful workspace.
-- **`/writing-for-agents`**: the reference for writing documents agents consume: skills, `AGENTS.md`, pointed-at docs. It also holds the **Eval**, which settles a disputed line or proposed cut by comparing two versions.
+- **`prototype`**: a throwaway program that answers one question by running code. A design prototype is kept as a **primary source** on a throwaway branch out of main; a probe is recorded as its script path and output.
+- **`research`**: delegate reading legwork to a **background agent**. It investigates a question against **primary sources** and leaves a cited Markdown file. Take the file into the main flow at `brainstorm` or `interview-with-docs`.
+- **`to-questionnaire`**: for when the thing blocking you is in someone else's head. It interviews you about the send and writes them a questionnaire.
+- **`inking`**: the drawing tools under `sketchnotes` and the pages both builders draw. Reach for it directly to draw or check one page.
+- **`wizard`**: for steps only a **human** can take (credentials, CI secrets, a third-party dashboard, a one-off cutover). It generates an interactive bash script. Model-invoked, so the agent reaches for it when it hits a wall only you can pass.
+- **`wait-what`**: the corrective for a message that did not land. The agent re-pitches what it just said with the context you were missing, in the `GLOSSARY.md` vocabulary.
+- **`awesome-readme`** helps visitors understand and try a repo, with one GitHub-style web preview before it updates the root README.
+- **`larper`** drafts a LinkedIn post in chat about a repo or personal milestone.
+- **`showcase-media`** finds or captures visuals for either workflow. Use it directly when all you need is the visual.
+- **`teach`**: learn a concept over multiple sessions, using the current directory as a stateful workspace.
+- **`writing-for-agents`**: the reference for writing documents agents consume: skills, `AGENTS.md`, pointed-at docs. It also holds the **Eval**, which settles a disputed line or proposed cut by comparing two versions.
 
 ### Close calls
 
 Skills easily confused, one line per set.
 
-- **`/handoff`, `/rundown`, `/retro`**: `/handoff` carries this session's context to another session; `/rundown` prints the effort's next command from its tickets; `/retro` reviews a finished build and fixes the agent's environment.
-- **`/builder`, `/builder-spec`**: `/builder` builds one ticket or a plain description; `/builder-spec` builds every ready ticket of a spec in parallel.
-- **`/code-review`, `/review-spec`**: `/code-review` reviews code (a branch, a PR or uncommitted work); `/review-spec` reviews a draft spec before tickets.
-- **`/prototype`, `/research`**: `/prototype` runs code, including a probe script for how a library, API or tool behaves when reading would not settle it; `/research` reads primary sources and leaves a cited note.
-- **`/interview-with-docs`, `/interview-me`, `/interview`**: in a repo, `/interview-with-docs` keeps an Interview log and writes glossary terms and ADRs; outside one, `/interview-me` saves nothing. `/interview` is the primitive both run, and it probes a fact a short script settles instead of asking you.
+- **`handoff`, `rundown`, `retro`**: `handoff` carries this session's context to another session; `rundown` prints the effort's next command from its tickets; `retro` reviews a finished build and fixes the agent's environment.
+- **`builder`, `builder-spec`**: `builder` builds one ticket or a plain description; `builder-spec` builds every ready ticket of a spec in parallel.
+- **`code-review`, `review-spec`**: `code-review` reviews code (a branch, a PR or uncommitted work); `review-spec` reviews a draft spec before tickets.
+- **`prototype`, `research`**: `prototype` runs code, including a probe script for how a library, API or tool behaves when reading would not settle it; `research` reads primary sources and leaves a cited note.
+- **`interview-with-docs`, `interview-me`, `interview`**: in a repo, `interview-with-docs` keeps an Interview log and writes glossary terms and ADRs; outside one, `interview-me` saves nothing. `interview` is the primitive both run, and it probes a fact a short script settles instead of asking you.
 
 ### Precondition
 
 What a repo needs before the flows above.
 
-- **`/setup-skills`**: run once per repo, before the first engineering flow. It configures the issue tracker, triage labels, Context docs layout, model tiers and the agent-skills block. Re-run it to fill what is missing.
-- **`/starterkit:setup-verify [<app>]`** (Codex: `$starterkit:setup-verify`): run once per **App** you want to prove changes in. It writes a **Verify skill** at `.claude/skills/verify-<app>/`, with a **Doctor** and a **Feature map**, and leaves changes uncommitted for you to commit. It has no on-ramp: `/rundown` offers it when a desktop ticket needs it.
+- **`setup-skills`**: run once per repo, before the first engineering flow. It configures the issue tracker, triage labels, Context docs layout, model tiers and the agent-skills block. Re-run it to fill what is missing.
+- **`/starterkit:setup-verify [<app>]`** (Codex: `$starterkit:setup-verify`): run once per **App** you want to prove changes in. It writes a **Verify skill** at `.claude/skills/verify-<app>/`, with a **Doctor** and a **Feature map**, and leaves changes uncommitted for you to commit. It has no on-ramp: `rundown` offers it when a desktop ticket needs it.
 
 ## Phase boundaries
 
-A **phase** is a chunk of work inside a session: the interview, the implementation, the QA. At the **boundary** between two phases you have five options, and picking between them is the fuzziest decision in this map: **Continue**, **`/clear`**, **`/handoff`**, a **subagent**, **`/compact`**.
+A **phase** is a chunk of work inside a session: the interview, the implementation, the QA. At the **boundary** between two phases you have five options, and picking between them is the fuzziest decision in this map: **Continue**, **`/clear`**, **`handoff`**, a **subagent**, **`/compact`**.
 
 Read [PHASE-BOUNDARIES.md](PHASE-BOUNDARIES.md) for the ordered tree: the five questions, the reasoning behind each branch, and why the primary-source cost makes **Continue** the one to rule out first. Decide **at** a boundary; mid-phase, continue or split the rest into subagents.

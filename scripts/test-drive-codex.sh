@@ -2,8 +2,8 @@
 # Tests for scripts/drive-codex.sh through its command line, offline: the
 # refusals, the missing-CLI line, which plugin version each turn registers, how
 # each turn is kept out of the source checkout (the drive-skill-hook.py hook in
-# its config, no variable naming it), a cancelled sandbox setup, the copied
-# session records, and the saved log and
+# its config, no variable naming it), the sandbox that needs no admin prompt, a
+# sandbox that does not start, the copied session records, and the saved log and
 # records through read-drive-log.py, driven from a disposable checkout
 # against a fake Codex CLI that records its calls and prints canned --json events.
 # Exit 1 on any failure.
@@ -98,19 +98,22 @@ if [ -n "\${FAKE_FAIL:-}" ]; then
   echo '{"type":"turn.failed","error":{"message":"model refused"}}'
   exit 1
 fi
-# A cancelled Windows sandbox setup, as Codex logs it: failed commands, then turn.completed.
-if [ -n "\${FAKE_1223:-}" ]; then
-  echo '{"type":"thread.started","thread_id":"t-1223"}'
-  echo '{"type":"item.completed","item":{"id":"i1","type":"command_execution","command":"pwd","aggregated_output":"Failed to create unified exec process: orchestrator_helper_launch_canceled: ShellExecuteExW failed to launch setup helper: 1223","exit_code":-1,"status":"failed"}}'
+# A Windows sandbox that does not start, as Codex logs it: failed commands with
+# the error FAKE_NOSANDBOX holds, then turn.completed.
+if [ -n "\${FAKE_NOSANDBOX:-}" ]; then
+  echo '{"type":"thread.started","thread_id":"t-nosandbox"}'
+  echo '{"type":"item.completed","item":{"id":"i1","type":"command_execution","command":"pwd","aggregated_output":"Failed to create unified exec process: '"\$FAKE_NOSANDBOX"'","exit_code":-1,"status":"failed"}}'
   echo '{"type":"item.completed","item":{"id":"i2","type":"agent_message","text":"The review is blocked"}}'
   echo '{"type":"turn.completed","usage":{}}'
   exit 0
 fi
-# A good turn that only quotes that error: a command that prints it and a reply about it.
+# A good turn around such an error: one command that could not start (a folder that
+# does not exist), then one that ran, printed the error and exited 1.
 if [ -n "\${FAKE_QUOTE:-}" ]; then
   echo '{"type":"thread.started","thread_id":"t-quote"}'
-  echo '{"type":"item.completed","item":{"id":"i1","type":"command_execution","command":"cat notes.md","aggregated_output":"Codex logs orchestrator_helper_launch_canceled: ShellExecuteExW failed to launch setup helper: 1223","exit_code":0,"status":"completed"}}'
-  echo '{"type":"item.completed","item":{"id":"i2","type":"agent_message","text":"The notes quote launch setup helper: 1223"}}'
+  echo '{"type":"item.completed","item":{"id":"i1","type":"command_execution","command":"pwd","aggregated_output":"Failed to create unified exec process: The directory name is invalid. (os error 267)","exit_code":-1,"status":"failed"}}'
+  echo '{"type":"item.completed","item":{"id":"i2","type":"command_execution","command":"cat notes.md; exit 1","aggregated_output":"Failed to create unified exec process: native MXC is unavailable on this executor","exit_code":1,"status":"failed"}}'
+  echo '{"type":"item.completed","item":{"id":"i3","type":"agent_message","text":"The notes quote Failed to create unified exec process"}}'
   echo '{"type":"turn.completed","usage":{}}'
   exit 0
 fi
@@ -159,7 +162,8 @@ noenv() {
   [ -z "$hits" ] || fail "$1" "the run's environment names the checkout: $hits"
 }
 # hookcmd: the command of the one PreToolUse hook in the last turn's config, which
-# must hold no matcher (so every tool) and still carry the user's [windows] table.
+# must hold no matcher (so every tool) and pick the MXC sandbox, the one that never
+# asks for admin rights, whatever the user's own [windows] table says.
 hookcmd() {
   "$PY" - "$(mixed "$EXECCONF")" <<'EOF'
 import json, re, sys
@@ -173,8 +177,8 @@ conf = tomllib.loads(text)
 groups = conf.get("hooks", {}).get("PreToolUse", [])
 if len(groups) != 1 or "matcher" in groups[0] or len(groups[0].get("hooks", [])) != 1:
     sys.exit("want one PreToolUse group, no matcher, one hook: %r" % groups)
-if conf.get("windows", {}).get("sandbox") != "elevated":
-    sys.exit("the [windows] table was not copied: %r" % conf.get("windows"))
+if conf.get("windows") != {"sandbox": "mxc"}:
+    sys.exit("want [windows] sandbox = mxc and nothing else: %r" % conf.get("windows"))
 print(groups[0]["hooks"][0]["command"])
 EOF
 }
@@ -252,17 +256,22 @@ out="$(FAKE_FAIL=1 CODEX_CLI="$FAKE" bash "$DRIVE" "$W" "fail please" 2>&1)"; co
 grep -qF "FAIL turn failed: model refused" <<<"$out" || fail failed "no named reason: $out"
 [ "$(tail -n 1 <<<"$out")" = "chat: t-fail" ] || fail failed "last line is not the chat id"
 
-# A cancelled sandbox setup fails the turn with a line naming the cause and what to do.
-out="$(FAKE_1223=1 CODEX_CLI="$FAKE" bash "$DRIVE" "$BASE/setup" "hi" 2>&1)"; code=$?
-[ $code != 0 ] || fail setup-1223 "exit 0 on a turn whose sandbox setup was cancelled"
-grep -qF "FAIL Codex sandbox setup cancelled (error 1223)" <<<"$out" || fail setup-1223 "no named cause: $out"
-grep -qF "approves the admin prompt" <<<"$out" || fail setup-1223 "no fix named: $out"
-[ "$(tail -n 1 <<<"$out")" = "chat: t-1223" ] || fail setup-1223 "last line is not the chat id: $(tail -n 1 <<<"$out")"
+# A sandbox that does not start fails the turn with a line quoting Codex's error,
+# though Codex itself completes the turn: MXC missing, or the older sandbox's
+# admin prompt cancelled.
+for err in "failed to prepare MXC sandbox: native MXC is unavailable on this executor" \
+  "orchestrator_helper_launch_canceled: ShellExecuteExW failed to launch setup helper: 1223"; do
+  out="$(FAKE_NOSANDBOX="$err" CODEX_CLI="$FAKE" bash "$DRIVE" "$BASE/nosandbox" "hi" 2>&1)"; code=$?
+  [ $code != 0 ] || fail nosandbox "exit 0 on a turn whose sandbox did not start ($err)"
+  grep "^FAIL turn ended with no command run" <<<"$out" | grep -qF "$err" || fail nosandbox "no FAIL line quoting '$err': $out"
+  [ "$(tail -n 1 <<<"$out")" = "chat: t-nosandbox" ] || fail nosandbox "last line is not the chat id: $(tail -n 1 <<<"$out")"
+done
 
-# A good turn whose command output and reply only quote that error still passes.
+# A good turn still passes when one command could not start, or when a command that
+# ran and the reply only quote that error.
 out="$(FAKE_QUOTE=1 CODEX_CLI="$FAKE" bash "$DRIVE" "$BASE/quote" "hi" 2>&1)"; code=$?
-[ $code = 0 ] || fail quote-1223 "exit $code on a good turn that quotes the error: $out"
-grep -qF "sandbox setup cancelled" <<<"$out" && fail quote-1223 "flagged a good turn as a cancelled setup: $out"
+[ $code = 0 ] || fail quote-nosandbox "exit $code on a good turn that quotes the error: $out"
+grep -q "^FAIL" <<<"$out" && fail quote-nosandbox "flagged a good turn as a dead sandbox: $out"
 
 # The chat's session record and its sub-agent's are copied beside the turn log;
 # another chat's record in the same home is not.
@@ -455,5 +464,12 @@ read_out="$("$PY" "$(mixed "$READ")" "$(mixed "$CL")" 2>&1 | tr -d '\r')"
 grep -qE '^2 MAIN TEXT claude says hi$' <<<"$read_out" || fail read-claude "no TEXT line: $read_out"
 grep -qE '^2 MAIN CALL Read file_path: /tmp/x.md$' <<<"$read_out" || fail read-claude "no CALL line: $read_out"
 grep -qE '^3 MAIN RES CLAUDE-RESULT-5521$' <<<"$read_out" || fail read-claude "no RES line: $read_out"
+
+# --calls lists every tool call whole, past the --max cut, and nothing else.
+"$PY" -c 'import json; print(json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "u2", "name": "Bash", "input": {"command": "x" * 3000 + " >out.txt"}}]}}))' >>"$CL"
+read_out="$("$PY" "$(mixed "$READ")" "$(mixed "$CL")" --calls 2>&1 | tr -d '\r')"
+[ "$(wc -l <<<"$read_out")" = 2 ] || fail read-calls "want the two calls alone: $(cut -c1-200 <<<"$read_out")"
+grep -qE '^2 MAIN CALL Read file_path: /tmp/x.md$' <<<"$read_out" || fail read-calls "no first call: $(cut -c1-200 <<<"$read_out")"
+grep -qE '^4 MAIN CALL Bash command: x+ >out\.txt$' <<<"$read_out" || fail read-calls "the long call is cut: $(tail -c 100 <<<"$read_out")"
 
 [ $FAILS = 0 ] && echo "ok drive-codex" || exit 1

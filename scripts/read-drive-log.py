@@ -5,9 +5,11 @@ records drive-codex.sh copies beside the log (<workdir>/.drive/rollout-*.jsonl):
 the only place a Codex sub-agent shows, as a spawn_agent CALL in the chat's
 record, as SUB lines in the sub-agent's own record, and as a SUB line for each
 report it sends back to the chat.
-Usage: python scripts/read-drive-log.py <log.jsonl> [regex] [--max N]
+Usage: python scripts/read-drive-log.py <log.jsonl> [regex] [--max N] [--calls]
   regex   print only matching lines, case-insensitive, each with its position
   --max   characters kept per call or result (default 2000; 0 keeps all)
+  --calls print only the tool calls, each one whole: read these before recording
+          what a run did or did not write
 Each line starts with the log line number, MAIN or SUB (a sub-agent), and
 TEXT, CALL or RES. Output is UTF-8 whatever the console code page.
 """
@@ -21,7 +23,10 @@ ap = argparse.ArgumentParser(usage=__doc__)
 ap.add_argument("log")
 ap.add_argument("regex", nargs="?")
 ap.add_argument("--max", type=int, default=2000)
+ap.add_argument("--calls", action="store_true")
 args = ap.parse_intermixed_args()
+if args.calls:
+    args.max = 0
 
 
 def blocks(event):
@@ -130,6 +135,8 @@ with open(args.log, encoding="utf-8") as f:
         else:
             continue
         for kind, text in found:
+            if args.calls and kind != "CALL":
+                continue
             if args.regex:
                 for hit in text.splitlines():
                     if re.search(args.regex, hit, re.I):

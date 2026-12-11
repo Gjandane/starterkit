@@ -75,7 +75,6 @@ Show, in one message:
 
 1. The Architecture doc edit as a diff, or the first Architecture doc in full.
 2. The other writes, one line each: the spec flip, its index line, the `superseded` flip and its index line (only with `Supersedes:`), the `Effort:` line removed, each retro follow-up committed by path, and the Scratch cleanup. Use the discovery map rules in step 5 to show which files survive and which group, if any, stays active.
-
 3. Verify repairs, only when a Build note names a wrong feature file (a path under `verify-<app>/`, with or without a repair command in the note): one line per distinct App, the App taken from that folder name, giving the command `/starterkit:setup-verify <app>` (`$starterkit:` in Codex) for the user to run, since `setup-verify` is user-invoked. This goes in this message, before the first write, because step 7 deletes the note. With no such note, and in the commit form, leave the line out.
 
 Wait for one approval. The user approves, corrects (apply the correction, show the diff again, wait again), or stops. A stop ends the skill with nothing written. A first Architecture doc adds a fourth answer: ship without it, which keeps every other write and leaves the doc missing.

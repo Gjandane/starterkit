@@ -56,6 +56,18 @@ with tempfile.TemporaryDirectory() as tmp:
     uni.write_text("café → naïve 日本\n", encoding="utf-8")
     expect("non-ASCII text", run(str(uni)) == (0, "4", ""))
 
+    # Every argument an existing file: one count per file, then the total.
+    code, out, err = run(path, str(uni), str(early))
+    lines = [line.split(" ", 1) for line in out.splitlines()]
+    expect("several files counted, with a total", (code, lines, err) == (0, [
+        ["8", path], ["4", str(uni)], ["8", str(early)], ["20", "total"]], ""))
+    expect_error("second file missing", run(path, str(Path(tmp) / "none.md")), "doc.md", "none.md")
+
+for flag in ("--help", "-h"):
+    code, out, err = run(flag)
+    expect(f"{flag} prints the usage", code == 0 and err == ""
+           and "Usage: python scripts/count-words.py <file>" in out)
+
 if FAILURES:
     print(f"{len(FAILURES)} test(s) failed")
     sys.exit(1)

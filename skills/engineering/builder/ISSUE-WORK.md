@@ -13,12 +13,20 @@ Return to the caller's next step. A delegated implementer reports a blocked bran
 
 ## Verify
 
-Run every Verify step, in order. A step passes only on evidence recorded for it in this run. Record it beneath the step's Verify line on the ticket, in the commit that closes the ticket (a comment on a real tracker): a step with nothing beneath it is unrun. Give the command or drive and the result:
+Run every Verify step, in order. A step passes only on evidence recorded for it in this run, taken after the last edit to what it tests: a later edit reruns the step. Record it beneath the step's Verify line on the ticket, in the commit that closes the ticket (a comment on a real tracker): a step with no evidence beneath it is unrun. Before running a step, list its clauses there, one line each: every result the step, the acceptance criteria it covers and the spec require of that case, copied word for word. Then complete each line:
 
-- **Output:** the last lines.
+`- "<clause>": "<words copied from the source>" (<the command, saved log path or file:line they came from>)`
+
+The copied words are the verdict. A clause they show only with your explanation beside them, or only as `(inferred)`, is unmet, and the step fails with it: "Run `/app:deploy` to finish" plus "the argument is optional here" does not show "one command with its real arguments". What to copy:
+
+- **Output or a drive:** the lines that show the clause, else the last lines.
+- **A case traced through text:** each instruction the case reaches, in order, to the one where it stops.
+- **An absence** (no label, no write): the search that finds nothing, with its exit code, or the whole text.
 - **Silent, but fails on a bad result:** the exit code, e.g. `exit 0, no output`.
 - **Silent otherwise:** a readback of what it produced.
 - **Visual:** the end state observed and the path to the screenshot or state this run saved.
+
+Before the commit that closes the ticket, run `scripts/check_verify.py` from this file's folder on the ticket (on a real tracker, on the file that holds your Verify comment), by absolute path and with the first of `python3` or `python` that runs. Exit 1 names each step whose record is missing or incomplete: complete it and run it again. Exit 0 checks the form alone.
 
 A bare done report, cached output, a timestamp or "it compiles" is not proof. Record a result that varied between runs as it varied, and leave a criterion it contradicts unticked.
 

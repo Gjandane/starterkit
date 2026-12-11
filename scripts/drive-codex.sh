@@ -20,7 +20,8 @@
 #   (1 on the first turn keeps the workdir outside Git on every turn; the
 #   workdir must not already sit in a Git working tree).
 # Each turn's raw --json events are kept in <workdir>/.drive/ for later checks:
-# read them with `python scripts/read-drive-log.py <log> [regex]`. Those events
+# read them with `python scripts/read-drive-log.py <log> [regex]`, or every tool
+# call whole with `--calls`. Those events
 # omit sub-agents, so Codex's own records of the chat and of every sub-agent it
 # spawned (rollout-*.jsonl, with the spawn_agent calls) are copied there too;
 # the same reader prints them.
@@ -32,9 +33,13 @@
 # workdir gets a private CODEX_HOME (one per workdir, so a resume finds its
 # chat) with that copy installed fresh every turn. Only auth.json is
 # shared: copied in before the turn, and copied back if Codex refreshed it.
-# On Windows a new private home needs a one-time elevated sandbox setup, so the
-# first turn in a fresh workdir needs someone at the PC to approve the admin
-# prompt. A turn whose setup was cancelled (error 1223) ran no command: it ends
+# On Windows that home picks Codex's MXC sandbox, whatever the user's own config
+# says, so no turn raises an admin prompt. The older "elevated" sandbox raises one
+# for every new home, and each of those setups resets the passwords of the two
+# sandbox accounts that all Codex homes on the PC share, the user's own included.
+# MXC needs no setup; where Windows lacks it, commands fail instead of falling
+# back to the prompt. It stops whatever a command leaves running, so start and
+# use a server in one command. A turn in which Codex could start no command ends
 # with a FAIL line and exit 1, so a caller stops before starting more runs.
 #
 # The run may not read this checkout, nor the main checkout when this is a Git
@@ -45,8 +50,8 @@
 # call, so a path the call builds (joined pieces, a cd and a relative path, a
 # glob, a variable) gets through: this guards .scratch/ against an accidental
 # read, it is not a sandbox. Codex's deny-read permission profiles would stop a
-# built path too, but on Windows they leave a deny on the shared sandbox group
-# that also locks the user's own Codex out of the checkout, so they are not used.
+# built path too. They are not used: untried under MXC, and the elevated sandbox
+# left their deny on the checkout, which locked the user's own Codex out of it.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -136,14 +141,14 @@ manifest_name() { "$PY" -c 'import json,sys; print(json.load(open(sys.argv[1], e
 PLUGIN="$(manifest_name "$COPY/.claude-plugin/plugin.json")" || { echo "FAIL cannot read $COPY/.claude-plugin/plugin.json"; exit 1; }
 MARKET="$(manifest_name "$COPY/.claude-plugin/marketplace.json")" || { echo "FAIL cannot read $COPY/.claude-plugin/marketplace.json"; exit 1; }
 
-# Config written fresh each turn: the user's [windows] table (Codex blocks shell
-# commands on Windows without it), a PreToolUse hook on every tool that refuses a
-# call naming a folder in DENY (drive-skill-hook.py, as drive-skill.sh uses it;
+# Config written fresh each turn: the Windows sandbox (Codex blocks shell commands
+# on Windows without one; see the header for why MXC), a PreToolUse hook on every
+# tool that refuses a call naming a folder in DENY (drive-skill-hook.py, as drive-skill.sh uses it;
 # a bare interpreter name first, so cmd, PowerShell and sh all run it), then the
 # plugin copy as the only marketplace.
 HOOK_CMD="$PY \"$(mixed "$HERE/drive-skill-hook.py")\""
 for d in "${DENY[@]}"; do HOOK_CMD+=" \"$(mixed "$d")\""; done
-{ awk '/^\[/{keep=($0=="[windows]")} keep' "$USER_HOME/config.toml" 2>/dev/null
+{ printf '[windows]\nsandbox = "mxc"\n'
   printf '\n[[hooks.PreToolUse]]\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ntimeout = 30\ncommand = '
   "$PY" -c 'import json, sys; print(json.dumps(sys.argv[1]))' "$HOOK_CMD"
 } >"$PRIVATE_HOME/config.toml" || { echo "FAIL could not write $PRIVATE_HOME/config.toml"; exit 1; }
@@ -167,7 +172,7 @@ else ARGS=(exec "${ARGS[@]}" -C "$(native "$WORK")" "$PROMPT"); fi
 
 (cd "$WORK" && env -u OLDPWD -u GIT_CEILING_DIRECTORIES "$CLI" "${ARGS[@]}" </dev/null 2>"$ERR") | tee "$LOG" | "$PY" -u -c '
 import json, sys
-chat, done, reason, setup_cancelled = sys.argv[2] or None, False, None, False
+chat, done, reason, unstarted, ran = sys.argv[2] or None, False, None, None, False
 def say(s):
     print(s, flush=True)
 for line in sys.stdin:
@@ -187,11 +192,13 @@ for line in sys.stdin:
     elif t == "item.completed" and kind == "agent_message":
         say(item.get("text", ""))
     elif t == "item.completed" and kind == "command_execution":
-        # A cancelled sandbox setup fails every command with this error, yet the turn
-        # still completes. Only a failed command counts: output that quotes it does not.
+        # A sandbox that cannot start fails every command this way, yet the turn still
+        # completes. One command that ran, whatever it exited with, proves it can.
         out = str(item.get("aggregated_output", ""))
-        if item.get("status") == "failed" and ("orchestrator_helper_launch_canceled" in out or "launch setup helper: 1223" in out):
-            setup_cancelled = True
+        if item.get("exit_code") == -1 and out.startswith("Failed to create unified exec process"):
+            unstarted = out
+        elif item.get("exit_code") is not None:
+            ran = True
     elif t == "item.started" and kind == "command_execution":
         say("> shell " + str(item.get("command", ""))[:160])
     elif t == "item.started" and kind not in (None, "reasoning", "agent_message"):
@@ -207,21 +214,19 @@ for line in sys.stdin:
 if reason and (not done or reason.startswith("turn failed")):
     say("FAIL " + reason)
 code = 0 if done and not (reason or "").startswith("turn failed") else 1
-if setup_cancelled:
+if unstarted and not ran:
+    say("FAIL turn ended with no command run, because Codex could not start one: " + unstarted[:400])
     code = 3
 open(sys.argv[1], "w").write(str(chat))
 sys.exit(code)
 '  "$(native "$WORK/.drive/turn-$STAMP.chat")" "$CHAT" "$(native "$WORK/.drive/copy-")" "$COPY"
 PIPE=( "${PIPESTATUS[@]}" ); CODEX_STATUS="${PIPE[0]}"; STREAM_STATUS="${PIPE[2]}"
 # Codex exits non-zero on a failed turn; a crash before any event names stderr.
+# The stream exits 3 when it has already named the cause.
 if [ "$CODEX_STATUS" != 0 ] && [ "$STREAM_STATUS" = 0 ]; then
   echo "FAIL codex exited $CODEX_STATUS: $(grep -v '^Reading additional input' "$ERR" | tail -n 1)"
 elif [ "$STREAM_STATUS" != 0 ] && [ "$STREAM_STATUS" != 3 ] && ! grep -q '"turn.failed"\|"type":"error"' "$LOG"; then
   echo "FAIL turn ended without turn.completed: $(grep -v '^Reading additional input' "$ERR" | tail -n 1)"
-fi
-# The stream exits 3 when a command failed on a cancelled sandbox setup.
-if [ "$STREAM_STATUS" = 3 ]; then
-  echo "FAIL Codex sandbox setup cancelled (error 1223), so no command ran: this workdir's private Codex home needs its one-time elevated setup. Rerun the turn while someone at this PC approves the admin prompt."
 fi
 
 # Codex's own records of this chat and of every sub-agent it spawned, found by

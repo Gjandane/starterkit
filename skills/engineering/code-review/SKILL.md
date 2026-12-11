@@ -42,11 +42,11 @@ The Standards axis also carries the **smell baseline** in [SMELLS.md](SMELLS.md)
 
 A request for this review is the user's request for both sub-agents, on a one-line diff too: the agent that wrote the change is the wrong one to review it. Issue both calls together, in the foreground, and aggregate the reports they return. Start both on the `standard` tier: the model `docs/agents/model-tiers.md` at the git root maps it to.
 
-Complete this step when every applicable reviewer has returned its report with its coverage lists: both with a spec, Standards alone when Spec was explicitly skipped below. A report without its lists has not returned yet: ask that reviewer to finish, or dispatch it again.
+Complete this step when every applicable reviewer has returned its report with its closing lists: both with a spec, Standards alone when Spec was explicitly skipped below. A report without them has not returned yet: ask that reviewer to finish, or dispatch it again.
 
 Both prompts carry the **coverage clause** below, pasted verbatim; the Spec prompt adds its **Not verified** line:
 
-> Coverage: tick off every path in the changed-path and new-file lists you were given. You are done when each path is read in full, or named under **Unread** with the part skipped and the reason; a path read in part goes on **Unread**. Close your report with `**Unread**:` followed by the list, or `none`. These lists sit outside the word limit.
+> Coverage: read every path in the changed-path and new-file lists you were given, a new file whole and any other path's whole diff. Close your report with `**Coverage**:`, one line for every listed path, none grouped: `<path>: full`, or `<path>: part, <what you skipped and why>`. A skim, a sample or a line count is `part`. The closing lists sit outside the word limit.
 
 **Standards sub-agent prompt** should include:
 
@@ -65,6 +65,6 @@ If the spec is missing, skip the Spec sub-agent and note this in the final repor
 
 ### 5. Aggregate
 
-Paste each reviewer's report under `## Standards` or `## Spec`, character for character as it returned: a calling skill passes its **Unread**, **Not verified** and **Unproven** lists, `none` included, to the user, who matches each entry against the reviewer's record. Do **not** merge or rerank findings, because the two axes are deliberately separate. An **Unproven** entry is a finding without proof: a caller lists it unfixed.
+Paste each reviewer's report under `## Standards` or `## Spec`, character for character as it returned, with one change: compare its **Coverage** lines with the recorded path lists, and put `**Unread**:` in their place, naming each path marked `part` or missing, with the reason, or `none`. A calling skill passes the **Unread**, **Not verified** and **Unproven** lists, `none` included, to the user, who matches each entry against the reviewer's record. Do **not** merge or rerank findings, because the two axes are deliberately separate. An **Unproven** entry is a finding without proof: a caller lists it unfixed.
 
 End with a one-line summary: total findings per axis, the worst issue _within each axis_ (if any), the **Unproven** count, and coverage: `full`, or the count of **Unread** paths and **Not verified** requirements. Don't pick a single winner across axes: that's the reranking the separation exists to prevent.

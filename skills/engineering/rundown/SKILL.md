@@ -8,7 +8,7 @@ argument-hint: "[effort path, e.g. .scratch/<effort>]"
 
 Turn the effort's tickets into `.scratch/<effort>/rundown.md`: a checklist of commands in run order, start to finish, that the user pastes one step or one wave at a time. Mechanical work. Tickets in, file out. Pick no tier, give no advice.
 
-Rebuild the whole file on every run. Ticket status ticks the ticket steps; the effort records tick the spec steps, Retro and Ship. A box the user ticked by hand is overwritten.
+Rebuild the whole file on every run. A box the user ticked by hand is overwritten.
 
 ## Process
 
@@ -80,7 +80,7 @@ Sections in this order, which is the order the user runs them: each under a `##`
 - The note appears only for a ticket with Constraints (state them in a clause), an open upstream blocker, a step only a human can do, a Where of `desktop` (say the plugin must be installed in the desktop app, see the README Install section), or a sketchnote content Issue ("Objective <N>, rules in `<set folder>`; cut a fresh worktree from `<base>` and merge its branch back before assembly", with the Base branch; when `git cat-file -e <base>:<set folder>/style.json` fails, the note ends "rules not committed on `<base>`" instead). A step with none of these has no note.
 - The command goes in its own code block, one command per block.
 - A done step is `[x]`.
-- Steps with a ticket tick from its status. Spec steps and Ship tick from their effort records, as listed under their sections; Retro ticks when the Retro marker is current; the Verify setup ticks from Workspace.
+- A step with a ticket ticks from its status, Retro while the Retro marker is current, and every other step as its own section says.
 - A **build step** is the step of one build ticket, Prerequisite or not. Its command runs the `builder` skill with the ticket reference (file path locally, issue number on a real tracker), then the **completion sentence** on the same line, exactly: "Finish every requirement in the ticket, then tick every checkbox in the ticket. You can use subagents to finish the ticket."
 - Steps with no ticket (spec steps, the Verify setup, the whole build, Retro, Ship) show the title and the model name only, plus Ship's `low` effort. Drop the fields they do not have.
 - Tags ("interview", "same session", "optional", "fresh session") close the line after the note, in parentheses.
@@ -141,7 +141,7 @@ Ship
 
 **Spec steps.** In order, each tagged "same session" except where noted. Tier `heavy` for the interview, `standard` for the rest:
 
-1. Brainstorm, only when `ideas.md` exists and has no Picked section.
+1. Brainstorm, only while `ideas.md` exists with no Picked section and there is no Interview log.
 2. Interview, marked "interview": the `interview-with-docs` skill.
 3. The `to-spec` skill with `.scratch/<effort>/interview-log.md`.
 4. The `review-spec` skill, labelled optional, with `<spec path>`.
@@ -156,7 +156,7 @@ Each spec step ticks from its own record, never from another step's:
 - `review-spec`: `[x]` when the spec has a `Reviewed:` line.
 - `to-tickets`: `[x]` when a build ticket exists.
 
-A step whose record is missing stays unchecked with the note "no <record> found". The optional `review-spec` step is never the next step once a later step is ticked.
+A step whose record is missing stays unchecked with the note "no <record> found". Of the five numbered steps, an unticked one with a later one ticked is **passed**: never the next step, except Interview while its log is `open` or `waiting`.
 
 In a decision-only effort, the `to-spec`, `review-spec` and `to-tickets` steps are **skipped**: `[x]`, with the **skip note** "skipped: `<log path>` D<n> records the user's choice; `<map path>` credits the decision tickets with the deliverable", each path with its line.
 
@@ -180,6 +180,6 @@ With no build tickets, write the heading and one placeholder line: "No tickets y
 
 A guarded run that failed a guard prints nothing, the whole build included. Every other run, guarded or requested, prints as follows.
 
-Print the Workspace folder. While the Verify setup is unchecked, print beside any step printed below "Optional, before a desktop build:" and its command. When a Prerequisite step is unchecked, print the first one, its command included, and the absolute path of the file, and stop. Otherwise, when Workspace is in a Git working tree, a build ticket of the effort's spec is ready and the Interview log's `Status:` is not `open` or `waiting`, print the whole build's line and command as the next step, then the absolute path of the file, and stop. Otherwise print the first unchecked step of the file, other than the Verify setup, that waits on no open upstream blocker, its command included, and the absolute path of the file. When every unchecked build step waits on one, print in its place each open upstream blocker's path, to finish in its own effort first. When that step sits under a launch block, print the launch block in its place. When it is Interview, print its open questions with it. When every box but the Verify setup is checked, say so.
+Print the Workspace folder. While the Verify setup is unchecked, print beside any step printed below "Optional, before a desktop build:" and its command. When a Prerequisite step is unchecked, print the first one, its command included, and the absolute path of the file, and stop. Otherwise, when Workspace is in a Git working tree, a build ticket of the effort's spec is ready and the Interview log's `Status:` is not `open` or `waiting`, print the whole build's line and command as the next step, then the absolute path of the file, and stop. Otherwise print the first unchecked step of the file, other than the Verify setup or a passed step, that waits on no open upstream blocker, its command included, and the absolute path of the file. When every unchecked build step waits on one, print in its place each open upstream blocker's path, to finish in its own effort first. When that step sits under a launch block, print the launch block in its place. When it is Interview, print its open questions with it. When only the Verify setup and passed steps are unchecked, say so.
 
 Done when the file is written and the next step or launch block is printed.

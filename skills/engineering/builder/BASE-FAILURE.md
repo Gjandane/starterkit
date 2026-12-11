@@ -51,7 +51,7 @@ After a fix, rerun the step on the work until it passes or every failure left ma
 
 ## 6. Mark
 
-End the step's Verify line on the ticket with `(base failure: <failing test names or first error line>)` and list each Base failure in the report. With no ticket, the report alone carries it. The marked step counts as met, so the ticket resolves once every other requirement is met and every hook passes.
+Beneath the step's Verify line on the ticket, record both runs: `- "fails the same way on the base": "<failing lines with the work>" and "<failing lines on the base>" (<command>, base <commit>)`. End the Verify line itself with `(base failure: <failing test names or first error line>)` and list each Base failure in the report. With no ticket, the report alone carries it. The marked step counts as met, so the ticket resolves once every other requirement is met and every hook passes.
 
 ## Stops
 
