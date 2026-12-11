@@ -18,7 +18,7 @@ Given an Interview log path, run the one [pre-spec pass](PRE-SPEC-PASS.md) in pl
 
 ## Walkthrough
 
-Before the first batch, walk through the work as the person who would use it. The scope follows from what the user gave:
+Before the first batch, walk through the work as the person who would use it, meaning whoever consumes the work: the end user, a colleague who imports the library, or the next maintainer. The scope follows from what the user gave:
 
 - **Rough idea** (no code yet): name the likely user and narrate a plausible session, from the moment they arrive to the moment they have what they came for.
 - **Named app area**: trace that area in source: its entry point, each action it offers the user, and what the user sees after each. Stay inside the area named.

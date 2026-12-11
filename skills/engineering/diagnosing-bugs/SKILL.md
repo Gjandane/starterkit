@@ -15,6 +15,8 @@ This skill has you show commands, outputs and captured artifacts. **Redact every
 
 If the redacted output is not enough to diagnose the bug, say so and ask the user.
 
+For a slowdown or a speed goal, read [PERF.md](PERF.md) before the first run.
+
 ## Phase 1: Build a feedback loop
 
 **This is the skill.** Everything else is mechanical. If you have a **tight** pass/fail signal for the bug (one that goes red on _this_ bug), you will find the cause; bisection, hypothesis-testing, and instrumentation all just consume it. If you don't have one, no amount of staring at code will save you.
@@ -109,8 +111,6 @@ Tool preference:
 
 **Tag every debug log** with a unique prefix, e.g. `[DEBUG-a4f2]`. Cleanup at the end becomes a single grep. Untagged logs survive; tagged logs die.
 
-**Perf branch.** For performance regressions, logs are usually wrong. Instead: establish a baseline measurement (timing harness, `performance.now()`, profiler, query plan), then bisect. Measure first, fix second.
-
 ## Phase 5: Fix + regression test
 
 Write the regression test **before the fix**, but only if there is a **correct seam** for it.
@@ -122,10 +122,14 @@ A correct seam is one where the test exercises the **real bug pattern** as it oc
 If a correct seam exists:
 
 1. Turn the minimised repro into a failing test at that seam.
-2. Watch it fail. If you forced the red by mutating code or a fixture, `diff` against a pristine copy to prove the mutation landed before you trust it.
-3. Apply the fix.
-4. Watch it pass.
-5. Re-run the Phase 1 feedback loop against the original (un-minimised) scenario.
+2. Watch it fail, and show the red run (command, test name, failure) before the fix. No commit needed. If you forced the red by mutating code or a fixture, `diff` against a pristine copy to prove the mutation landed before you trust it.
+
+Then, with or without a seam:
+
+3. Is the triggering state legitimate? If not, a guard, retry or clamp hides the bug: fix where the state arises.
+4. Apply the fix, at every site with the same fault. Watch the regression test, if any, pass.
+5. Re-run the Phase 1 feedback loop against the original (un-minimised) scenario. A failed fix returns to Phase 3; a second failed fix on the same premise questions the premise itself.
+6. Propose, never add, a cheap always-on signal (log line, metric, assertion) that would have shown the bug.
 
 ## Phase 6: Cleanup
 
@@ -134,5 +138,6 @@ Required before declaring done:
 - [ ] Original repro no longer reproduces (re-run the Phase 1 loop)
 - [ ] Regression test passes (or absence of seam is documented)
 - [ ] All `[DEBUG-...]` instrumentation removed (`grep` the prefix)
+- [ ] Every change a refuted hypothesis motivated reverted
 - [ ] Throwaway prototypes deleted (or moved to a clearly-marked debug location)
 - [ ] The hypothesis that turned out correct is stated in the commit / PR message, so the next debugger learns

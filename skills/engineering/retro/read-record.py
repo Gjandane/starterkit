@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Print a session record (Claude Code .jsonl or Codex rollout .jsonl) as one
+line per message, tool call or tool result, each prefixed with its record line
+number. Writes nothing: output goes to stdout only.
+
+Usage: read-record.py RECORD [--from N] [--to N] [--find REGEX]
+                      [--text N] [--call N] [--result N]
+--from/--to  keep only record lines N..M
+--find       keep only entries whose printed line matches REGEX
+--text/--call/--result  characters kept per message / tool call / tool result
+             (defaults 600 / 400 / 250; 0 keeps everything)
+"""
+import argparse, io, json, re, sys
+
+
+def cut(s, n):
+    s = " ".join(str(s).split())
+    return s if not n or len(s) <= n else s[:n] + f"... [{len(s)} chars]"
+
+
+def blocks_text(content):
+    if isinstance(content, str):
+        return content
+    out = []
+    for b in content or []:
+        if isinstance(b, dict):
+            out.append(b.get("text") or b.get("output") or "")
+    return " ".join(out)
+
+
+def claude(d):
+    if d.get("type") == "attachment":
+        # The skill listing (missed-trigger evidence) arrives as an attachment.
+        a = d.get("attachment") or {}
+        body = a.get("content")
+        if not isinstance(body, str):
+            body = json.dumps({k: v for k, v in a.items() if k != "type"}, ensure_ascii=False)
+        yield "attachment", a.get("type", "") + " " + body
+        return
+    if d.get("type") not in ("user", "assistant"):
+        return
+    msg = d.get("message") or {}
+    content = msg.get("content")
+    if isinstance(content, str):
+        content = [{"type": "text", "text": content}]
+    for b in content or []:
+        k = b.get("type")
+        if k == "text":
+            yield d["type"], b.get("text", "")
+        elif k == "tool_use":
+            yield "call", b.get("name", "") + " " + json.dumps(b.get("input"), ensure_ascii=False)
+        elif k == "tool_result":
+            yield "result", blocks_text(b.get("content"))
+
+
+def codex(d):
+    if d.get("type") != "response_item":
+        return
+    p = d.get("payload") or {}
+    k = p.get("type")
+    if k == "message" and p.get("role") in ("user", "assistant", "developer"):
+        yield p["role"], blocks_text(p.get("content"))
+    elif k == "function_call":
+        yield "call", p.get("name", "") + " " + str(p.get("arguments", ""))
+    elif k == "custom_tool_call":
+        yield "call", p.get("name", "") + " " + str(p.get("input", ""))
+    elif k in ("function_call_output", "custom_tool_call_output"):
+        yield "result", blocks_text(p.get("output"))
+    elif k == "agent_message":
+        yield "agent", blocks_text(p.get("content"))
+
+
+def main():
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    a.add_argument("record")
+    a.add_argument("--from", dest="lo", type=int, default=1)
+    a.add_argument("--to", dest="hi", type=int, default=10**12)
+    a.add_argument("--find")
+    a.add_argument("--text", type=int, default=600)
+    a.add_argument("--call", type=int, default=400)
+    a.add_argument("--result", type=int, default=250)
+    o = a.parse_args()
+    out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", line_buffering=True)
+    rx = re.compile(o.find) if o.find else None
+    limit = {"call": o.call, "result": o.result}
+    with open(o.record, encoding="utf-8", errors="replace") as f:
+        for n, line in enumerate(f, 1):
+            if n < o.lo:
+                continue
+            if n > o.hi:
+                break
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            for kind, text in (codex(d) if "payload" in d else claude(d)):
+                row = f"{n} {kind.upper()} {cut(text, limit.get(kind, o.text))}"
+                if rx is None or rx.search(row):
+                    out.write(row + "\n")
+
+
+if __name__ == "__main__":
+    main()

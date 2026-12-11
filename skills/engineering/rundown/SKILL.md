@@ -39,6 +39,7 @@ The guarded refresh is a full rebuild (steps 2 to 5). It is done when every box,
   - The section headings of `.scratch/<effort>/ideas.md`, to see whether it has a Picked section.
   - **The map**, `.scratch/<effort>/map.md` (on a real tracker, the `wayfinder:map` issue): its Destination, Notes, Decisions so far and Not yet specified sections.
 - **Retro marker and skip sources.** Read [the completion marker rules](../retro/COMPLETION-MARKER.md) to classify the effort's tickets, identify a decision-only effort and determine whether its marker is current.
+- **Verify skill.** Whether Workspace holds `.claude/skills/verify-*/SKILL.md`.
 - **Nothing else.** Skip the spec body and the code.
 
 Per ticket take: number, title, `Blocked by`, `Status`, `Type:` (wayfinder decision tickets only), `**Spec:**` link, Model tier, Effort, Where, Constraints, `**Prerequisite:** yes`, and the objective number and set folder of a sketchnote content Issue (a ticket with an `## Approved rules` section). A field the ticket lacks prints as `not set`.
@@ -79,9 +80,9 @@ Sections in this order, which is the order the user runs them: each under a `##`
 - The note appears only for a ticket with Constraints (state them in a clause), an open upstream blocker, a step only a human can do, a Where of `desktop` (say the plugin must be installed in the desktop app, see the README Install section), or a sketchnote content Issue ("Objective <N>, rules in `<set folder>`; cut a fresh worktree from `<base>` and merge its branch back before assembly", with the Base branch; when `git cat-file -e <base>:<set folder>/style.json` fails, the note ends "rules not committed on `<base>`" instead). A step with none of these has no note.
 - The command goes in its own code block, one command per block.
 - A done step is `[x]`.
-- Steps with a ticket tick from its status. Spec steps and Ship tick from their effort records, as listed under their sections; Retro ticks when the Retro marker is current.
+- Steps with a ticket tick from its status. Spec steps and Ship tick from their effort records, as listed under their sections; Retro ticks when the Retro marker is current; the Verify setup ticks from Workspace.
 - A **build step** is the step of one build ticket, Prerequisite or not. Its command runs the `builder` skill with the ticket reference (file path locally, issue number on a real tracker), then the **completion sentence** on the same line, exactly: "Finish every requirement in the ticket, then tick every checkbox in the ticket. You can use subagents to finish the ticket."
-- Steps with no ticket (spec steps, the whole build, Retro, Ship) show the title and the model name only, plus Ship's `low` effort. Drop the fields they do not have.
+- Steps with no ticket (spec steps, the Verify setup, the whole build, Retro, Ship) show the title and the model name only, plus Ship's `low` effort. Drop the fields they do not have.
 - Tags ("interview", "same session", "optional", "fresh session") close the line after the note, in parentheses.
 
 A build step on Claude Code:
@@ -122,10 +123,10 @@ Use the issues folder path on a local tracker, or the parent issue or spec refer
 - Steps marked "interview" are conversations. Run one at a time.
 - The tickets of one wave do not block each other. Run them one at a time, or all at once. On Claude Code the last sentence reads: "To run a wave all at once, paste its launch block into one session; it opens a session per ticket." On Codex: "To run a wave all at once, give each ticket its own session."
 
-**Order.** The whole run at a glance: a code block with one line per section below, in run order. A wave line lists its ticket numbers, tagged "(parallel)" with two or more tickets not done and "(done)" with none. The Retro and Ship lines are tagged "(done)" when their step is ticked. In a decision-only effort the spec line reads "Spec steps: skipped (D<n>)" and the build line "Build: skipped (D<n>, map)".
+**Order.** The whole run at a glance: a code block with one line per section below, in run order. A wave line lists its ticket numbers, tagged "(parallel)" with two or more tickets not done and "(done)" with none. The Retro and Ship lines are tagged "(done)" when their step is ticked. Before you start lists "Verify setup (optional)", "(done)" when ticked. In a decision-only effort the spec line reads "Spec steps: skipped (D<n>)" and the build line "Build: skipped (D<n>, map)".
 
 ```
-Before you start: 01
+Before you start: 01, Verify setup (optional)
 Spec steps: done
 Wave 1: 02, 03, 04 (parallel)
 Wave 2: 05
@@ -134,7 +135,9 @@ Retro
 Ship
 ```
 
-**Before you start.** Only when a ticket carries `**Prerequisite:** yes`. List each Prerequisite ticket as a build step with the note "Prerequisite: finish before the build". Leave Prerequisite tickets out of the build waves.
+**Before you start.** Only when a ticket carries `**Prerequisite:** yes` or the Verify setup applies. List each Prerequisite ticket as a build step with the note "Prerequisite: finish before the build". Leave Prerequisite tickets out of the build waves.
+
+**Verify setup.** Last under Before you start, only while a build ticket not done has Where `desktop`. The `setup-verify` skill, user-invoked so only its command prints: `heavy`, tagged "interview" and "optional". `[x]` when that Verify skill read finds one.
 
 **Spec steps.** In order, each tagged "same session" except where noted. Tier `heavy` for the interview, `standard` for the rest:
 
@@ -177,6 +180,6 @@ With no build tickets, write the heading and one placeholder line: "No tickets y
 
 A guarded run that failed a guard prints nothing, the whole build included. Every other run, guarded or requested, prints as follows.
 
-Print the Workspace folder. When a step under Before you start is unchecked, print the first one, its command included, and the absolute path of the file, and stop. Otherwise, when Workspace is in a Git working tree, a build ticket of the effort's spec is ready and the Interview log's `Status:` is not `open` or `waiting`, print the whole build's line and command as the next step, then the absolute path of the file, and stop. Otherwise print the first unchecked step of the file that waits on no open upstream blocker, its command included, and the absolute path of the file. When every unchecked build step waits on one, print in its place each open upstream blocker's path, to finish in its own effort first. When that step sits under a launch block, print the launch block in its place. When it is Interview, print its open questions with it. When every box is checked, say so.
+Print the Workspace folder. While the Verify setup is unchecked, print beside any step printed below "Optional, before a desktop build:" and its command. When a Prerequisite step is unchecked, print the first one, its command included, and the absolute path of the file, and stop. Otherwise, when Workspace is in a Git working tree, a build ticket of the effort's spec is ready and the Interview log's `Status:` is not `open` or `waiting`, print the whole build's line and command as the next step, then the absolute path of the file, and stop. Otherwise print the first unchecked step of the file, other than the Verify setup, that waits on no open upstream blocker, its command included, and the absolute path of the file. When every unchecked build step waits on one, print in its place each open upstream blocker's path, to finish in its own effort first. When that step sits under a launch block, print the launch block in its place. When it is Interview, print its open questions with it. When every box but the Verify setup is checked, say so.
 
 Done when the file is written and the next step or launch block is printed.

@@ -129,7 +129,7 @@ Kit skills use the Verify skill only when it exists. A ticket's Verify step can 
 
 ## Growth budget
 
-Rule: [Growth budget](../../.scratch/pstack-absorb/issues/05-growth-budget.md). Every run of `builder` and `to-tickets` reads the additions, so they are inline, one line or sentence each. Prune no-ops in each edited passage.
+Rule: Growth budget (`git show a1dfe93:improvement-starterkit/.scratch/pstack-absorb/issues/05-growth-budget.md`). Every run of `builder` and `to-tickets` reads the additions, so they are inline, one line or sentence each. Prune no-ops in each edited passage.
 
 | Budgeted file | `wc -w` now | Planned addition |
 |---|---|---|
@@ -160,7 +160,7 @@ Outside the budget, by the branching test only: `setup-skills/SKILL.md` (1185, a
 The interview parked no items. Left out on purpose:
 
 - **Left for S7** (Guide and rundown integration): upkeep offers from `ship`, `rundown` and `guide`; a verify step in `rundown`; `/setup-verify` placements in guide's on-ramp and Codebase health sections.
-- **Request to S3** (Build pipeline discipline), recorded in the pstack-absorb [spec handoff list](../../.scratch/pstack-absorb/issues/13-spec-handoff-list.md#s3-build-pipeline-discipline): mirror the `builder` Finish step 2 line in `builder-spec`'s Verify rule and in `rundown/LAUNCH-BLOCK.md`, and add a Feature map line to both.
+- **Request to S3** (Build pipeline discipline), recorded in the pstack-absorb spec handoff list, section "S3 Build pipeline discipline" (`git show a1dfe93:improvement-starterkit/.scratch/pstack-absorb/issues/13-spec-handoff-list.md`): mirror the `builder` Finish step 2 line in `builder-spec`'s Verify rule and in `rundown/LAUNCH-BLOCK.md`, and add a Feature map line to both.
 - **Request to S3:** a Build note naming a feature file the change makes wrong counts toward the five-note cap.
 - **Upkeep cadence.** No evidence yet for when upkeep should run on its own.
 - **Migrating the output location.** ADR 0002 notes that moving the output later needs upkeep to migrate it; not needed now.

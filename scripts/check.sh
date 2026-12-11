@@ -50,27 +50,34 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   fi
 fi
 
+# Speed: starting a process costs tens of milliseconds under Git Bash on
+# Windows, so the rules match with bash builtins and run one grep per rule over
+# every file, never one per file. A per-file loop over ~230 files took 70s.
+
 declare -A INVOKED # skill name -> user | model
 MANIFEST="$(cat .claude-plugin/plugin.json 2>/dev/null)"
+TOP_README="$(cat README.md 2>/dev/null)"
+declare -A BUCKET_README # bucket -> its README.md text
 
-mapfile -t SKILLS < <(bash "$HERE/list-skills.sh" 2>/dev/null | grep -E '^skills/' || true)
+mapfile -t SKILLS < <(bash "$HERE/list-skills.sh" "$ROOT" 2>/dev/null | grep -E '^skills/' || true)
 [ "${#SKILLS[@]}" -gt 0 ] || { fail "skills/" "no SKILL.md found"; }
 
 for f in "${SKILLS[@]}"; do
-  dir="$(dirname "$f")"; name="$(basename "$dir")"; bucket="$(basename "$(dirname "$dir")")"
+  dir="${f%/*}"; name="${dir##*/}"; bucket="${dir%/*}"; bucket="${bucket##*/}"
+  [ -n "${BUCKET_README[$bucket]+x}" ] || BUCKET_README[$bucket]="$(cat "skills/$bucket/README.md" 2>/dev/null)"
 
   # Rule: promoted/misc placement against manifest and READMEs
-  in_manifest=0; grep -qF "\"./$dir\"" <<<"$MANIFEST" && in_manifest=1
+  in_manifest=0; [[ $MANIFEST == *"\"./$dir\""* ]] && in_manifest=1
   if [ "$bucket" = misc ]; then
     [ "$in_manifest" = 1 ] && fail "$f" "misc skill is listed in .claude-plugin/plugin.json"
-    grep -qF "skills/misc/$name/SKILL.md" README.md && fail "README.md" "misc skill '$name' is referenced in the top-level README"
+    [[ $TOP_README == *"skills/misc/$name/SKILL.md"* ]] && fail "README.md" "misc skill '$name' is referenced in the top-level README"
   else
     [ "$in_manifest" = 1 ] || fail "$f" "promoted skill missing from .claude-plugin/plugin.json skills array"
-    grep -qF "$dir/SKILL.md" README.md || fail "$f" "promoted skill not linked to its SKILL.md in README.md"
-    grep -qF "./$name/SKILL.md" "skills/$bucket/README.md" 2>/dev/null || fail "$f" "promoted skill not linked in skills/$bucket/README.md"
+    [[ $TOP_README == *"$dir/SKILL.md"* ]] || fail "$f" "promoted skill not linked to its SKILL.md in README.md"
+    [[ ${BUCKET_README[$bucket]} == *"./$name/SKILL.md"* ]] || fail "$f" "promoted skill not linked in skills/$bucket/README.md"
   fi
   if [ "$bucket" = misc ]; then
-    grep -qF "./$name/SKILL.md" skills/misc/README.md 2>/dev/null || fail "$f" "skill not linked in skills/misc/README.md"
+    [[ ${BUCKET_README[misc]} == *"./$name/SKILL.md"* ]] || fail "$f" "skill not linked in skills/misc/README.md"
   fi
 
   # Rule: invocation flags in both harnesses agree
@@ -89,52 +96,89 @@ done
 # Alternation of every skill name plus the <skill> placeholder, for the Codex prefix rule.
 CODEX_BARE="<skill>$(printf '|%s' "${!INVOKED[@]}")"
 
-# Text files to scan, minus licence text.
+# grep_in <array name> <grep args>: one grep over every file in the array, and
+# no output for an empty array (a grep given no file reads stdin and hangs).
+grep_in() { local -n files_="$1"; shift; [ "${#files_[@]}" -gt 0 ] || return 1; grep "$@" -- "${files_[@]}"; }
+
+# split_hit <line>: a "file:text" line from grep -H into HIT_FILE and HIT_TEXT.
+# grep 3.0 prints a matching binary file as "Binary file <f> matches", whole.
+split_hit() {
+  if [[ $1 =~ ^Binary\ file\ (.+)\ matches$ ]]; then HIT_FILE="${BASH_REMATCH[1]}"; HIT_TEXT="$1"
+  else HIT_FILE="${1%%:*}"; HIT_TEXT="${1#*:}"; fi
+}
+
+# Text files to scan, minus licence text. Every rule after the em-dash skips
+# this script (it holds the patterns). README.md, .scratch/ and docs/specs/
+# drop out of the rules that name them below.
 mapfile -t TEXT < <(all_files | grep -E '\.(md|sh|yaml|json)$' | grep -Ev '(^|/)LICENSE$')
-
+RULED=(); SKILL_TEXT=(); RENAMED=(); LIVE_MD=()
 for f in "${TEXT[@]}"; do
-  # Rule: no em-dash anywhere in prose or code comments
-  grep -qF "$EMDASH" "$f" && fail "$f" "contains an em-dash"
-
-  # Rule: no skill-tool chain wording, in any file (self excluded: it holds the patterns)
   [ "$f" = scripts/check.sh ] && continue
-  grep -Eq '[Cc]alls? the `?"?Skill"?`? tool|Skill tool (twice|with)|[Cc]all the Skill' "$f" \
-    && fail "$f" "chain site names the Skill tool (write: Load the \`x\` skill.)"
-  case "$f" in
-    skills/*) grep -Eq 'Skill tool|`Skill`' "$f" && fail "$f" "names the Skill tool" ;;
-  esac
+  RULED+=("$f")
+  case "$f" in skills/*) SKILL_TEXT+=("$f") ;; esac
+  case "$f" in README.md|.scratch/*) ;; *) RENAMED+=("$f") ;; esac
+  case "$f" in .scratch/*) ;; *.md) LIVE_MD+=("$f") ;; esac
+done
 
-  # Rule: no chain to a user-invoked skill
-  while IFS= read -r span; do
-    for n in $(grep -oE '`[a-z0-9-]+`' <<<"$span" | tr -d '`'); do
-      [ "${INVOKED[$n]:-}" = user ] && fail "$f" "chains to user-invoked skill '$n' (\"$span\")"
-    done
-  done < <(grep -oEi '\bloads? (the )?`[a-z0-9-]+`( (and|,) `[a-z0-9-]+`)* skills?' "$f" || true)
+# Rule: no em-dash anywhere in prose or code comments
+while IFS= read -r f; do fail "$f" "contains an em-dash"; done < <(grep_in TEXT -lF -e "$EMDASH")
 
-  # Rule: dropped names are gone
-  grep -Eq 'domain\.md' "$f" && fail "$f" "references dropped name 'domain.md'"
+# Rule: no skill-tool chain wording, in any file
+while IFS= read -r f; do
+  fail "$f" "chain site names the Skill tool (write: Load the \`x\` skill.)"
+done < <(grep_in RULED -lE -e '[Cc]alls? the `?"?Skill"?`? tool|Skill tool (twice|with)|[Cc]all the Skill')
+while IFS= read -r f; do fail "$f" "names the Skill tool"; done < <(grep_in SKILL_TEXT -lE -e 'Skill tool|`Skill`')
 
-  # Rule: renamed skills keep no old name (grilling, grill-me, grill-with-docs,
-  # implement, implement-spec) and no word built on grill (Grill log, grilled).
-  # "implement" is an ordinary verb, so only its skill-name forms count:
-  # backticked, after / or : (slash command, path), or as a frontmatter name.
-  # "grill" after a hyphen is part of another name (muji-grill-plate), not ours.
-  # README.md is exempt: its changes section maps old names to new ones.
-  # Scratch tickets are records and may quote a project name that contains one.
-  [ "$f" = README.md ] && continue
-  case "$f" in .scratch/*) continue ;; esac
-  old=$(grep -oEi '(^|[^a-z-])grill[a-z-]*|\bimplement-spec\b|`implement`|[/:]implement\b|^name: implement\r?$' "$f" | sed -E 's/^[^a-z/:`]//I' | sort -u | tr '\n' ' ')
-  [ -n "$old" ] && fail "$f" "uses a renamed skill's old name: $old(now interview, interview-me, interview-with-docs, builder, builder-spec)"
+# Rule: no chain to a user-invoked skill
+NAME_RE='`([a-z0-9-]+)`'
+while IFS= read -r hit; do
+  split_hit "$hit"; rest="$HIT_TEXT"
+  while [[ $rest =~ $NAME_RE ]]; do
+    n="${BASH_REMATCH[1]}"; rest="${rest#*"${BASH_REMATCH[0]}"}"
+    [ "${INVOKED[$n]:-}" = user ] && fail "$HIT_FILE" "chains to user-invoked skill '$n' (\"$HIT_TEXT\")"
+  done
+done < <(grep_in RULED -oHEi -e '\bloads? (the )?`[a-z0-9-]+`( (and|,) `[a-z0-9-]+`)* skills?')
+
+# Rule: dropped names are gone
+while IFS= read -r f; do fail "$f" "references dropped name 'domain.md'"; done < <(grep_in RULED -lE -e 'domain\.md')
+
+# Rule: renamed skills keep no old name (grilling, grill-me, grill-with-docs,
+# implement, implement-spec) and no word built on grill (Grill log, grilled).
+# "implement" is an ordinary verb, so only its skill-name forms count:
+# backticked, after / or : (slash command, path), or as a frontmatter name.
+# "grill" after a hyphen is part of another name (muji-grill-plate), not ours.
+# README.md is exempt: its changes section maps old names to new ones.
+# Scratch tickets are records and may quote a project name that contains one.
+declare -A OLD=() # file -> its old names, one per line
+LEAD_RE='^[^a-zA-Z/:`]'
+while IFS= read -r hit; do
+  split_hit "$hit"; m="$HIT_TEXT"
+  [[ $m =~ $LEAD_RE ]] && m="${m:1}"
+  OLD[$HIT_FILE]+="$m"$'\n'
+done < <(grep_in RENAMED -oHEi -e '(^|[^a-z-])grill[a-z-]*|\bimplement-spec\b|`implement`|[/:]implement\b|^name: implement\r?$')
+for f in "${!OLD[@]}"; do
+  old=$(printf '%s' "${OLD[$f]}" | sort -u | tr '\n' ' ')
+  fail "$f" "uses a renamed skill's old name: $old(now interview, interview-me, interview-with-docs, builder, builder-spec)"
 done
 
 # Rule: a Codex command names the plugin. Codex namespaces plugin skills, so
 # `$guide` or `$<skill>` reaches nothing; write `$starterkit:guide`. Scratch
-# tickets are records and may quote the bare form. One grep over every file.
-mapfile -t CODEX_MD < <(printf '%s\n' "${TEXT[@]}" | grep -E '\.md$' | grep -Ev '^\.scratch/')
-if [ "${#CODEX_MD[@]}" -gt 0 ]; then
+# tickets are records and may quote the bare form.
+while IFS= read -r hit; do
+  fail "${hit%%:*}" "Codex command without the plugin prefix: ${hit#*:} (write \`\$starterkit:<skill>\`)"
+done < <(grep_in LIVE_MD -oHE -e "\`\\\$($CODEX_BARE)([^a-z0-9:-]|\$)" | sort -u)
+
+# Rule: a paragraph after a list item starts after a blank line. Text at column
+# 0 straight under an item joins that item, so the list around it renders wrong
+# (a numbered list after it restarts at 1). Indent it to keep it in the item.
+# A line opening with < is a prompt's closing tag. Scratch records are exempt.
+if [ "${#LIVE_MD[@]}" -gt 0 ]; then
   while IFS= read -r hit; do
-    fail "${hit%%:*}" "Codex command without the plugin prefix: ${hit#*:} (write \`\$starterkit:<skill>\`)"
-  done < <(grep -oHE "\`\\\$($CODEX_BARE)([^a-z0-9:-]|\$)" "${CODEX_MD[@]}" | sort -u)
+    fail "${hit%:*}" "line ${hit##*:} joins the list item above it (add a blank line before it, or indent it)"
+  done < <(awk 'FNR == 1 { prev = ""; fence = 0 }
+    /^```/ { fence = !fence; prev = ""; next }
+    !fence && prev ~ /^([0-9]+\.|[-*+]) / && /^[^ \t\r0-9*+|>#<-]/ { print FILENAME ":" FNR }
+    { prev = fence ? "" : $0 }' "${LIVE_MD[@]}")
 fi
 
 # Rule: no reference to the origin repos or their authors, in any file: the
@@ -142,11 +186,78 @@ fi
 # Exempt: LICENSE (the MIT notice must stay), this script (holds the patterns), the
 # top README.md as a whole (credits), .scratch/ (records quote source names) and
 # docs/specs/ (specs record provenance and credit, e.g. 0007's pstack lines).
+ORIGIN_FILES=()
 while IFS= read -r f; do
   case "$f" in LICENSE|README.md|scripts/check.sh|.scratch/*|docs/specs/*) continue ;; esac
-  src=$(grep -oEi 'matt[- ]?pocock|aihero|pstack|poteto|lauren tan' "$f" | head -1)
-  [ -n "$src" ] && fail "$f" "names an origin repo or author: $src (matt pocock / aihero / pstack / poteto / lauren tan)"
+  ORIGIN_FILES+=("$f")
 done < <(all_files)
+declare -A SRC=() # file -> its first origin name
+while IFS= read -r hit; do
+  split_hit "$hit"; [ -n "${SRC[$HIT_FILE]+x}" ] || SRC[$HIT_FILE]="$HIT_TEXT"
+done < <(grep_in ORIGIN_FILES -oHEi -e 'matt[- ]?pocock|aihero|pstack|poteto|lauren tan')
+for f in "${!SRC[@]}"; do
+  fail "$f" "names an origin repo or author: ${SRC[$f]} (matt pocock / aihero / pstack / poteto / lauren tan)"
+done
+
+# Rule: a relative Markdown link in a skill document resolves, from the folder
+# of the document that holds it. Fenced blocks and inline code are skipped, so
+# they may show broken-looking examples. URLs, mailto: and #anchors are not
+# files; a #fragment or "title" after the path is dropped; a target in <angle
+# brackets> is a template placeholder and is skipped.
+SKILL_MD=()
+for f in "${SKILL_TEXT[@]}"; do [[ $f == *.md ]] && SKILL_MD+=("$f"); done
+if [ "${#SKILL_MD[@]}" -gt 0 ]; then
+  while IFS=$'\t' read -r src target; do
+    [ -n "$src" ] || continue
+    [ -e "${src%/*}/$target" ] || fail "$src" "broken relative link to '$target'"
+  done < <(awk '
+    # Drop inline code: a backtick run closes at the next run of the same length.
+    function strip(s,   out, i, j, k, m, n, L) {
+      out = ""; i = 1; L = length(s)
+      while (i <= L) {
+        if (substr(s, i, 1) != "`") { out = out substr(s, i, 1); i++; continue }
+        j = i; while (substr(s, j, 1) == "`") j++
+        n = j - i; k = j
+        while (k <= L) {
+          if (substr(s, k, 1) != "`") { k++; continue }
+          m = k; while (substr(s, m, 1) == "`") m++
+          if (m - k == n) break
+          k = m
+        }
+        if (k <= L) i = k + n; else { out = out substr(s, i, n); i = j }
+      }
+      return out
+    }
+    FNR == 1 { fence = 0 }
+    # A fence closes only on its own character, at least as long as it opened,
+    # with nothing after it; any other fence-looking line inside is code.
+    fence { t = $0; sub(/^[ \t]*/, "", t); sub(/[ \t\r]*$/, "", t)
+      if (t != "" && t ~ ("^" fch "+$") && length(t) >= flen) fence = 0
+      next }
+    /^[ \t]*(```|~~~)/ { t = $0; sub(/^[ \t]*/, "", t); fch = substr(t, 1, 1)
+      match(t, /^(`+|~+)/); flen = RLENGTH
+      if (fch == "~" || substr(t, flen + 1) !~ /`/) { fence = 1; next } }
+    { line = $0; if (index(line, "`")) line = strip(line)
+      while (match(line, /\]\([^)]*\)/)) {
+        t = substr(line, RSTART + 2, RLENGTH - 3); line = substr(line, RSTART + RLENGTH)
+        if (t ~ /^</) continue; sub(/[ \t].*$/, "", t); sub(/#.*$/, "", t)
+        if (t == "" || t ~ /^[a-zA-Z][a-zA-Z0-9+.-]*:/) continue
+        print FILENAME "\t" t } }' "${SKILL_MD[@]}")
+fi
+
+# Rule: every test script names, on a "Covers:" line, the files whose staged
+# change makes the pre-commit hook run it, and each named path exists (a
+# trailing / names a folder). A test nothing runs goes stale unnoticed.
+TESTS=()
+for f in scripts/test-*.sh scripts/test_*.py; do [ -f "$f" ] && TESTS+=("$f"); done
+declare -A COVERS=()
+while IFS= read -r hit; do
+  split_hit "$hit"; COVERS[$HIT_FILE]="${HIT_TEXT#*Covers:}"
+done < <(grep_in TESTS -H -m1 -E '^#? *Covers:')
+for f in "${TESTS[@]}"; do
+  [ -n "${COVERS[$f]+x}" ] || { fail "$f" "test script lacks a 'Covers:' line naming the files whose change runs it at commit"; continue; }
+  for c in ${COVERS[$f]}; do [ -e "$c" ] || fail "$f" "'Covers:' names '$c', which does not exist"; done
+done
 
 if [ "$FAILS" -gt 0 ]; then echo "$FAILS check(s) failed"; [ -n "$STAMP" ] && rm -f "$STAMP"; exit 1; fi
 [ -n "$STAMP" ] && [ -n "$PRINT" ] && printf '%s\n' "$PRINT" > "$STAMP"

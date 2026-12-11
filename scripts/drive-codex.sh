@@ -3,8 +3,11 @@
 # steps that need a real skill run in Codex. The Codex counterpart of
 # drive-skill.sh: streams text and tool calls as they happen, then prints the
 # chat id to pass to the next turn.
-# Usage: scripts/drive-codex.sh <workdir> <prompt> [chat-id]
+# Usage: scripts/drive-codex.sh <workdir> <prompt> [--ref <git-ref>]   first turn
+#        scripts/drive-codex.sh <workdir> <prompt> <chat-id>           later turns
 #   workdir  scratch folder outside this repo, as /c/... or C:/...; made if missing
+#   --ref    load the plugin as of that commit, branch or tag; without it, the
+#            working tree as it is on disk, uncommitted edits included
 #   chat-id  resume that chat (the last line of the previous turn)
 # A skill is invoked as $<plugin>:<skill> in the prompt, e.g. $starterkit:guide.
 # One turn at a time per machine: parallel Codex turns stall on Windows, so a
@@ -16,31 +19,73 @@
 #   Codex desktop app), DRIVE_HOMES (where private Codex homes live), NO_GIT
 #   (1 on the first turn keeps the workdir outside Git on every turn; the
 #   workdir must not already sit in a Git working tree).
-# Each turn's raw --json events are kept in <workdir>/.drive/ for later checks.
-# Every turn loads this checkout's skills as they are on disk, uncommitted edits
-# included: edit a skill under test only after its last driven turn.
+# Each turn's raw --json events are kept in <workdir>/.drive/ for later checks:
+# read them with `python scripts/read-drive-log.py <log> [regex]`. Those events
+# omit sub-agents, so Codex's own records of the chat and of every sub-agent it
+# spawned (rollout-*.jsonl, with the spawn_agent calls) are copied there too;
+# the same reader prints them.
+# The first turn copies the plugin's manifests and skills (plugin-copy.sh) and
+# every later turn of that chat loads the same copy, so a skill can be edited
+# between turns; a new chat picks up the edit.
 #
 # The run never touches the user's Codex config or installed plugins: each
 # workdir gets a private CODEX_HOME (one per workdir, so a resume finds its
-# chat) with this checkout installed fresh every turn. Only auth.json is
+# chat) with that copy installed fresh every turn. Only auth.json is
 # shared: copied in before the turn, and copied back if Codex refreshed it.
+# On Windows a new private home needs a one-time elevated sandbox setup, so the
+# first turn in a fresh workdir needs someone at the PC to approve the admin
+# prompt. A turn whose setup was cancelled (error 1223) ran no command: it ends
+# with a FAIL line and exit 1, so a caller stops before starting more runs.
+#
+# The run may not read this checkout, nor the main checkout when this is a Git
+# worktree: the sandbox bounds writes, not reads, so a PreToolUse hook
+# (drive-skill-hook.py) refuses any tool call whose input names one, under every
+# SANDBOX. The run also gets no OLDPWD or Git ceiling that points there, and a
+# workdir inside either is refused. The hook reads only the literal text of a
+# call, so a path the call builds (joined pieces, a cd and a relative path, a
+# glob, a variable) gets through: this guards .scratch/ against an accidental
+# read, it is not a sandbox. Codex's deny-read permission profiles would stop a
+# built path too, but on Windows they leave a deny on the shared sandbox group
+# that also locks the user's own Codex out of the checkout, so they are not used.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 REPO="$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null || echo "$ROOT")"
 REPO="$(cd "$REPO" && pwd)"
+command -v realpath >/dev/null 2>&1 && REPO="$(realpath -m "$REPO")"
+# Folders the run may not read: this checkout and, from a Git worktree, the
+# main checkout, whose .scratch/ is just as private.
+DENY=("$REPO")
+MAIN="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
+case "$MAIN" in */.git)
+  MAIN="$(cd "${MAIN%/.git}" 2>/dev/null && pwd)" && {
+    command -v realpath >/dev/null 2>&1 && MAIN="$(realpath -m "$MAIN")"
+    [ "$MAIN" != "$REPO" ] && DENY+=("$MAIN")
+  } ;;
+esac
+. "$HERE/plugin-copy.sh"
+. "$HERE/fixture-git.sh"
 
-[ $# -ge 2 ] || { sed -n '6,8p' "$0"; exit 2; }
+usage() { sed -n '6,7p' "$0"; exit 2; }
+CHAT=""; REF=""
+case "$#:${3:-}" in
+  2:|3:) ;;
+  4:--ref) REF="$4"; [ -n "$REF" ] || usage ;;
+  3:-*) usage ;;
+  3:*) CHAT="$3" ;;
+  *) usage ;;
+esac
 unix() { if command -v cygpath >/dev/null 2>&1; then cygpath -u "$1"; else printf '%s' "$1"; fi; }
 native() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
+mixed() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
 
 # Check the folder before anything else, so a mistyped path never lands in the repo.
 WARG="$(unix "$1")"
 case "$WARG" in /*) WORK="$WARG" ;; *) WORK="$(pwd)/$WARG" ;; esac
 command -v realpath >/dev/null 2>&1 && WORK="$(realpath -m "$WORK")"
-case "$WORK/" in "$REPO"/*) echo "FAIL workdir must be outside $REPO"; exit 1 ;; esac
-PROMPT="$2"; CHAT="${3:-}"
+for d in "${DENY[@]}"; do case "$WORK/" in "$d"/*) echo "FAIL workdir must be outside $d"; exit 1 ;; esac; done
+PROMPT="$2"
 
 # Codex desktop ships its CLI inside the app, off PATH. Look there, never on PATH.
 CLI=""
@@ -63,17 +108,11 @@ PY=""; for c in python3 python; do "$c" -c "" >/dev/null 2>&1 && { PY="$c"; brea
 
 mkdir -p "$WORK" || exit 1
 WORK="$(cd "$WORK" && pwd)"
-# A fixture started with NO_GIT=1 stays outside Git on every later turn, flag or not.
-if [ "${NO_GIT:-}" = 1 ] && [ ! -f "$WORK/.drive/no-git" ]; then
-  git -C "$WORK" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
-    && { echo "FAIL NO_GIT=1 but $WORK is already inside a Git working tree"; exit 1; }
-  mkdir -p "$WORK/.drive" && : >"$WORK/.drive/no-git"
-fi
-if [ ! -f "$WORK/.drive/no-git" ]; then
-  [ -d "$WORK/.git" ] || git -C "$WORK" init -q
-  grep -qxF ".drive/" "$WORK/.git/info/exclude" 2>/dev/null || echo ".drive/" >>"$WORK/.git/info/exclude"
-fi
+prepare_fixture_git "$WORK" || exit 1
 mkdir -p "$WORK/.drive"
+# The plugin version this chat loads: a new copy on the first turn, the recorded
+# one on a resume. An unknown ref or an unrecorded chat stops here, before any CLI call.
+if [ -n "$CHAT" ]; then COPY="$(find_plugin_copy "$WORK" "$CHAT")"; else COPY="$(take_plugin_copy "$ROOT" "$REF")"; fi   || exit 1
 STAMP="$(date +%Y%m%d-%H%M%S)"; LOG="$WORK/.drive/turn-$STAMP.jsonl"; ERR="$WORK/.drive/turn-$STAMP.stderr"
 
 # Private home, outside the workdir so the agent never sees the copied token.
@@ -94,17 +133,25 @@ done
 echo $$ >"$LOCK/pid"
 trap 'rm -rf "$LOCK"' EXIT
 manifest_name() { "$PY" -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["name"])' "$(native "$1")"; }
-PLUGIN="$(manifest_name "$ROOT/.claude-plugin/plugin.json")" || { echo "FAIL cannot read $ROOT/.claude-plugin/plugin.json"; exit 1; }
-MARKET="$(manifest_name "$ROOT/.claude-plugin/marketplace.json")" || { echo "FAIL cannot read $ROOT/.claude-plugin/marketplace.json"; exit 1; }
+PLUGIN="$(manifest_name "$COPY/.claude-plugin/plugin.json")" || { echo "FAIL cannot read $COPY/.claude-plugin/plugin.json"; exit 1; }
+MARKET="$(manifest_name "$COPY/.claude-plugin/marketplace.json")" || { echo "FAIL cannot read $COPY/.claude-plugin/marketplace.json"; exit 1; }
 
 # Config written fresh each turn: the user's [windows] table (Codex blocks shell
-# commands on Windows without it), then this checkout as the only marketplace.
-awk '/^\[/{keep=($0=="[windows]")} keep' "$USER_HOME/config.toml" 2>/dev/null >"$PRIVATE_HOME/config.toml"
+# commands on Windows without it), a PreToolUse hook on every tool that refuses a
+# call naming a folder in DENY (drive-skill-hook.py, as drive-skill.sh uses it;
+# a bare interpreter name first, so cmd, PowerShell and sh all run it), then the
+# plugin copy as the only marketplace.
+HOOK_CMD="$PY \"$(mixed "$HERE/drive-skill-hook.py")\""
+for d in "${DENY[@]}"; do HOOK_CMD+=" \"$(mixed "$d")\""; done
+{ awk '/^\[/{keep=($0=="[windows]")} keep' "$USER_HOME/config.toml" 2>/dev/null
+  printf '\n[[hooks.PreToolUse]]\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ntimeout = 30\ncommand = '
+  "$PY" -c 'import json, sys; print(json.dumps(sys.argv[1]))' "$HOOK_CMD"
+} >"$PRIVATE_HOME/config.toml" || { echo "FAIL could not write $PRIVATE_HOME/config.toml"; exit 1; }
 rm -rf "$PRIVATE_HOME/plugins/cache/$MARKET"
 export CODEX_HOME="$(native "$PRIVATE_HOME")"
-"$CLI" plugin marketplace add "$(native "$ROOT")" >"$ERR" 2>&1 \
+"$CLI" plugin marketplace add "$(native "$COPY")" >"$ERR" 2>&1 \
   && "$CLI" plugin add "$PLUGIN@$MARKET" >>"$ERR" 2>&1 \
-  || { echo "FAIL could not install $ROOT into the private Codex home: $(tail -n 1 "$ERR")"; exit 1; }
+  || { echo "FAIL could not install $COPY into the private Codex home: $(tail -n 1 "$ERR")"; exit 1; }
 
 AUTH_IN=""
 if [ -f "$USER_HOME/auth.json" ]; then cp "$USER_HOME/auth.json" "$PRIVATE_HOME/auth.json"; AUTH_IN="$(cksum <"$PRIVATE_HOME/auth.json")"; fi
@@ -112,13 +159,15 @@ if [ -f "$USER_HOME/auth.json" ]; then cp "$USER_HOME/auth.json" "$PRIVATE_HOME/
 case "$PROMPT" in *starterkit:builder*)
   [ -n "${SANDBOX:-}" ] || echo "note: builder and builder-spec need SANDBOX=danger-full-access to commit and cut worktrees" ;;
 esac
-ARGS=(--json --skip-git-repo-check -m "${MODEL:-gpt-6.1-sol}" -c "sandbox_mode=\"${SANDBOX:-workspace-write}\"")
+# The driver writes the hook itself, so it runs without Codex's stored hook trust.
+ARGS=(--json --skip-git-repo-check -m "${MODEL:-gpt-6.1-sol}" -c "sandbox_mode=\"${SANDBOX:-workspace-write}\""
+  --dangerously-bypass-hook-trust)
 if [ -n "$CHAT" ]; then ARGS=(exec resume "${ARGS[@]}" "$CHAT" "$PROMPT")
 else ARGS=(exec "${ARGS[@]}" -C "$(native "$WORK")" "$PROMPT"); fi
 
-(cd "$WORK" && "$CLI" "${ARGS[@]}" </dev/null 2>"$ERR") | tee "$LOG" | "$PY" -u -c '
+(cd "$WORK" && env -u OLDPWD -u GIT_CEILING_DIRECTORIES "$CLI" "${ARGS[@]}" </dev/null 2>"$ERR") | tee "$LOG" | "$PY" -u -c '
 import json, sys
-chat, done, reason = sys.argv[2] or None, False, None
+chat, done, reason, setup_cancelled = sys.argv[2] or None, False, None, False
 def say(s):
     print(s, flush=True)
 for line in sys.stdin:
@@ -131,8 +180,18 @@ for line in sys.stdin:
     kind = item.get("type")
     if t == "thread.started":
         chat = ev.get("thread_id")
+        # Record the copy at the first event, so a turn cut short can still be resumed.
+        if chat:
+            with open(sys.argv[3] + chat, "w", encoding="utf-8") as f:
+                f.write(sys.argv[4])
     elif t == "item.completed" and kind == "agent_message":
         say(item.get("text", ""))
+    elif t == "item.completed" and kind == "command_execution":
+        # A cancelled sandbox setup fails every command with this error, yet the turn
+        # still completes. Only a failed command counts: output that quotes it does not.
+        out = str(item.get("aggregated_output", ""))
+        if item.get("status") == "failed" and ("orchestrator_helper_launch_canceled" in out or "launch setup helper: 1223" in out):
+            setup_cancelled = True
     elif t == "item.started" and kind == "command_execution":
         say("> shell " + str(item.get("command", ""))[:160])
     elif t == "item.started" and kind not in (None, "reasoning", "agent_message"):
@@ -148,15 +207,54 @@ for line in sys.stdin:
 if reason and (not done or reason.startswith("turn failed")):
     say("FAIL " + reason)
 code = 0 if done and not (reason or "").startswith("turn failed") else 1
+if setup_cancelled:
+    code = 3
 open(sys.argv[1], "w").write(str(chat))
 sys.exit(code)
-'  "$(native "$WORK/.drive/turn-$STAMP.chat")" "$CHAT"
+'  "$(native "$WORK/.drive/turn-$STAMP.chat")" "$CHAT" "$(native "$WORK/.drive/copy-")" "$COPY"
 PIPE=( "${PIPESTATUS[@]}" ); CODEX_STATUS="${PIPE[0]}"; STREAM_STATUS="${PIPE[2]}"
 # Codex exits non-zero on a failed turn; a crash before any event names stderr.
 if [ "$CODEX_STATUS" != 0 ] && [ "$STREAM_STATUS" = 0 ]; then
   echo "FAIL codex exited $CODEX_STATUS: $(grep -v '^Reading additional input' "$ERR" | tail -n 1)"
-elif [ "$STREAM_STATUS" != 0 ] && ! grep -q '"turn.failed"\|"type":"error"' "$LOG"; then
+elif [ "$STREAM_STATUS" != 0 ] && [ "$STREAM_STATUS" != 3 ] && ! grep -q '"turn.failed"\|"type":"error"' "$LOG"; then
   echo "FAIL turn ended without turn.completed: $(grep -v '^Reading additional input' "$ERR" | tail -n 1)"
+fi
+# The stream exits 3 when a command failed on a cancelled sandbox setup.
+if [ "$STREAM_STATUS" = 3 ]; then
+  echo "FAIL Codex sandbox setup cancelled (error 1223), so no command ran: this workdir's private Codex home needs its one-time elevated setup. Rerun the turn while someone at this PC approves the admin prompt."
+fi
+
+# Codex's own records of this chat and of every sub-agent it spawned, found by
+# the parent thread each record names, copied beside the turn log.
+CHAT_ID="$(cat "$WORK/.drive/turn-$STAMP.chat" 2>/dev/null)"
+if [ -n "$CHAT_ID" ] && [ "$CHAT_ID" != None ] && [ -d "$PRIVATE_HOME/sessions" ]; then
+  "$PY" -c '
+import glob, json, os, shutil, sys
+sessions, chat, dest = sys.argv[1:4]
+threads = {}
+for path in glob.glob(os.path.join(sessions, "**", "rollout-*.jsonl"), recursive=True):
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                continue
+            if ev.get("type") == "session_meta":
+                meta = ev.get("payload") or {}
+                threads[path] = (meta.get("id"), meta.get("parent_thread_id"))
+                break
+keep, grew = {chat}, True
+while grew:
+    grew = False
+    for ident, parent in threads.values():
+        if parent in keep and ident not in keep:
+            keep.add(ident)
+            grew = True
+for path, (ident, _) in threads.items():
+    if ident in keep:
+        shutil.copy2(path, os.path.join(dest, os.path.basename(path)))
+' "$(native "$PRIVATE_HOME/sessions")" "$CHAT_ID" "$(native "$WORK/.drive")" \
+    || echo "note: could not copy the Codex session records for $CHAT_ID"
 fi
 
 # Codex rotates tokens on refresh; hand a refreshed one back so the user stays signed in.

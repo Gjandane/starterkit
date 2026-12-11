@@ -47,7 +47,7 @@ When the user uses a term that conflicts with the existing language in `GLOSSARY
 
 ### Sharpen fuzzy language
 
-When the user uses vague or overloaded terms, propose a precise canonical term. "You're saying 'account': do you mean the Customer or the User? Those are different things."
+When the user uses a vague or overloaded term, list the 2 or 3 things it could name. For each, give its established term and the sign that tells it apart, then ask which one the user means. Order the terms: the one in `GLOSSARY.md` first, then the field's own term, then a coined term only when neither exists. Use no web fetch; the glossary wins. "You're saying 'account'. It could be the Customer (pays, has a billing plan) or the User (logs in, has a password). Which one?"
 
 ### Discuss concrete scenarios
 

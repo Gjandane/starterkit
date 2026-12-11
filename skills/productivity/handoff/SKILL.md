@@ -11,6 +11,10 @@ Include a "suggested skills" section in the document, naming which skills the ne
 
 Do not duplicate content already captured in other artifacts (specs, plans, ADRs, issues, commits, diffs). Reference them by path or URL instead.
 
+Record where the work sits: branch, HEAD, and the uncommitted files, with a warning that uncommitted files exist only in this checkout. Read git state; never commit or stage.
+
+Mark each result as verified (a command or check was run and its output seen) or only claimed. End the document with a pickup line for the next agent: trust the trail, redo nothing finished, re-check claimed-only results on the artifact first.
+
 Redact any sensitive information, such as API keys, passwords, or personally identifiable information.
 
 If the user passed arguments, treat them as a description of what the next session will focus on and tailor the doc accordingly.

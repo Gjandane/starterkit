@@ -3,6 +3,7 @@
 # variant into a fresh temp folder, checks the files and the test command,
 # and checks each refusal. Exit 1 on any failure.
 # Usage: scripts/test-seed-fixture.sh
+# Covers: scripts/seed-fixture.sh scripts/fixtures/
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -22,7 +23,7 @@ seed() { # variant: seeds $BASE/<variant>, output in $BASE/<variant>.out
   bash "$SEED" "$1" "$BASE/$1" >"$BASE/$1.out" 2>&1 || fail "$1" "seeding exited non-zero: $(cat "$BASE/$1.out")"
 }
 
-for v in single multi shipped index-only effort; do
+for v in single multi shipped index-only effort base-failure; do
   seed "$v"; d="$BASE/$v"
   out="$(cat "$BASE/$v.out")"
   grep -qF "variant: $v" <<<"$out" || fail "$v" "output does not name the variant"
@@ -31,7 +32,7 @@ for v in single multi shipped index-only effort; do
   for f in $COMMON_FILES; do has "$d" "$f" "$v"; done
   [ "$(git -C "$d" rev-list --count HEAD 2>/dev/null)" = 1 ] || fail "$v" "not a git repo with exactly one commit"
   [ -z "$(git -C "$d" status --porcelain)" ] || fail "$v" "working tree not clean after seeding"
-  (cd "$d" && node --test >/dev/null 2>&1) || fail "$v" "node --test fails"
+  [ "$v" = base-failure ] || (cd "$d" && node --test >/dev/null 2>&1) || fail "$v" "node --test fails"
   grep -qE "from ['\"]\.\./" "$d"/src/billing/*.js && fail "$v" "billing calls another module"
 done
 
@@ -75,6 +76,13 @@ issues=$(ls "$d"/.scratch/order-status/issues/[0-9][0-9]-*.md 2>/dev/null | wc -
 grep -L '^\*\*Blocked by:\*\* none$' "$d"/.scratch/order-status/issues/*.md | grep -q . && fail effort "an Issue is blocked"
 grep -L '^\*\*Status:\*\* ready-for-agent$' "$d"/.scratch/order-status/issues/*.md | grep -q . && fail effort "an Issue is not ready-for-agent"
 for f in GLOSSARY.md ARCHITECTURE.md docs/adr; do lacks "$d" "$f" effort; done
+
+d="$BASE/base-failure"
+out="$(cd "$d" && node --test --test-reporter=tap 2>&1)" && fail base-failure "node --test passes, so there is no Base failure to find"
+[ "$(grep -cE '^ *not ok .*legacy rounding' <<<"$out")" = 1 ] || fail base-failure "the legacy test does not fail"
+grep -qE '^# fail 1?$' <<<"$out" || fail base-failure "expected the legacy test to be the only failure"
+grep -qF 'node --test test/cancel-order.test.js' "$d"/.scratch/order-status/issues/01-*.md || fail base-failure "Issue 01 lacks the new-test Verify step"
+lacks "$d" test/cancel-order.test.js base-failure
 
 # Refusals
 mkdir -p "$BASE/full" && touch "$BASE/full/keep.txt"

@@ -46,7 +46,7 @@ Each round the user answers reshapes the tree: settled decisions push the fronti
 
 Every drafted wording and the closing summary agrees with every earlier answer in the session. Before you put one to the user, check it against those answers, for example a rule sentence that quietly widens a scope an earlier answer limited. A clash is an open decision: raise it as a question in that same round, citing the earlier answer.
 
-Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. The _decisions_ are the user's: put each to them and wait.
+Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. A fact a short script settles is probed, not asked: run the smallest script in the effort folder and record `<script path>: <output>` in Facts found. The _decisions_ are the user's: put each to them and wait.
 
 When a decision needs a quick throwaway to judge, suggest `/prototype`.
 

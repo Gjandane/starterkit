@@ -28,10 +28,10 @@ Characteristics:
 
 ```typescript
 // BAD: Tests implementation details
-test("checkout calls paymentService.process", async () => {
-  const mockPayment = jest.mock(paymentService);
-  await checkout(cart, payment);
-  expect(mockPayment.process).toHaveBeenCalledWith(cart.total);
+test("checkout calls orderRepository.save", async () => {
+  const saveSpy = jest.spyOn(orderRepository, "save");
+  await checkout(cart, paymentMethod);
+  expect(saveSpy).toHaveBeenCalledWith(expect.objectContaining({ total: cart.total }));
 });
 ```
 

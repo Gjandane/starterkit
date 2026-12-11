@@ -3,7 +3,7 @@
 # for Verify steps that drive skills against it. The folder becomes a git repo
 # with one commit; the app's tests run with `node --test`, no install needed.
 # Usage: scripts/seed-fixture.sh <variant> <folder>
-#   variant  single | multi | shipped | index-only | effort
+#   variant  single | multi | shipped | index-only | effort | base-failure
 #   folder   absent or empty, outside this repo, as /c/... or C:/...
 # Variants:
 #   single      billing and orders Modules, setup docs (local tracker,
@@ -17,6 +17,12 @@
 #               numbered specs, with no Spec index
 #   effort      single plus a building Orders spec in the Spec index and its
 #               effort, .scratch/order-status/, with two unblocked Issues
+#   base-failure  effort plus an old test that already fails on the base
+#               (`node --test` exits 1) and Issue 01's Verify split into a
+#               new-test step and a full-suite step. Drives builder's Base
+#               failure procedure (spec 0009) and its bar rule: the new function
+#               makes the header comment of src/orders/index.js stale, a nit the
+#               reviewers flag in some runs
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -28,7 +34,7 @@ SEEDS="$ROOT/skills/engineering/setup-skills"
 
 [ $# -eq 2 ] || { sed -n '5,7p' "$0"; exit 2; }
 VARIANT="$1"
-case "$VARIANT" in single|multi|shipped|index-only|effort) ;; *) echo "FAIL unknown variant '$VARIANT' (single, multi, shipped, index-only, effort)"; exit 2 ;; esac
+case "$VARIANT" in single|multi|shipped|index-only|effort|base-failure) ;; *) echo "FAIL unknown variant '$VARIANT' (single, multi, shipped, index-only, effort, base-failure)"; exit 2 ;; esac
 
 # Turn any form (C:/..., C:\..., /tmp/...) into /c/... so drive-skill.sh accepts it.
 to_unix() {
@@ -89,6 +95,7 @@ case "$VARIANT" in
   shipped) setup_docs single; layer context; layer shipped ;;
   index-only) setup_docs single; layer context; layer index-only ;;
   effort) setup_docs single; layer effort ;;
+  base-failure) setup_docs single; layer effort; layer base-failure ;;
 esac
 
 git -C "$WORK" init -q || exit 1

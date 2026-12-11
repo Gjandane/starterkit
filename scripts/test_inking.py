@@ -1,6 +1,7 @@
 """Tests for the inking skill's command line, through a real headless browser.
 Usage: python scripts/test_inking.py   (needs Chrome or Edge; the assemble
 tests are skipped without pypdf and pymupdf)
+Covers: skills/productivity/inking/scripts/ skills/productivity/inking/fonts/
 """
 import importlib.util
 import json

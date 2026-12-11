@@ -27,9 +27,9 @@ Use this template for writing the PR body:
 
 <optional: description>
 
-**Blast Radius:** <one-word description>
+**Blast Radius:** <one-word rating>
 
-<optional: potential ramifications of merge>
+<one fact that bounds the impact, or the unchecked assumption that stops you bounding it>
 ```
 
 ## Sections
@@ -168,3 +168,5 @@ Execution-based evidence is A-tier. Test results, console output. Show the exact
 Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors.
 
 The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
+
+Follow the rating with one fact that bounds the impact: the caller or consumer it reaches and the search result that shows it. For a change to a shared field whose external readers are unknown, name the assumption about those readers that you have not checked.

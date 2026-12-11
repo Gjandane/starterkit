@@ -2,23 +2,56 @@
 # Drive one turn of a headless Claude Code session with this plugin loaded, for
 # Verify steps that need a real skill run. Streams text and tool calls as they
 # happen, then prints the session id to pass to the next turn.
-# Usage: scripts/drive-skill.sh <workdir> <prompt> [session-id]
+# Usage: scripts/drive-skill.sh <workdir> <prompt> [--ref <git-ref>]   first turn
+#        scripts/drive-skill.sh <workdir> <prompt> <session-id>        later turns
 #   workdir     scratch folder outside this repo, as /c/... or C:/...; made if missing
-#   session-id  resume that session (the last line of the previous turn)
+#   --ref       load the plugin as of that commit, branch or tag; without it, the
+#               working tree as it is on disk, uncommitted edits included
+#   session-id  resume that session (the "session:" line of the previous turn)
 # Env: MODEL (default sonnet), TOOLS (space-separated allowed tools), NO_GIT
 #   (1 on the first turn keeps the workdir outside Git on every turn; the
 #   workdir must not already sit in a Git working tree).
-# Each turn's raw stream-json is kept in <workdir>/.drive/ for later checks.
-# Every turn loads this checkout's skills as they are on disk, uncommitted edits
-# included: edit a skill under test only after its last driven turn.
+# Each turn's raw stream-json is kept in <workdir>/.drive/ for later checks:
+# read it with `python scripts/read-drive-log.py <log> [regex]`.
+# The first turn copies the plugin's manifests and skills (plugin-copy.sh) and
+# every later turn of that session loads the same copy, so a skill can be edited
+# between turns; a new session picks up the edit. The user's own settings,
+# CLAUDE.md and installed plugins stay out of the run; the workdir's still apply.
+# The run may not touch this checkout, nor the main checkout when this is a Git
+# worktree: deny rules keep the file tools out whatever TOOLS allows, and the
+# drive-skill-hook.py hook refuses any call, Bash included, whose input names
+# one. The run also gets no OLDPWD or Git ceiling that points there. The hook
+# reads only the literal text of a call, so a path the call builds (a cd and a
+# relative path, a glob, a variable, code that joins pieces) gets through: this
+# guards .scratch/ against an accidental read, it is not a sandbox.
+# A case's prompt invokes its skill by name (/starterkit:<skill>). A prompt that
+# names none rarely loads the skill here (spec 0008: prototype in 1 run of 9,
+# diagnosing-bugs in 1 of 2), so a driven case tests what a loaded skill does;
+# whether a description triggers its skill stays unproven.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 REPO="$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null || echo "$ROOT")"
 REPO="$(cd "$REPO" && pwd)"
+mixed() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
+# Folders the run may not touch: this checkout and, from a Git worktree, the
+# main checkout, whose .scratch/ is just as private.
+DENY=("$REPO")
+MAIN="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
+case "$MAIN" in */.git) MAIN="$(cd "${MAIN%/.git}" 2>/dev/null && pwd)" && [ "$MAIN" != "$REPO" ] && DENY+=("$MAIN") ;; esac
+. "$HERE/plugin-copy.sh"
+. "$HERE/fixture-git.sh"
 
-[ $# -ge 2 ] || { sed -n '5,10p' "$0"; exit 2; }
+usage() { sed -n '5,10p' "$0"; exit 2; }
+SID=""; REF=""
+case "$#:${3:-}" in
+  2:|3:) ;;
+  4:--ref) REF="$4"; [ -n "$REF" ] || usage ;;
+  3:-*) usage ;;
+  3:*) SID="$3" ;;
+  *) usage ;;
+esac
 command -v claude >/dev/null 2>&1 || { echo "FAIL claude CLI not found"; exit 1; }
 # First interpreter that runs: on Windows, python3 can be a Store stub that only prints a hint.
 PY=""; for c in python3 python; do "$c" -c "" >/dev/null 2>&1 && { PY="$c"; break; }; done
@@ -28,34 +61,49 @@ PY=""; for c in python3 python; do "$c" -c "" >/dev/null 2>&1 && { PY="$c"; brea
 # On Windows, turn C:/... or C:\... into /c/... first, or it reads as relative.
 WARG="$1"; command -v cygpath >/dev/null 2>&1 && WARG="$(cygpath -u "$1")"
 case "$WARG" in /*) WORK="$WARG" ;; *) WORK="$(pwd)/$WARG" ;; esac
-case "$WORK/" in "$REPO"/*) echo "FAIL workdir must be outside $REPO"; exit 1 ;; esac
+for d in "${DENY[@]}"; do case "$WORK/" in "$d"/*) echo "FAIL workdir must be outside $d"; exit 1 ;; esac; done
 mkdir -p "$WORK" || exit 1
-WORK="$(cd "$WORK" && pwd)"; PROMPT="$2"; SID="${3:-}"
-# A fixture started with NO_GIT=1 stays outside Git on every later turn, flag or not.
-if [ "${NO_GIT:-}" = 1 ] && [ ! -f "$WORK/.drive/no-git" ]; then
-  git -C "$WORK" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
-    && { echo "FAIL NO_GIT=1 but $WORK is already inside a Git working tree"; exit 1; }
-  mkdir -p "$WORK/.drive" && : >"$WORK/.drive/no-git"
-fi
-[ -f "$WORK/.drive/no-git" ] || [ -d "$WORK/.git" ] || git -C "$WORK" init -q
+WORK="$(cd "$WORK" && pwd)"; PROMPT="$2"
+prepare_fixture_git "$WORK" || exit 1
 
-ARGS=(--plugin-dir "$ROOT" --add-dir "$ROOT" -p "$PROMPT"
+if [ -n "$SID" ]; then COPY="$(find_plugin_copy "$WORK" "$SID")"; else COPY="$(take_plugin_copy "$ROOT" "$REF")"; fi || exit 1
+
+# Deny rules (//c/Users/... on Windows) outrank the allowed tools; the hook,
+# passed with --settings so it runs beside the workdir's settings, covers the rest.
+RULES=(); HOOK=("$PY" "$(mixed "$HERE/drive-skill-hook.py")")
+for d in "${DENY[@]}"; do
+  m="$(mixed "$d")"
+  case "$m" in ?:/*) r="//$(printf %s "${m%%:*}" | tr 'A-Z' 'a-z')/${m#?:/}" ;; *) r="/$m" ;; esac
+  for t in Read Edit Write Glob Grep; do RULES+=("$t($r/**)"); done
+  HOOK+=("$m")
+done
+SETTINGS="$("$PY" -c 'import json, sys
+cmd = " ".join("\"%s\"" % a for a in sys.argv[1:])
+sys.stdout.write(json.dumps({"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": cmd}]}]}}))' "${HOOK[@]}")" || exit 1
+
+ARGS=(--plugin-dir "$COPY" --add-dir "$COPY" --setting-sources project,local -p "$PROMPT"
   --model "${MODEL:-sonnet}" --permission-mode acceptEdits
   --allowedTools "${TOOLS:-Read Write Edit Glob Grep WebSearch WebFetch Agent Bash}"
+  --disallowedTools "${RULES[@]}" --settings "$SETTINGS"
   --output-format stream-json --verbose)
 [ -n "$SID" ] && ARGS+=(--resume "$SID")
 
 mkdir -p "$WORK/.drive"
 LOG="$WORK/.drive/turn-$(date +%Y%m%d-%H%M%S).jsonl"
 
-(cd "$WORK" && claude "${ARGS[@]}" </dev/null) | tee "$LOG" | "$PY" -u -c '
+(cd "$WORK" && env -u OLDPWD -u GIT_CEILING_DIRECTORIES claude "${ARGS[@]}" </dev/null) | tee "$LOG" | "$PY" -u -c '
 import json, sys
-code = 0
+code, kept = 0, None
 for line in sys.stdin:
     try:
         ev = json.loads(line)
     except ValueError:
         continue
+    # Record the copy at the first event, so a turn cut short can still be resumed.
+    if ev.get("session_id") not in (None, kept):
+        kept = ev["session_id"]
+        with open(sys.argv[1] + kept, "w", encoding="utf-8") as f:
+            f.write(sys.argv[2])
     if ev.get("type") == "assistant" and not ev.get("parent_tool_use_id"):
         for c in ev.get("message", {}).get("content", []):
             if c.get("type") == "text":
@@ -71,7 +119,7 @@ for line in sys.stdin:
             code = 1
         print("session: " + str(ev.get("session_id")), flush=True)
 sys.exit(code)
-'
+' "$WORK/.drive/copy-" "$COPY"
 STATUS=$?
 echo "log: $LOG"
 exit $STATUS

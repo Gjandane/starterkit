@@ -103,6 +103,7 @@ I kept upstream's folder layout and most skill names, so you can diff the two re
 - **builder-spec keeps going around a stuck ticket.** It builds independent tickets in parallel and merges verified work one ticket at a time. A dependent starts as soon as its last local blocker merges, not when the whole wave ends. A ticket that needs your input or fails its merge stays open with its dependents, the rest finish, and the report says what blocks it. A rerun skips resolved tickets. The run stops before Retro and Ship, which stay yours.
 - **retro covers more than one session and applies its fixes.** Upstream reviewed one session and listed suggestions. Now retro has three modes: this session, one earlier build, or several builds. For several, it reviews each in parallel and merges the results into one report that cites its sources. Each fix you pick is applied at its source, and a new check has to fail on the original mistake before it counts. A fix it can't reach becomes an Issue for its owner. A review you finish after the last build (or, in an effort that ended in decisions, once its decision tickets are done) writes `retro-done.md` in the effort folder, so `rundown` ticks Retro. A review while tickets are still open leaves Retro open, and reopening a ticket makes an earlier marker stale.
 - **code-review sees new files.** Upstream diffed against a fixed point, which misses files git doesn't track yet. It now reads uncommitted changes and new files too, so `builder` can review before it commits.
+- **writing-for-agents can settle a disputed line by running it.** Authors who disagreed about a sentence used to argue. Its no-op rule now points to `EVAL.md`, a method for comparing two versions of an instruction on the same tasks, with a decision rule and a repeat in a second harness before a cut.
 - **Works in Codex too.** Upstream told the agent to call Claude Code's `Skill` tool when one skill loads another, and Codex has no such tool. Those lines now say "Load the X skill". `AGENTS.md` was a symlink, which breaks on Windows, and is now a real file. I test mostly in Claude Code, so treat Codex support as less proven.
 
 ### Renamed skills
@@ -119,7 +120,7 @@ I kept upstream's folder layout and most skill names, so you can diff the two re
 
 ### Unchanged
 
-`diagnosing-bugs`, `pr`, `prototype`, `research`, `wizard`, `teach`, `wait-what` and `writing-for-agents` match upstream v1.3.1 file for file.
+`pr`, `research`, `wizard`, `teach`, and `wait-what` match upstream v1.3.1 file for file.
 
 ### Removed
 
@@ -153,7 +154,7 @@ Skills split by who can start them. **User-invoked** skills run only when you ty
 **Model-invoked**
 
 - **[rundown](./skills/engineering/rundown/SKILL.md).** Rebuild the effort's checklist from its records and print the next action, including a whole-spec build when ready in Git or a single ticket outside Git.
-- **[prototype](./skills/engineering/prototype/SKILL.md).** Build throwaway code to answer one design question. Either one HTML file for logic and state, or several very different UI versions you can switch between.
+- **[prototype](./skills/engineering/prototype/SKILL.md).** Build throwaway code to answer one design or behaviour question. One HTML file for logic and state, several very different UI versions you can switch between, or a probe: the smallest script that shows how a library, API or tool actually behaves.
 - **[diagnosing-bugs](./skills/engineering/diagnosing-bugs/SKILL.md).** A strict loop for hard bugs and slowdowns. First build a command that reliably shows the bug, then shrink it, list causes, test them one by one, fix, and keep the repro as a test.
 - **[research](./skills/engineering/research/SKILL.md).** A background agent reads primary sources for a question and saves a Markdown file with every claim linked to its source.
 - **[tdd](./skills/engineering/tdd/SKILL.md).** Red-green-refactor, one small slice at a time.
@@ -196,7 +197,7 @@ Rules for editing skills are in [AGENTS.md](./AGENTS.md). Run `bash scripts/chec
 
 ## Credits
 
-`setup-verify` rewrites ideas from Lauren Tan's [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT) in this kit's words.
+Several skills here rewrite ideas from Lauren Tan's [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT) in this kit's words, never copied.
 
 ## License
 

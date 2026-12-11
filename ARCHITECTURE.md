@@ -4,7 +4,7 @@ Starterkit is a library of agent skills that takes work from an idea through imp
 
 Kind of repo: library (a Claude Code plugin with Codex metadata). ADRs: `.agents/adr/` and `../docs/adr/` at the git root (new ones go there). Specs: [docs/specs/README.md](docs/specs/README.md). Terms: [GLOSSARY.md](GLOSSARY.md).
 
-Last updated: 332a253
+Last updated: 0007 to 0012 decision map (no spec)
 
 ## Shape
 
@@ -27,21 +27,21 @@ The manifest ships 38 skills (engineering, productivity). Claude Code runs `/sta
 
 ### Setup and navigation
 
-- Does: seeds consumer config, writes and repairs one **Verify skill** per **App**, fills gaps in Context docs (Architecture doc, glossary, ADRs, Spec index) from existing code, answers how skills and the repo fit together.
+- Does: seeds consumer config, writes and repairs one **Verify skill** per **App**, fills gaps in Context docs (Architecture doc, glossary, ADRs, Spec index) from existing code, answers how skills and the repo fit together and how to fix a kit run that went wrong.
 - Lives in: `skills/engineering/setup-skills/`, `skills/engineering/setup-verify/`, `skills/engineering/bootstrap-context/`, `skills/engineering/guide/`
-- Interface: `setup-skills` previews config changes and writes the local tracker doc (cross-effort `Blocked by:`); `bootstrap-context` shows drafts and resumes against current source; `guide` answers in chat with one next command and the Flow map, including Feature groups and dependent groups; `setup-verify [<app>]` writes `.claude/skills/verify-<app>/` (**Doctor**, **Feature map**; `VERIFY-SKILL.md`, `FEATURE-EXAMPLE.md`) and a Codex stub, runs upkeep (`UPKEEP.md`) when one exists, commits nothing; `setup-skills` prints its command for a runnable App with no Verify skill; `guide` describes it.
+- Interface: `setup-skills` previews config changes and writes the local tracker doc (cross-effort `Blocked by:`); `bootstrap-context` shows drafts and resumes against current source; `guide` answers in chat, smallest complete answer first, with at most one paste-ready command, from the Flow map (Feature groups, dependent groups, close calls), from `TROUBLESHOOT.md` (symptom-to-fix table, read only for a kit run that went wrong) or, for a "why" no ADR answers, from `git log`; `setup-verify [<app>]` writes `.claude/skills/verify-<app>/` (**Doctor**, **Feature map**; `VERIFY-SKILL.md`, `FEATURE-EXAMPLE.md`) and a Codex stub, runs upkeep (`UPKEEP.md`) when one exists, commits nothing; `setup-skills` prints its command for a runnable App with no Verify skill; `guide` describes it.
 - Uses: domain-modeling
 - ADRs: [0001 Explicit setup pointer only for hard dependencies](.agents/adr/0001-explicit-setup-pointer-only-for-hard-dependencies.md), [0002 setup-verify writes a project skill](../docs/adr/0002-setup-verify-writes-a-project-skill.md)
-- Specs: [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0003 Sketchnotes variety](docs/specs/0003-sketchnotes-variety.md), amends 0001 and 0002, [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004, [0007 Setup-verify: a Verify skill per app](docs/specs/0007-setup-verify.md)
+- Specs: [0002 Ticket changes refresh the Rundown](../docs/specs/0002-rundown-auto-tick.md), amends 0001 The starterkit skills plugin, [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0003 Sketchnotes variety](docs/specs/0003-sketchnotes-variety.md), amends 0001 and 0002, [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004, [0007 Setup-verify: a Verify skill per app](docs/specs/0007-setup-verify.md), [0008 Small sharpens](docs/specs/0008-small-sharpens.md), [0009 Build discipline](docs/specs/0009-build-discipline.md), [0011 Review and retro](docs/specs/0011-review-and-retro.md), amends 0004, [0012 Guide and rundown integration](docs/specs/0012-guide-and-rundown-integration.md), amends 0001 The starterkit skills plugin
 
 ### Ideas and interviews
 
 - Does: walks through real use to pitch overlooked needs, keeps a discovery map of **Feature groups** and trials, settles open design decisions.
 - Lives in: `skills/productivity/brainstorm/`, `skills/productivity/interview/`, `skills/productivity/interview-me/`, `skills/engineering/interview-with-docs/`
-- Interface: `brainstorm` keeps `ideas.md` (walkthrough, ranked pitches, Feature groups, trials; `FEATURE-GROUPS.md`, `PRE-SPEC-PASS.md`); `interview` owns the loop, log (`done` or `waiting`) and `ORIENT.md` reading path, and checks each draft and the closing summary against earlier answers; `interview-with-docs` records terms and ADRs; `interview-me` runs without a log.
+- Interface: `brainstorm` keeps `ideas.md` (walkthrough, ranked pitches, Feature groups, trials; `FEATURE-GROUPS.md`, `PRE-SPEC-PASS.md`); `interview` owns the loop, log (`done` or `waiting`) and `ORIENT.md` reading path, probes a fact a short script settles instead of asking, and checks each draft and the closing summary against earlier answers; `interview-with-docs` records terms and ADRs; `interview-me` runs without a log.
 - Uses: brainstorm uses prototype; interview-me and interview-with-docs use interview; interview-with-docs uses domain-modeling
 - ADRs: none
-- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0003 Sketchnotes variety](docs/specs/0003-sketchnotes-variety.md), amends 0001 and 0002, [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004
+- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0003 Sketchnotes variety](docs/specs/0003-sketchnotes-variety.md), amends 0001 and 0002, [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004, [0008 Small sharpens](docs/specs/0008-small-sharpens.md), [0012 Guide and rundown integration](docs/specs/0012-guide-and-rundown-integration.md), amends 0001 The starterkit skills plugin
 
 ### Architecture and domain modeling
 
@@ -50,7 +50,7 @@ The manifest ships 38 skills (engineering, productivity). Claude Code runs `/sta
 - Interface: `domain-modeling` (`ARCHITECTURE-FORMAT.md`, `ARCHITECTURE-SCAN.md`, `GLOSSARY-FORMAT.md`, `ADR-FORMAT.md`); `codebase-design` references; `improve-codebase-architecture` HTML report.
 - Uses: improve-codebase-architecture uses codebase-design, interview, domain-modeling
 - ADRs: [0001 Explicit setup pointer only for hard dependencies](.agents/adr/0001-explicit-setup-pointer-only-for-hard-dependencies.md)
-- Specs: [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md)
+- Specs: [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0008 Small sharpens](docs/specs/0008-small-sharpens.md)
 
 ### Spec authoring and review
 
@@ -59,43 +59,43 @@ The manifest ships 38 skills (engineering, productivity). Claude Code runs `/sta
 - Interface: `to-spec` writes spec and index line, or `spec-draft.md` with `## Waiting on` for a waiting log; `review-spec` returns one numbered list and can reopen the log.
 - Uses: none
 - ADRs: [0001 Explicit setup pointer only for hard dependencies](.agents/adr/0001-explicit-setup-pointer-only-for-hard-dependencies.md)
-- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004
+- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004, [0012 Guide and rundown integration](docs/specs/0012-guide-and-rundown-integration.md), amends 0001 The starterkit skills plugin
 
 ### Issue planning
 
 - Does: triages Issues, maps Decision tickets, publishes ordered Issues, keeps the effort's checklist from Issue status and effort records.
 - Lives in: `skills/engineering/triage/`, `skills/engineering/wayfinder/`, `skills/engineering/to-tickets/`, `skills/engineering/rundown/`
-- Interface: `triage` applies roles; `wayfinder` works a map, commits each resolution by path, links waiting questions to Decision tickets, reports a complete map; `to-tickets` publishes Issues with a `**Spec:**` link to their spec, upstream edges to other efforts and one owner per shared file; `rundown` rebuilds the checklist from Issue status, the Interview log, the spec's `Status:` and `Reviewed:` lines and `retro-done.md` (a guarded refresh equals a full rebuild), recognizes a decision-only effort, shows Ship, the whole build and launch blocks `n/a` outside Git, prints the whole-build `builder-spec` command as next action with wave and single-Issue commands kept, keeps upstream blockers outside the waves, in each harness's syntax; a `to-tickets` Verify step may cite a feature file, and an environment Issue's Verify may be "the Doctor passes".
-- Uses: triage uses interview, domain-modeling; wayfinder uses research, prototype, interview, rundown, and domain-modeling when a question turns on a term or a hard-to-reverse decision; to-tickets uses rundown
+- Interface: `triage` applies roles; `wayfinder` works a map, gives a ticket a `Seed:` line naming the seed-doc sections its resolution reads, keeps a research branch local with a `git show` pointer when the repo has no remote, commits each resolution by path, links waiting questions to Decision tickets, reports a complete map; `to-tickets` publishes Issues with a `**Spec:**` link to their spec, upstream edges to other efforts, a shared file split first (one owner when it cannot split) and a migration script proven on a hand-migrated first batch; `rundown` rebuilds the checklist from Issue status, the Interview log, the spec's `Status:` and `Reviewed:` lines and `retro-done.md` (a guarded refresh equals a full rebuild), recognizes a decision-only effort, lists an optional `setup-verify` step while an open build Issue needs the desktop app (ticked once a **Verify skill** exists, printed beside the next action, never as it), shows Ship, the whole build and launch blocks `n/a` outside Git, prints the whole-build `builder-spec` command as next action with wave and single-Issue commands kept, keeps upstream blockers outside the waves, in each harness's syntax; `LAUNCH-BLOCK.md` merges a wave branch only with recorded evidence for every Verify step and no stop, keeps the worktree of one it holds, lists a post-merge failure that matches a reported **Base failure** unfixed, and reviews the merged run by the **Bar** rule both builders use; a `to-tickets` Verify step may cite a feature file, and an environment Issue's Verify may be "the Doctor passes".
+- Uses: triage uses interview, domain-modeling; wayfinder uses research, prototype, interview, rundown, and domain-modeling when a question turns on a term or a hard-to-reverse decision; to-tickets uses rundown; the launch block gives its sessions [Build by Issue kind](skills/engineering/builder/ISSUE-WORK.md) and uses code-review
 - ADRs: [0001 Explicit setup pointer only for hard dependencies](.agents/adr/0001-explicit-setup-pointer-only-for-hard-dependencies.md), [0001 Ticket changes refresh the Rundown](../docs/adr/0001-ticket-changes-refresh-the-rundown.md)
-- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004, [0007 Setup-verify: a Verify skill per app](docs/specs/0007-setup-verify.md)
+- Specs: [0002 Ticket changes refresh the Rundown](../docs/specs/0002-rundown-auto-tick.md), amends 0001 The starterkit skills plugin, [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004, [0007 Setup-verify: a Verify skill per app](docs/specs/0007-setup-verify.md), [0008 Small sharpens](docs/specs/0008-small-sharpens.md), [0009 Build discipline](docs/specs/0009-build-discipline.md), [0010 Skill Eval method](docs/specs/0010-skill-eval-method.md), [0011 Review and retro](docs/specs/0011-review-and-retro.md), amends 0004, [0012 Guide and rundown integration](docs/specs/0012-guide-and-rundown-integration.md), amends 0001 The starterkit skills plugin
 
 ### Building
 
-- Does: builds one Issue or all ready Issues of a spec in dependency order; records verified work as Build notes.
+- Does: builds one Issue or all ready Issues of a spec in dependency order; proves each Verify step with evidence from the run; records doc mismatches, shape changes and open choices as **Build notes**.
 - Lives in: `skills/engineering/builder/`, `skills/engineering/builder-spec/`, `skills/engineering/tdd/`
-- Interface: `builder` takes an Issue or description, stops with the user's command on a refused permission, ends with a one-line retro offer; `builder-spec` selects Issues by their `**Spec:**` link, runs implementer sub-agents on one branch, merges one at a time, holds an Issue on an open upstream blocker, reports stopped Issues with the rerun command (a rerun re-merges a kept verified branch), lists a retro reference per build; `tdd`; `builder` runs a cited feature file's Doctor and cleanup, never edits the Feature map, and names a wrong feature file in a Build note.
+- Interface: `builder` takes an Issue or description, stops with the user's command on a refused permission, ends with a one-line retro offer; `builder-spec` selects Issues by their `**Spec:**` link, runs implementer sub-agents on one branch, each with a read list of exact paths and editing files only with file tools, merges one at a time on recorded evidence, holds an Issue on an open upstream blocker, reports stopped and Prerequisite Issues riskiest first with the rerun command (a rerun re-merges a kept verified branch), lists a retro reference per build; `tdd`; `ISSUE-WORK.md` holds the Verify and Build notes rules for `builder`, implementers and wave sessions (a cited feature file's Doctor and cleanup run, the Feature map is never edited, a Build note names a wrong feature file); `BASE-FAILURE.md` reruns a failing old step on the base, and a proven **Base failure** stays unfixed and reported; a review in both builders fixes only what leaves the **Bar** unmet, adds a bug a user would hit or makes a comment untrue.
 - Uses: both builders select Issue work through [Build by Issue kind](skills/engineering/builder/ISSUE-WORK.md) and use tdd, inking, code-review and rundown. Tdd uses codebase-design.
 - ADRs: [0001 Explicit setup pointer only for hard dependencies](.agents/adr/0001-explicit-setup-pointer-only-for-hard-dependencies.md)
-- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004, [0007 Setup-verify: a Verify skill per app](docs/specs/0007-setup-verify.md)
+- Specs: [0002 Ticket changes refresh the Rundown](../docs/specs/0002-rundown-auto-tick.md), amends 0001 The starterkit skills plugin, [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004, [0007 Setup-verify: a Verify skill per app](docs/specs/0007-setup-verify.md), [0008 Small sharpens](docs/specs/0008-small-sharpens.md), [0009 Build discipline](docs/specs/0009-build-discipline.md), [0010 Skill Eval method](docs/specs/0010-skill-eval-method.md), [0011 Review and retro](docs/specs/0011-review-and-retro.md), amends 0004, [0012 Guide and rundown integration](docs/specs/0012-guide-and-rundown-integration.md), amends 0001 The starterkit skills plugin
 
 ### Investigation
 
-- Does: reproduces bugs, tests design choices, answers research questions.
+- Does: reproduces bugs, measures slowdowns against a noise floor, tests design choices, probes how a library, API or tool behaves, answers research questions.
 - Lives in: `skills/engineering/diagnosing-bugs/`, `skills/engineering/prototype/`, `skills/engineering/research/`
-- Interface: `diagnosing-bugs` loop from a failing command; `prototype` throwaway artifact, kept at its saved link for a brainstorm trial; `research` cited Markdown note.
+- Interface: `diagnosing-bugs` loop from a failing command, `PERF.md` for a slowdown or speed goal; `prototype` throwaway artifact, kept at its saved link for a brainstorm trial, or a probe (`PROBE.md`) recorded as script path and output, with no branch; `research` cited Markdown note.
 - Uses: none
 - ADRs: [0001 Explicit setup pointer only for hard dependencies](.agents/adr/0001-explicit-setup-pointer-only-for-hard-dependencies.md)
-- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md)
+- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0008 Small sharpens](docs/specs/0008-small-sharpens.md), [0011 Review and retro](docs/specs/0011-review-and-retro.md), amends 0004, [0012 Guide and rundown integration](docs/specs/0012-guide-and-rundown-integration.md), amends 0001 The starterkit skills plugin
 
 ### Review and delivery
 
-- Does: reviews changes, drafts PR bodies, closes an effort against the docs, reviews finished builds.
+- Does: reviews changes and proves each wrong result, drafts PR bodies, closes an effort against the docs, reviews finished builds and fixes a repeat mistake at its cause.
 - Lives in: `skills/engineering/code-review/`, `skills/engineering/pr/`, `skills/engineering/ship/`, `skills/engineering/retro/`
-- Interface: `code-review` Standards and Spec axes; `pr`; `ship` (effort form, commit form, first Architecture doc, ADR-mismatch Issues, retro follow-ups, discovery map kept until its last group ships, untracked Scratch and `evidence/` removed); `retro` (this session, one earlier build, several builds; hands each pick to its owner; writes `retro-done.md` after the last build, current only while newer than its tickets).
+- Interface: `code-review` Standards and Spec axes (Standards reads the smell baseline in `SMELLS.md`; a wrong result carries its command, actual and required output; an unprovable suspicion goes to the Unproven list, which callers list unfixed); `pr` (Blast Radius: rating plus a bounding fact or the unchecked assumption); `ship` (effort form, commit form, first Architecture doc, ADR-mismatch Issues, retro follow-ups, a `setup-verify` command in the plan per App whose Build note names a wrong feature file, discovery map kept until its last group ships, untracked Scratch and `evidence/` removed); `retro` (this session, one earlier build, several builds, each record read through `read-record.py`, line-numbered to stdout so parallel reviewers write no file; fix form: remove the faulty path, else the earliest reliable check; a breached written rule gains its check and a `CODING_STANDARDS.md` row; a missed skill trigger gets a description fix and a replay; hands each pick to its owner; writes `retro-done.md` after the last build, current only while newer than its tickets).
 - Uses: ship uses domain-modeling; retro uses writing-for-agents
 - ADRs: none
-- Specs: [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004, [0007 Setup-verify: a Verify skill per app](docs/specs/0007-setup-verify.md)
+- Specs: [0002 Ticket changes refresh the Rundown](../docs/specs/0002-rundown-auto-tick.md), amends 0001 The starterkit skills plugin, [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004, [0007 Setup-verify: a Verify skill per app](docs/specs/0007-setup-verify.md), [0008 Small sharpens](docs/specs/0008-small-sharpens.md), [0009 Build discipline](docs/specs/0009-build-discipline.md), [0010 Skill Eval method](docs/specs/0010-skill-eval-method.md), [0011 Review and retro](docs/specs/0011-review-and-retro.md), amends 0004, [0012 Guide and rundown integration](docs/specs/0012-guide-and-rundown-integration.md), amends 0001 The starterkit skills plugin
 
 ### Sketchnotes
 
@@ -104,25 +104,25 @@ The manifest ships 38 skills (engineering, productivity). Claude Code runs `/sta
 - Interface: `sketchnotes` (`HOUSE-STYLE.md`, `REFERENCE-LOOK.md`); `inking` (`scripts/`, `fonts/`, `RULES.md`)
 - Uses: sketchnotes uses inking, interview
 - ADRs: none
-- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0003 Sketchnotes variety](docs/specs/0003-sketchnotes-variety.md), amends 0001 and 0002
+- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0003 Sketchnotes variety](docs/specs/0003-sketchnotes-variety.md), amends 0001 and 0002, [0012 Guide and rundown integration](docs/specs/0012-guide-and-rundown-integration.md), amends 0001 The starterkit skills plugin
 
 ### Communication
 
 - Does: carries context to another session, writes a visitor-first root README, drafts a LinkedIn post about a repo or personal milestone, finds or captures visuals for both, collects outside decisions, re-pitches a reply.
 - Lives in: `skills/productivity/handoff/`, `skills/productivity/awesome-readme/`, `skills/productivity/larper/`, `skills/productivity/showcase-media/`, `skills/productivity/to-questionnaire/`, `skills/productivity/wait-what/`
-- Interface: `handoff` temp Markdown; `awesome-readme` root `README.md` with optional GitHub-style preview (`PREVIEW.md`, `scripts/preview.py`); `larper` draft in chat with optional attachment; `showcase-media` file path and alt text; `to-questionnaire` question file; `wait-what` re-pitch.
+- Interface: `handoff` temp Markdown with branch, HEAD, uncommitted files, verified versus claimed results and a pickup line, never commits; `awesome-readme` root `README.md` with optional GitHub-style preview (`PREVIEW.md`, `scripts/preview.py`); `larper` draft in chat with optional attachment; `showcase-media` file path and alt text; `to-questionnaire` question file; `wait-what` re-pitch.
 - Uses: awesome-readme and larper use interview, showcase-media
 - ADRs: none
-- Specs: none
+- Specs: [0008 Small sharpens](docs/specs/0008-small-sharpens.md), [0012 Guide and rundown integration](docs/specs/0012-guide-and-rundown-integration.md), amends 0001 The starterkit skills plugin
 
 ### Teaching and authoring
 
 - Does: teaches in a workspace, generates a Bash wizard, holds agent-writing rules.
 - Lives in: `skills/productivity/teach/`, `skills/engineering/wizard/`, `skills/productivity/writing-for-agents/`
-- Interface: `teach`; `wizard` script template; `writing-for-agents` (`SKILL-MECHANICS.md`).
+- Interface: `teach`; `wizard` script template; `writing-for-agents` (`SKILL-MECHANICS.md`; `EVAL.md`, an **Eval** of base against changed instruction text, reached from the no-op rule).
 - Uses: none
 - ADRs: none
-- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0003 Sketchnotes variety](docs/specs/0003-sketchnotes-variety.md), amends 0001 and 0002
+- Specs: [0001 Sketchnotes](docs/specs/0001-sketchnotes.md), [0002 Sketchnotes house style](docs/specs/0002-sketchnotes-house-style.md), amends 0001, [0003 Sketchnotes variety](docs/specs/0003-sketchnotes-variety.md), amends 0001 and 0002, [0010 Skill Eval method](docs/specs/0010-skill-eval-method.md), [0012 Guide and rundown integration](docs/specs/0012-guide-and-rundown-integration.md), amends 0001 The starterkit skills plugin
 
 ### Unshipped skills
 
@@ -135,12 +135,12 @@ The manifest ships 38 skills (engineering, productivity). Claude Code runs `/sta
 
 ### Plugin tooling
 
-- Does: registers skills, checks structure, drives real skill runs in both harnesses, seeds fixture projects.
+- Does: registers skills, checks structure, drives real skill runs in both harnesses against a pinned plugin copy, seeds fixture projects.
 - Lives in: `.claude-plugin/`, `scripts/`
-- Interface: `plugin.json`, `marketplace.json`; `check.sh` (pass stamp, `CHECK_FRESH=1`; rejects origin repo and author names), `load-test.sh`, `list-skills.sh`, `drive-skill.sh`, `drive-codex.sh` (`NO_GIT=1`: fixture outside Git), `test-drive-codex.sh`, `seed-fixture.sh` (`single|multi|shipped|index-only`)
+- Interface: `plugin.json`, `marketplace.json`; `check.sh` (pass stamp, `CHECK_FRESH=1`; rejects origin repo and author names and broken relative links in skills, code skipped), `load-test.sh`, `list-skills.sh`, `drive-skill.sh` and `drive-codex.sh` (`--ref <git-ref>`; each session keeps its first-turn copy from `plugin-copy.sh`; `fixture-git.sh` sets up the fixture's Git and keeps `.drive/` logs out of it; `NO_GIT=1`: fixture outside Git; `drive-skill.sh` leaves out user settings; both, through `drive-skill-hook.py` as a PreToolUse hook, refuse calls naming the source checkout, not a sandbox), `test-drive-skill.sh`, `test-drive-codex.sh`, `test-check-links.sh`, `seed-fixture.sh` (`single|multi|shipped|index-only|effort|base-failure`), `read-drive-log.py` (Claude and Codex logs), `count-words.py` (words in a file or an anchored passage, for a spec's Growth budget), `test_count_words.py`, `test_read_record.py`
 - Uses: none
 - ADRs: none
-- Specs: [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004, [0007 Setup-verify: a Verify skill per app](docs/specs/0007-setup-verify.md)
+- Specs: [0004 Architecture docs and cross-session retrospectives](docs/specs/0004-bootstrap-and-retro.md), [0005 Brainstorm discovery](docs/specs/0005-brainstorm-discovery.md), [0006 Rundown orchestration](docs/specs/0006-rundown-orchestration.md), amends 0004, [0007 Setup-verify: a Verify skill per app](docs/specs/0007-setup-verify.md), [0008 Small sharpens](docs/specs/0008-small-sharpens.md), [0009 Build discipline](docs/specs/0009-build-discipline.md), [0010 Skill Eval method](docs/specs/0010-skill-eval-method.md), [0011 Review and retro](docs/specs/0011-review-and-retro.md), amends 0004, [0012 Guide and rundown integration](docs/specs/0012-guide-and-rundown-integration.md), amends 0001 The starterkit skills plugin
 
 ## Flows
 
