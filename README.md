@@ -1,6 +1,6 @@
 # starterkit
 
-Agent skills for Claude Code (and Codex) that take a piece of work from idea to shipped commit. You get interview, spec, tickets, build, review and ship, plus a set of docs that carry what you decided from one piece of work to the next.
+Agent skills for Claude Code (and Codex) that take a piece of work from idea to shipped commit. You get interview, spec, tickets, build, review and ship, plus a set of docs that carry what you decided from one piece of work to the next. [Install](#install) takes one command, and `/starterkit:guide` then tells you where to start.
 
 starterkit is a fork of [Matt Pocock's skills](https://github.com/mattpocock/skills) (v1.3.1, MIT). Most of the good ideas here are his. I changed the parts that kept breaking for me, and the [changes section](#what-changed-from-mattpocockskills-and-why) explains each one.
 
@@ -83,6 +83,7 @@ I kept upstream's folder layout and most skill names, so you can diff the two re
 - **bootstrap-context.** A repo that never used these skills has no glossary and no architecture doc, so the interview has nothing to read. This skill writes those docs from the existing code. You correct its list of modules before it starts. It never overwrites a doc that already exists.
 - **review-spec.** The agent that wrote a spec can't see its own gaps. review-spec starts two fresh agents that never saw the interview. They report what to cut, what's missing and what contradicts itself, as one numbered list. You accept findings by number.
 - **rundown.** Upstream left me rereading tickets to work out the next command. Rundown rebuilds the checklist from the tickets, interview log, spec, Wayfinder map and Retro marker. It prints the next action and cites the reason for each skipped step. An open prerequisite comes first. In Git, once a ticket for the effort's spec is ready and the interview is neither open nor waiting, Rundown offers one `builder-spec` command. You can still choose a wave or a single ticket. Outside Git, it offers one ticket at a time and marks Ship inapplicable. Skills that change tickets refresh an existing generated checklist when they can identify the effort and read its ticket source.
+- **setup-verify.** When I checked a change in the running app, each session worked out again how to launch it, how to reach the feature and whether a pass came from a stale build. setup-verify writes a Verify skill for one app into your repo: a Doctor that checks the running instance is worth driving, how to launch and drive it, and one file per feature saying what end state proves it works. Run it again later and it repairs what drifted. A ticket's verify step can cite a feature file, and `builder` then runs the Doctor first.
 - **ship.** Upstream had no step that closes a piece of work, so the docs drifted away from the code after every build. ship updates the architecture doc to match what was built, marks the spec as shipped and deletes the scratch folder. All of that lands in one commit, and it asks every question before it writes anything.
 
 ### New skills outside the code flow
@@ -103,6 +104,7 @@ I kept upstream's folder layout and most skill names, so you can diff the two re
 - **builder-spec keeps going around a stuck ticket.** It builds independent tickets in parallel and merges verified work one ticket at a time. A dependent starts as soon as its last local blocker merges, not when the whole wave ends. A ticket that needs your input or fails its merge stays open with its dependents, the rest finish, and the report says what blocks it. A rerun skips resolved tickets. The run stops before Retro and Ship, which stay yours.
 - **retro covers more than one session and applies its fixes.** Upstream reviewed one session and listed suggestions. Now retro has three modes: this session, one earlier build, or several builds. For several, it reviews each in parallel and merges the results into one report that cites its sources. Each fix you pick is applied at its source, and a new check has to fail on the original mistake before it counts. A fix it can't reach becomes an Issue for its owner. A review you finish after the last build (or, in an effort that ended in decisions, once its decision tickets are done) writes `retro-done.md` in the effort folder, so `rundown` ticks Retro. A review while tickets are still open leaves Retro open, and reopening a ticket makes an earlier marker stale.
 - **code-review sees new files.** Upstream diffed against a fixed point, which misses files git doesn't track yet. It now reads uncommitted changes and new files too, so `builder` can review before it commits.
+- **pr backs its blast radius with a fact.** Upstream's PR template rated blast radius in one word, with optional notes on what could break. Now the rating comes with one fact that bounds the impact, such as the caller it reaches and the search that shows it, or the unchecked assumption that stops you bounding it.
 - **writing-for-agents can settle a disputed line by running it.** Authors who disagreed about a sentence used to argue. Its no-op rule now points to `EVAL.md`, a method for comparing two versions of an instruction on the same tasks, with a decision rule and a repeat in a second harness before a cut.
 - **Works in Codex too.** Upstream told the agent to call Claude Code's `Skill` tool when one skill loads another, and Codex has no such tool. Those lines now say "Load the X skill". `AGENTS.md` was a symlink, which breaks on Windows, and is now a real file. I test mostly in Claude Code, so treat Codex support as less proven.
 
@@ -120,7 +122,7 @@ I kept upstream's folder layout and most skill names, so you can diff the two re
 
 ### Unchanged
 
-`pr`, `research`, `wizard`, `teach`, and `wait-what` match upstream v1.3.1 file for file.
+`research`, `wizard`, `teach`, and `wait-what` match upstream v1.3.1 file for file.
 
 ### Removed
 
