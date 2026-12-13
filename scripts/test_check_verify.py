@@ -71,6 +71,14 @@ check("base failure with both runs", ticket(STEP + " (base failure: ship.test)",
 check("copied words that open with not run", ticket(STEP, '  - "reports it": "not run: no device" (out.log:4)'), 0)
 check("marked step with no evidence", ticket(STEP + " (base failure: ship.test)"), 1, "no record line")
 
+# A closed ticket keeps no unticked box.
+OPEN = ticket(STEP, GOOD).replace("- [x] A criterion", "**Status:** resolved\n\n- [x] A criterion\n- [ ] Clean result shown")
+check("resolved with an unticked box", OPEN, 1, "FAIL status", "- [ ] Clean result shown")
+check("plain Status line, done", OPEN.replace("**Status:** resolved", "Status: done"), 1, "FAIL status")
+check("open ticket with an unticked box", OPEN.replace("resolved", "ready-for-agent"), 0, "ok   step 1")
+check("resolved, every box ticked", OPEN.replace("- [ ]", "- [x]"), 0, "ok   step 1")
+check("unticked box inside a fence", OPEN.replace("- [ ] Clean result shown", "```\n- [ ] Clean result shown\n```"), 0)
+
 # Nothing to check.
 check("no Verify label", "# 01\n\n- [x] done\n", 2, "no step found")
 check("label with no steps", ticket(""), 2, "no step found")
@@ -103,6 +111,44 @@ with tempfile.TemporaryDirectory() as tmp:
     expect("unknown branch", run(str(path), "--rev", "gone"), 2, "gone")
     expect("option for a branch", run(str(path), "--rev=--all"), 2, "not a branch")
     expect("missing file", run(str(sub / "none.md")), 2, "cannot read")
+
+    # Copied words are looked up in their cited file.
+    log = sub / "evidence" / "01-audit.out"
+    log.parent.mkdir()
+    log.write_text('Assumed goal - a shopkeeper bills it.\nSaved {"rows":1} to .scratch/a/ideas.md\n'
+                   "Folder: /tmp/v01/p3-a\nNothing important surfaced.\n", encoding="utf-8")
+    quoted = sub / "issues" / "02.md"
+
+    def words(*records):
+        quoted.write_text(ticket(STEP, *records), encoding="utf-8")
+        return run(str(quoted))
+
+    CITE = "(../evidence/01-audit.out)"
+    expect("quote in its file", words('  - "goal": "Assumed goal — a shopkeeper" ' + CITE), 0, "ok   step 1")
+    expect("quote not in its file", words('  - "goal": "Assumed goal" and "Walkthrough saved" opens it ' + CITE),
+           1, '"Walkthrough saved" not in')
+    expect("elided quote", words('  - "goal": "Assumed goal ... bills it." ' + CITE), 0, "ok   step 1")
+    expect("placeholder in a quote", words('  - "seeds": "Folder: /tmp/v01/p<n>-<c>" ' + CITE), 0, "ok   step 1")
+    expect("escaped quotes", words('  - "saved": "Saved {\\"rows\\":1}" ' + CITE), 0, "ok   step 1")
+    expect("a command's own quotes", words('  - "absent": `grep -c "Walkthrough saved"` printed 0 ' + CITE),
+           0, "ok   step 1")
+    expect("lead-in quote", words('  - "stops": after "Pass on those, I am done.": "Nothing important" ' + CITE),
+           0, "ok   step 1")
+    expect("misquote after a lead-in quote", words('  - "stops": after "yes": "Nothing urgent" ' + CITE),
+           1, '"Nothing urgent" not in')
+    expect("placeholder with a wrong fixed part", words('  - "seeds": "Folder: /tmp/v02/p<n>-<c>" ' + CITE),
+           1, "/tmp/v02/p")
+    expect("quote after a code span", words('  - "goal": `cat out` shows "Assumed aim" ' + CITE),
+           1, '"Assumed aim" not in')
+    expect("source names no file", words('  - "passes": "pass 7, fail 0" (`node --test`, seed run)'),
+           0, "ok   step 1")
+    expect("quote bound to its own source",
+           words('  - "a": "pass 7, fail 0" (`node --test`) and "Nothing important" ' + CITE), 0, "ok   step 1")
+    git("add", "-A")
+    git("commit", "-qm", "evidence")
+    log.write_text("rewritten\n", encoding="utf-8")
+    expect("file read from the branch", run(str(quoted), "--rev", "main"), 0, "ok   step 1")
+    expect("file read from disk", run(str(quoted)), 1, '"Nothing important" not in')
 
 print("%d failure(s)" % len(FAILURES) if FAILURES else "all check-verify tests passed")
 sys.exit(1 if FAILURES else 0)

@@ -10,7 +10,7 @@ Usage: read-record.py RECORD [--from N] [--to N] [--find REGEX]
 --text/--call/--result  characters kept per message / tool call / tool result
              (defaults 600 / 400 / 250; 0 keeps everything)
 """
-import argparse, io, json, re, sys
+import argparse, errno, io, json, os, re, sys
 
 
 def cut(s, n):
@@ -83,6 +83,17 @@ def main():
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", line_buffering=True)
     rx = re.compile(o.find) if o.find else None
     limit = {"call": o.call, "result": o.result}
+    try:
+        emit(o, out, rx, limit)
+    except OSError as e:
+        # The reader closed the pipe (`| head`): Windows raises EINVAL, others EPIPE.
+        if e.errno not in (errno.EPIPE, errno.EINVAL):
+            raise
+        # Point stdout at the null device so the final flush cannot raise again.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+
+
+def emit(o, out, rx, limit):
     with open(o.record, encoding="utf-8", errors="replace") as f:
         for n, line in enumerate(f, 1):
             if n < o.lo:

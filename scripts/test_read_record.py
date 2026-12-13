@@ -91,6 +91,20 @@ with tempfile.TemporaryDirectory() as tmp:
         "2 USER hello café"])
     expect("reader writes no file", sorted(Path(tmp).iterdir()) == before)
 
+with tempfile.TemporaryDirectory() as tmp:
+    WORK = tmp
+    big = Path(tmp) / "big.jsonl"
+    write(big, CLAUDE * 20000)
+    # A reader that stops after one line (`| head -1`) closes the pipe mid-write.
+    p = subprocess.Popen([sys.executable, "-I", str(SCRIPT), str(big)], cwd=WORK,
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    p.stdout.readline()
+    p.stdout.close()
+    err = p.stderr.read().decode("utf-8", "replace")
+    expect("closed pipe ends quietly", (p.wait(), err) == (0, ""))
+    code, out, err = run(str(Path(tmp) / "missing.jsonl"))
+    expect("missing record still fails", code != 0 and "missing.jsonl" in err)
+
 if FAILURES:
     sys.exit(f"{len(FAILURES)} read-record test(s) failed")
 print("read-record tests passed")

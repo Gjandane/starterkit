@@ -26,7 +26,7 @@ The copied words are the verdict. A clause they show only with your explanation 
 - **Silent otherwise:** a readback of what it produced.
 - **Visual:** the end state observed and the path to the screenshot or state this run saved.
 
-Before the commit that closes the ticket, run `scripts/check_verify.py` from this file's folder on the ticket (on a real tracker, on the file that holds your Verify comment), by absolute path and with the first of `python3` or `python` that runs. Exit 1 names each step whose record is missing or incomplete: complete it and run it again. Exit 0 checks the form alone.
+Before the commit that closes the ticket, run `scripts/check_verify.py` from this file's folder on the ticket (on a real tracker, on the file that holds your Verify comment), by absolute path and with the first of `python3` or `python` that runs. Exit 1 names each step whose record is missing or incomplete, each quote its cited file lacks, and every unticked box on a ticket you set resolved: fix each and run it again. Exit 0 leaves you to judge whether the copied words show each clause.
 
 A bare done report, cached output, a timestamp or "it compiles" is not proof. Record a result that varied between runs as it varied, and leave a criterion it contradicts unticked.
 
