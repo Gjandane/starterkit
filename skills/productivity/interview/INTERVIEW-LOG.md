@@ -49,6 +49,16 @@ Folder: .scratch/<effort>/
 - A fact a sub-agent finds goes to Facts found, as a path plus a finding.
 - An off-topic idea goes to the ideas file, `.scratch/<effort>/ideas.md`, as a list line tagged `parked` under its Idea bucket or `Unsorted`. Create the file if absent. Then go back to the round.
 
+## Later builds
+
+When the user chooses to build one part first and deliver the rest later, split the plan on that round. A resolved Decision ticket settles the answer. Delivery still needs its own build. Leave rejected ideas, undecided options, existing Feature groups and Prerequisite tickets within one build on their usual paths.
+
+Give each agreed build its own sibling effort under `.scratch/`. Keep the current folder for the first build. Under `Status:` in each Interview log, keep `Plan: <shared-slug> <order> <title>` on every save, e.g. `Plan: export 2 Filter rows`. Use the original effort slug and number from 1. Reuse existing logs for the same build.
+
+Seed each new log as `open` with its own Concern, Folder, agreed decisions, dependencies, next question and Facts found. Carry the relevant Decision answers, evidence, case identifiers and acceptance criteria into that folder. Link local evidence there or to durable project files. A fresh session must be able to resume without another effort's files, chat or Git history. Leave implementation and ticket creation for that session.
+
+Keep only the scope boundary in the current log for work moved out. Record the other titles under Parked and in the Wayfinder map's Out of scope when present. Show the paths at confirmation.
+
 ## Wayfinder offer
 
 During the interview or while drafting a waiting spec, check the waiting questions for the same upstream decision. If one links a Decision ticket, point the user to that ticket. Otherwise, when the decision needs several sessions and has no `Wayfinder offered` marker, offer `/starterkit:wayfinder` on that decision (Codex: `$starterkit:wayfinder`). Append `Wayfinder offered` to its waiting question in the log before sending the offer. Keep the marker on later saves, including after a decline. When the user charts the decision, replace the marker with the Decision ticket link.
@@ -58,7 +68,7 @@ During the interview or while drafting a waiting spec, check the waiting questio
 Save before you send each round. Rewrite the whole file to the current state:
 
 1. Move each answered question from Open questions to Settled decisions, or to Parked if the user deferred it. The folder answer is the exception (see Location).
-2. Update `## Concern` when the scope changes. Keep questions for every pick in this group. Other groups keep their own questions in the map and their own logs.
+2. Update `## Concern` when the scope changes. Split [later builds](#later-builds) when the user chooses a first build. Keep questions for every pick in this group. Other groups keep their own questions in the map and their own logs.
 3. Add the questions of the new round to Open questions. Mark those asked this round as pending and keep the wording, options and recommendation so a short answer still works after a pause.
 4. Add new facts to Facts found.
 

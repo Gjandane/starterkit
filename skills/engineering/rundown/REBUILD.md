@@ -8,10 +8,11 @@
 - **Base branch.** Inside Git, read the current branch with `git -C <Workspace> branch --show-current` in either harness.
 - **Workspace.** The absolute project folder against which the ticket and spec paths resolve. For a local tracker, use the folder containing `.scratch/`; for a real tracker, use the current project's repository root. Verify that the local source resolves under this folder.
 - **Effort records.** Read them fresh on every run, from the effort folder (on a real tracker, the tickets' `**Scratch:**` line):
-  - **Interview log**, `.scratch/<effort>/interview-log.md`: its `Status:` (`open`, `waiting` or `done`), each item under `## Open questions` ("None." means none) and the `D<n>` lines under `## Settled decisions`.
+  - **Interview log**, `.scratch/<effort>/interview-log.md`: its `Status:` (`open`, `waiting` or `done`), each item under `## Open questions` ("None." means none), the `D<n>` lines under `## Settled decisions` and later builds under `## Parked`.
   - **The spec**: the effort's spec, defined below. Read its path, `Status:` and `Reviewed:` lines only. `.scratch/<effort>/spec-draft.md` is a draft, never the spec.
   - The section headings of `.scratch/<effort>/ideas.md`, to see whether it has a Picked section.
-  - **The map**, `.scratch/<effort>/map.md` (on a real tracker, the `wayfinder:map` issue): its Destination, Notes, Decisions so far and Not yet specified sections.
+  - **The map**, `.scratch/<effort>/map.md` (on a real tracker, the `wayfinder:map` issue): its Destination, Notes, Decisions so far, Not yet specified and Out of scope sections.
+  - **Other builds.** Run `python <rundown folder>/continuations.py <effort path>` ([script](continuations.py)). For any agreed [later build](../../productivity/interview/INTERVIEW-LOG.md#later-builds) in the log or map missing from the list, check the Spec index for delivery. Flag a missing handoff when neither record exists. A resolved Decision settles planning only.
 - **Retro marker and skip sources.** Read [the completion marker rules](../retro/COMPLETION-MARKER.md) to classify the effort's tickets, identify a decision-only effort and determine whether its marker is current.
 - **Verify skill.** Whether Workspace holds `.claude/skills/verify-*/SKILL.md`.
 - **Nothing else.** Skip the spec body and the code.
@@ -150,10 +151,12 @@ With no build tickets, write the heading and one placeholder line: "No tickets y
 
 **Ship.** One step, the `ship` skill with the effort path: `standard`, `low`, tagged "fresh session". `[x]` when the spec's `Status:` is `shipped`. Outside a Git working tree, Ship follows **Outside Git**.
 
+**Other builds**, only when found. Immediately before Ship in Order and the checklist, show each returned title in plan order with its command in harness syntax to continue now or after Ship. For a missing handoff, name the source decision and flag it for Ship. These are alternatives without checkboxes. They never join this build's waves or block Ship.
+
 ### 5. Print
 
 A guarded run that failed a guard prints nothing, the whole build included. Every other run, guarded or requested, prints as follows.
 
 Print the Workspace folder. While the Verify setup is unchecked, print beside any step printed below "Optional, before a desktop build:" and its command. When a Prerequisite step is unchecked, print the first one, its command included, and the absolute path of the file, and stop. Otherwise, when Workspace is in a Git working tree, a build ticket of the effort's spec is ready and the Interview log's `Status:` is not `open` or `waiting`, print the whole build's line and command as the next step, then the absolute path of the file, and stop. Otherwise print the first unchecked step of the file, other than the Verify setup or a passed step, that waits on no open upstream blocker, its command included, and the absolute path of the file. When every unchecked build step waits on one, print in its place each open upstream blocker's path, to finish in its own effort first. When that step sits under a launch block, print the launch block in its place. When it is Interview, print its open questions with it. When only the Verify setup and passed steps are unchecked, say so.
 
-Done when the file is written and the next step or launch block is printed.
+When printing Ship, print Other builds with it. Done when the file is written and the next step or launch block is printed.

@@ -29,7 +29,9 @@ On a real tracker, also take the parent issue: the reference the user gives, els
 
 Tickets: `.scratch/<effort>/issues/*.md` on a local tracker, the parent issue's child issues on a real tracker. A ticket is **done** when its Status is `resolved` or `done` (local) or the issue is closed (tracker).
 
-Any ticket not done: stop. List each open ticket as number, title and status, write nothing. No tickets at all passes this check.
+Any ticket not done: stop. List each open ticket as number, title and status, write nothing. No tickets at all passes this check except for a planned build below.
+
+For an Interview log with a `Plan:` header, require a completed build ticket or the [decision-only delivery evidence](../retro/COMPLETION-MARKER.md#when-to-write). Otherwise stop and print the effort's Rundown command. Resolved Decision tickets alone prove only that the questions were answered.
 
 For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#release), for an effort delivering audit files, verify the release record before closing the effort. Keep the evidence and signed versions outside disposable Scratch.
 
@@ -42,6 +44,7 @@ Read only these:
 - **Changed paths.** File names only, from the branch diff: `git diff --name-only $(git merge-base HEAD <default branch>)..HEAD`. In the commit form, from the named change: `git show --name-only <commit>`, `git diff --name-only <range>`, or the diff given.
 - **The Architecture doc**, in full.
 - **The discovery map**: `.scratch/<effort>/ideas.md`, else the ideas file the Interview log's `## Concern` links. Its `## Picked` section names this effort's Feature group, the one whose `Interview effort:` link points at this folder.
+- **Other builds.** Run `python <rundown folder>/continuations.py <effort path>` ([script](../rundown/continuations.py)). Stop on error. Compare the list with the Interview log's decisions and Parked, the Wayfinder `map.md` (tracker map on a real tracker) and the spec's Out of Scope. For each agreed later build without a shipped spec, check its log against the linked Decision answers and seeds. Propose [independent logs](../../productivity/interview/INTERVIEW-LOG.md#later-builds) for missing handoffs. Resolve uncertain scope before cleanup. Keep this list separate from discovery groups.
 - **Retro follow-ups**, on a local tracker: each file under `.scratch/retro-follow-ups/issues/` that `git status --porcelain --untracked-files=all` shows untracked or changed. Each is a finding the user accepted in `retro` for an owner out of reach, still uncommitted.
 - **Specs, ADRs and Interface files**, for the link check in step 4 and the ADR mismatches in step 5: every numbered spec in the specs folder, every ADR, and each Module's Interface file, read as `ARCHITECTURE-SCAN.md` Links says.
 - **The diff of a touched Module**, only where Build notes and changed paths leave a question about its `Interface`, `Uses` or a Flow (an export renamed in a file that kept its name, a call with no note). Read that Module's hunks, nothing wider. In the commit form there are no Build notes, so the diff of each touched Module settles `Interface`, `Uses` and Flows.
@@ -76,7 +79,7 @@ Done when every Module on the list has its six fields.
 Show, in one message:
 
 1. The Architecture doc edit as a diff, or the first Architecture doc in full.
-2. The other writes, one line each: the spec flip, its index line, the `superseded` flip and its index line (only with `Supersedes:`), the `Effort:` line removed, each retro follow-up committed by path, and the Scratch cleanup. Use the discovery map rules in step 5 to show which files survive and which group, if any, stays active.
+2. The other writes, one line each: the spec flip, its index line, the `superseded` flip and its index line (only with `Supersedes:`), the `Effort:` line removed, each retro follow-up committed by path, and the Scratch cleanup. Show each remaining build's title, log and evidence paths, including proposed writes. Use the discovery map rules in step 5 to show which files survive and which group, if any, stays active.
 3. Verify repairs, only when a Build note names a wrong feature file (a path under `verify-<app>/`, with or without a repair command in the note): one line per distinct App, the App taken from that folder name, giving the command `/starterkit:setup-verify <app>` (`$starterkit:` in Codex) for the user to run, since `setup-verify` is user-invoked. This goes in this message, before the first write, because step 7 deletes the note. With no such note, and in the commit form, leave the line out.
 
 Wait for one approval. The user approves, corrects (apply the correction, show the diff again, wait again), or stops. A stop ends the skill with nothing written. A first Architecture doc adds a fourth answer: ship without it, which keeps every other write and leaves the doc missing.
@@ -108,6 +111,7 @@ Every edit, in the working tree:
 - Its index line in `docs/specs/README.md`: status word to `shipped`.
 - With `Supersedes:`: the superseded spec's `Status:` to `superseded`, and its index line likewise.
 - The new effort's ideas file, when step 5 carried ideas.
+- Any approved missing logs and evidence from step 3, outside the shipping folder.
 - A kept discovery map: on the shipping group's entry, preserve `Picks:` and replace `Interview effort:` and `Open questions:` with `- Shipped: [<NNNN Title>](<spec path relative to the map>)`. Apply the active group choice from step 5.
 - One Issue per accepted ADR mismatch, in the owning Issue tracker through the tracker doc's create operation, outside the effort being cleaned. On a local tracker that is `.scratch/adr-follow-ups/issues/<NN>-<slug>.md` (next free number), never under this effort's folder, so step 7 leaves it. Status `needs-triage` (the role string from `docs/agents/triage-labels.md` at the git root). The body names the conflicting code path, links the ADR file, and states the decision and how the code differs, so a reader finds both after cleanup.
 
@@ -116,6 +120,8 @@ Then, unless the user shipped without a first Architecture doc, run the Public A
 These are the only Context doc writes (the Issues are tracker writes). ADRs and the glossary are read-only here, and any other missing Context doc stays missing.
 
 ### 7. Delete Scratch
+
+Before deleting anything, stage only the approved handoff files by path. For every remaining build, run `python <wayfinder folder>/check_links.py --without <shipping effort path> <sibling log and linked Markdown evidence paths>` with the [link checker](../wayfinder/check_links.py). Stop on failure. This checks the staged handoffs as if the shipping folder were gone. With no remaining builds skip this check.
 
 Exclude the paths step 5 keeps before removing tracked and untracked files in the effort folder, including its ignored `rundown.md` and `evidence/` folder. With no retained paths there, remove the whole folder. When step 5 closes a map in another folder, `git rm` that map too.
 
@@ -131,7 +137,7 @@ On a real tracker, first close the parent issue with a comment linking the spec 
 
 Then print, in order:
 
-1. When step 5 kept the map, report its path and the remaining trials, groups or picks it holds.
+1. List each remaining build and its log path in plan order. When step 5 kept the map, report its path and the remaining trials, groups or picks it holds.
 2. ADR mismatches: each accepted one with its Issue path or link; each declined one with the ADR path and the code path. Fixed by nobody here. A reversed decision takes a new ADR through an interview. Write "ADR mismatches: none" when there are none.
 3. Retro follow-ups: each committed Issue path. Write "Retro follow-ups: none" when there are none.
 4. Mismatches left out of the doc: each Build note mismatch the format gave no place, one line each. Write "Left out of the doc: none" when there are none.
@@ -139,6 +145,7 @@ Then print, in order:
 6. The next command, one line:
    - Carried ideas: `/starterkit:interview-with-docs .scratch/<new-effort>/ideas.md`.
    - A kept discovery map: print the handoff chosen in step 5.
+   - Other builds remain: print the first command from step 3 with the harness prefix. For a newly seeded log use `/starterkit:interview-with-docs <log path>`.
    - Otherwise: `/starterkit:interview-with-docs` for the next piece of work.
 
    Use the `$starterkit:` prefix in Codex.
