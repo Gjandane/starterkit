@@ -2,6 +2,10 @@ Review standards for this plugin: the judgement calls no script can make. Read a
 
 `scripts/check.sh` already enforces the mechanical rules, each under a `# Rule:` comment. Report a mechanical breach only when the script misses it, and say the script needs the rule.
 
+| Rule | Check | Review |
+| --- | --- | --- |
+| Stakeholder audit reviews apply to the files in hand | `wayfinder/check_audit.py` checks file digests and review receipts | Verify the metric definitions, action lists, unaided reader answers and approval scope in the evidence. |
+
 ## Names
 
 - **Distinct trigger word.** A model-invoked skill's name and description lead with a word that is rare in everyday requests, so the skill fires only when meant. Flag a name that doubles as a common word (a skill named after an ordinary verb or noun fires on unrelated requests).

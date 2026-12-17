@@ -31,6 +31,8 @@ Tickets: `.scratch/<effort>/issues/*.md` on a local tracker, the parent issue's 
 
 Any ticket not done: stop. List each open ticket as number, title and status, write nothing. No tickets at all passes this check.
 
+For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#release), for an effort delivering audit files, verify the release record before closing the effort. Keep the evidence and signed versions outside disposable Scratch.
+
 ### 3. Read
 
 Read only these:

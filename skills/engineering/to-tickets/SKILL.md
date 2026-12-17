@@ -10,6 +10,8 @@ Break a spec, plan, or conversation into a set of **tickets**: tracer-bullet ver
 
 The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/setup-skills`.
 
+For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#plan), use the review dependencies and acceptance tests even when splitting a conversation without a spec.
+
 ## Process
 
 ### 1. Gather context

@@ -63,6 +63,8 @@ Done when the answer is given, its sources are named, and no file is touched.
 
 A **flow** is a path through the skills. Most paths run along one **main flow**, and the on-ramps merge onto it. Everything else is standalone, or a vocabulary layer underneath.
 
+For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#plan), explain how the team tests understanding before building and checks final files before release.
+
 ### The main flow: idea to ship
 
 The route most work travels, from an idea to a shipped build.

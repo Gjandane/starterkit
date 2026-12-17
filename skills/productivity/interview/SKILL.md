@@ -11,6 +11,8 @@ Interview the user relentlessly until you reach a shared understanding. Map this
 
 Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Then wait for the user's answers before the next round.
 
+For a [stakeholder audit](../../engineering/wayfinder/STAKEHOLDER-AUDIT.md#decision), settle who acts, what they can decide and how a new reader will demonstrate understanding before choosing presentation details. Respect any reserved opening round.
+
 ## Question format
 
 Write each question so the user can answer it without asking for context. One context line per question, in Simplified Technical English (short sentences, one idea each, active voice). Put glossary terms in **bold**, spelled as in `GLOSSARY.md`.

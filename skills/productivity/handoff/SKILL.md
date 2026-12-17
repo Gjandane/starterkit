@@ -11,6 +11,8 @@ Include a "suggested skills" section in the document, naming which skills the ne
 
 Do not duplicate content already captured in other artifacts (specs, plans, ADRs, issues, commits, diffs). Reference them by path or URL instead.
 
+For a [stakeholder audit](../../engineering/wayfinder/STAKEHOLDER-AUDIT.md#handoff), point the next session at the current decision record and report the verified stage, any stale files and the next unresolved check.
+
 Record where the work sits: branch, HEAD, and the uncommitted files, with a warning that uncommitted files exist only in this checkout. Read git state; never commit or stage.
 
 Mark each result as verified (a command or check was run and its output seen) or only claimed. End the document with a pickup line for the next agent: trust the trail, redo nothing finished, re-check claimed-only results on the artifact first.

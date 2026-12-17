@@ -38,6 +38,8 @@ Search the repo for every file that documents how code should be written. When `
 
 The Standards axis also carries the **smell baseline** in [SMELLS.md](SMELLS.md), which applies even when a repo documents nothing. Resolve that file's full path for the Standards brief.
 
+For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#review), include the claim and action checks in the Spec brief. Treat missing blind review evidence as unverified. A reviewer who has the diff cannot serve as a blind reader.
+
 ### 4. Spawn both sub-agents in parallel
 
 A request for this review is the user's request for both sub-agents, on a one-line diff too: the agent that wrote the change is the wrong one to review it. Issue both calls together, in the foreground, and aggregate the reports they return. Start both on the `standard` tier: the model `docs/agents/model-tiers.md` at the git root maps it to.

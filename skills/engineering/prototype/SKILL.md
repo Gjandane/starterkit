@@ -7,6 +7,8 @@ description: Build a throwaway prototype to answer a design or behaviour questio
 
 A prototype is **throwaway code that answers a question**. The question decides the shape.
 
+For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#trial), try the decision and investigation tasks cold on the draft. Record failed tasks separately from preferences about layout.
+
 ## Pick a branch
 
 Identify which question is being answered, using the user's prompt, the surrounding code, or by asking if the user is around:

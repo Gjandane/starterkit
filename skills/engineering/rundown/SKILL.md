@@ -40,6 +40,7 @@ The guarded refresh is a full rebuild (steps 2 to 5). It is done when every box,
   - **The map**, `.scratch/<effort>/map.md` (on a real tracker, the `wayfinder:map` issue): its Destination, Notes, Decisions so far and Not yet specified sections.
 - **Retro marker and skip sources.** Read [the completion marker rules](../retro/COMPLETION-MARKER.md) to classify the effort's tickets, identify a decision-only effort and determine whether its marker is current.
 - **Verify skill.** Whether Workspace holds `.claude/skills/verify-*/SKILL.md`.
+- For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#handoff), track the separate reader and release tickets from their recorded status. A finished build alone gives no release approval.
 - **Nothing else.** Skip the spec body and the code.
 
 Per ticket take: number, title, `Blocked by`, `Status`, `Type:` (wayfinder decision tickets only), `**Spec:**` link, Model tier, Effort, Where, Constraints, `**Prerequisite:** yes`, and the objective number and set folder of a sketchnote content Issue (a ticket with an `## Approved rules` section). A field the ticket lacks prints as `not set`.

@@ -24,6 +24,8 @@ The Spec index, other specs, ADRs and a code-exploring sub-agent stay closed. A 
 
 A **Prerequisite** ticket is a task for the user, never for a sub-agent. Leave it open and report it.
 
+For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#build), pass the decision record and draft review to implementers producing stakeholder files. Verify integrated outputs together before marking the delivery ticket done.
+
 ## Run
 
 1. Create the integration branch, or check it out when it exists. Its **base branch** is the branch it is cut from, read from git (`git branch --show-current` before the cut; `master` in some repos). Before step 2 cuts any worktree, run `git status` on the spec, its ticket files on a local tracker, and the context docs, and commit the uncommitted ones on the integration branch as one **setup commit**, leaving `rundown.md` out, so every worktree sees them. Ask the user about any other uncommitted change. This commit and every later one you make in this checkout name their paths, `git commit -- <path>...`: another session can stage files here, and a bare `git commit` after `git add <ticket>` carries its files under your message. When the tracker closes work through PRs, or the user asks for one, open a **draft** PR after the first merge (a branch with no commits ahead of the base branch cannot open one), marked as closing the spec and tickets. The PR stays draft for the whole run.

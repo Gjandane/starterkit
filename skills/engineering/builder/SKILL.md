@@ -25,6 +25,8 @@ With no ticket, apply the same rule to whatever of items 2 to 4 exists for the d
 
 Print the ticket's run line, `<Model tier> · <Effort> · <Where>`, and proceed. A missing field prints `not set`.
 
+For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#build), before producing stakeholder files, check the draft review. Run the project checks on the rendered outputs, including ticketless work. Record the release checks still owed.
+
 ## Build
 
 Follow [Build by Issue kind](ISSUE-WORK.md) for the ticket or described work. For content pages, run Finish step 1 after rendering and before the first page-check round so the rounds cover any review fixes. Resume Finish at step 2.

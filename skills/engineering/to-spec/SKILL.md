@@ -8,6 +8,8 @@ Turn the Interview log into a spec. Synthesize; the only question for the user i
 
 Use the glossary's vocabulary throughout and respect ADRs in the area.
 
+For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#decision), carry reader tasks and the evidence for each claim into the spec. Separate public terms from glossary keys.
+
 ## Process
 
 1. Read the Interview log first: the path given, else the one in `.scratch/<effort>/interview-log.md` the user means (ask when several). When its `Status:` is `open`, stop: write nothing, tell the user to resume the interview. When it is `waiting`, follow [Draft while waiting](#draft-while-waiting) in place of steps 4 to 6.
