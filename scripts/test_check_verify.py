@@ -35,6 +35,18 @@ def check(name, text, code, *wanted):
 
 
 # Complete records.
+post_merge = "- Walk every Post-merge review row. Cases: [local] [external] [cleanup]"
+local = '  - [local] "Reopen A": "A reopened" (trace.md)'
+external = '  - [external] "Leave A open": "A remains open" (trace.md)'
+cleanup = '  - [cleanup] "Keep branch": "branch retained" (trace.md)'
+check("summary skips two cases", ticket(post_merge, GOOD, local, local), 1,
+      "missing case [external]", "missing case [cleanup]")
+check("all cases", ticket(post_merge, local, external, cleanup), 0, "ok   step 1")
+check("case belongs to its step", ticket(post_merge, local, external, STEP, cleanup), 1,
+      "missing case [cleanup]")
+check("case needs evidence", ticket(post_merge, local, external, '  - [cleanup] "Keep branch": "yes"'),
+      1, "no (source)", "missing case [cleanup]")
+check("malformed list", ticket("- Walk rows. Cases: [local] external", local), 1, "invalid case list")
 check("canonical line", ticket(STEP, GOOD), 0, "ok   step 1", "pass 6, fail 0", "not shown")
 check("quotes inside clause and words", ticket(STEP,
       '  - "prints "Optional:" beside it": "Expected "actual" not to equal" (`node --test`, on the mutant)'), 0)
@@ -58,6 +70,11 @@ check("later sections are not steps", ticket(STEP, GOOD, after="## Acceptance cr
 check("nothing beneath", ticket(STEP, "- Read the header.", GOOD), 1, "FAIL step 1", "no record line", "ok   step 2",
       "1 of 2", "ISSUE-WORK.md", '"<clause>"')
 check("record kept in Build notes", ticket(STEP, after="## Build notes\n\n" + GOOD.strip()), 1, "no record line")
+history = '## Repair history\n\n  - "passes": "focused pass" (replay.log:1)'
+check("focused pass alone", ticket(STEP, after=history), 1, "FAIL step 1", "no record line")
+if run("-", stdin=ticket(STEP, GOOD, after=history)) != run("-", stdin=ticket(STEP, GOOD)):
+    FAILURES.append("repair history changed the Verify report")
+    print("FAIL repair history changed the Verify report")
 check("bare pass", ticket(STEP, "  - Read it. Pass."), 1, "notes beneath it")
 check("words with no clause", ticket(STEP, GOOD, '  - "tests 6 / pass 6" (`node --test`)'), 1, "no clause")
 check("clause still empty", ticket(STEP, GOOD, '  - "fails when ship changes its input":'), 1, "no copied words")
@@ -107,6 +124,13 @@ with tempfile.TemporaryDirectory() as tmp:
 
     expect("file on disk", run(str(path)), 1, "no record line")
     expect("branch, absolute path", run(str(path), "--rev", "work"), 0, "ok   step 1")
+    expect("new proof on branch", run(str(path), "--rev", "work", "--base", "main"), 0, "ok   step 1")
+    expect("old proof reused", run(str(path), "--rev", "work", "--base", "work"), 1, "stale")
+    path.write_text(ticket(STEP, GOOD, GOOD.replace("passes", "new check")), encoding="utf-8")
+    expect("new proof beside stale proof", run(str(path), "--base", "work"), 1, "stale")
+    path.write_text(ticket(STEP, GOOD.replace("node --test", "node --test, run 2")), encoding="utf-8")
+    expect("same output from fresh run", run(str(path), "--base", "work"), 0, "ok   step 1")
+    path.write_text(ticket(STEP), encoding="utf-8")
     expect("branch, path from a subfolder", run("issues/01.md", "--rev", "work", cwd=sub), 0, "ok   step 1")
     expect("unknown branch", run(str(path), "--rev", "gone"), 2, "gone")
     expect("option for a branch", run(str(path), "--rev=--all"), 2, "not a branch")
@@ -142,13 +166,28 @@ with tempfile.TemporaryDirectory() as tmp:
            1, '"Assumed aim" not in')
     expect("source names no file", words('  - "passes": "pass 7, fail 0" (`node --test`, seed run)'),
            0, "ok   step 1")
+
+    # A result belongs to the exact input that produced it, even in a shared log.
+    capture = log.with_name("greeting.log")
+    capture.write_text("$ node greet.js Ada --upper\nHELLO, ADA!\n"
+                       "$ node greet.js Ada 7 --upper\nHELLO, ADA 7!\n", encoding="utf-8")
+    pair = '  - "upper": `node greet.js Ada 7 --upper` -> "HELLO, ADA!" (capture: ../evidence/greeting.log)'
+    expect("other input", words(pair), 1, "input/output mismatch")
+    expect("missing capture", words(pair.replace("greeting.log", "missing.log")), 1, "missing.log")
+    expect("right input", words(pair.replace("ADA!", "ADA 7!")), 0, "ok   step")
+    expect("wrong total", words('  - "total": "2 x 1250 + 1 x 500 = 2500" (calculation)'), 1, "3000")
+    expect("right total", words('  - "total": "2 x 1250 + 500 = 3000" (calculation)'), 0, "ok   step")
+    expect("bad formula", words('  - "total": "price = 12" (calculation)'), 1, "calculation")
     expect("quote bound to its own source",
-           words('  - "a": "pass 7, fail 0" (`node --test`) and "Nothing important" ' + CITE), 0, "ok   step 1")
+           words('  - "a": "pass 7, fail 0" (`node --test`) and "Nothing important" ' + CITE,
+                 pair.replace("ADA!", "ADA 7!")), 0, "ok   step 1")
     git("add", "-A")
     git("commit", "-qm", "evidence")
+    capture.write_text("rewritten\n", encoding="utf-8")
     log.write_text("rewritten\n", encoding="utf-8")
     expect("file read from the branch", run(str(quoted), "--rev", "main"), 0, "ok   step 1")
     expect("file read from disk", run(str(quoted)), 1, '"Nothing important" not in')
+    expect("capture read from disk", run(str(quoted)), 1, "input/output mismatch")
 
 print("%d failure(s)" % len(FAILURES) if FAILURES else "all check-verify tests passed")
 sys.exit(1 if FAILURES else 0)

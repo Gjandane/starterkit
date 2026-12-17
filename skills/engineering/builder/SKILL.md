@@ -13,8 +13,8 @@ The issue tracker should have been provided to you (`docs/agents/issue-tracker.m
 This is the skill's own reading rule, not the Orient step. Read, in this order:
 
 1. The ticket, fetched from the issue tracker. State its title. When the reference is ambiguous, ask.
-2. The spec the ticket links, in full.
-3. The glossary and the Architecture doc, in full (paths in `docs/agents/context-docs.md` at the git root, else `GLOSSARY.md` and `ARCHITECTURE.md` at the root). A missing one is skipped without comment.
+2. Scan the linked spec's headings and links. Read its shared constraints, the sections governing the ticket and every example its Verify steps cover. Follow cross-references. Read the full spec when scope is unclear.
+3. Glossary entries for terms in that work, the Architecture overview and the modules it touches, including their dependencies and ADR links (paths in `docs/agents/context-docs.md` at the git root, else `GLOSSARY.md` and `ARCHITECTURE.md` at the root). Expand as new terms or modules surface. Skip missing docs.
 4. Only the ADRs the spec links and those linked from the `ADRs:` field of the Modules the ticket text names or touches. A spec's new ADR joins that field only at ship, so the spec's link is the one that reaches it.
 
 Stop reading there: the Spec index, other specs and a code-exploring sub-agent all stay closed. The code the ticket touches is read as the work needs it.

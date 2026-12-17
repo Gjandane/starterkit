@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Check that every Verify step on a ticket carries a record in the form ISSUE-WORK.md gives.
 
-  check_verify.py <ticket file> [--rev BRANCH]
+  check_verify.py <ticket file> [--rev BRANCH] [--base INTEGRATION]
+
+With --base, the local ticket must exist on that revision. A record copied
+unchanged from it is stale. Cite the new run with repeated output.
 
 Reads the ticket from disk, or with --rev from that branch, so a ticket can be
 checked before its branch merges. On a real tracker, pass the file that holds
@@ -25,6 +28,9 @@ Dashes, curly quotes and whitespace are normalized on both sides, and "..."
 splits a quote into parts checked one by one. A source naming no readable file
 (a command, a note) is skipped, and so is standard input.
 
+A (capture: file) source binds a command to its next output line. A
+(calculation) source checks an integer sum of products. See ISSUE-WORK.md.
+
 A ticket whose Status is resolved, done or closed fails while any `- [ ]` box
 remains: a criterion its evidence does not show stays open, and so does the ticket.
 
@@ -32,7 +38,7 @@ Whether the copied words show the clause is the reader's to judge, as the last
 line printed says.
 
 Exit 0: every step has a complete record; prints them.
-Exit 1: names each step whose record is missing, incomplete or not in its
+Exit 1: names each step whose record is stale, missing, incomplete or not in its
 source, and a closed ticket's unticked boxes.
 Exit 2: a git or usage error, or no Verify step was found.
 Python 3.8 or later, standard library only.
@@ -52,7 +58,8 @@ END = re.compile(r"^(?:#{1,6}\s|\*\*[^*]+:\*\*|\*\*[^*]+\*\*:)")
 BULLET = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$")
 MARK = re.compile(r"\s*\((?:partial|base failure|needs you):.*\)\s*$", re.I)
 # The first `":` closes the clause, so quotes inside a clause or its words are fine.
-CLAUSE = re.compile(r'^(?:[^"“`]{0,60}:\s*)?\**["“](?P<clause>.+?)["”]\**\s*:\s*(?P<rest>.*)$', re.S)
+CASE_ID = r"\[[\w.-]+\]"
+CLAUSE = re.compile(rf'^(?:(?P<case>{CASE_ID})\s+|[^"“`]{{0,60}}:\s*)?\**["“](?P<clause>.+?)["”]\**\s*:\s*(?P<rest>.*)$', re.S)
 COPIED = re.compile(r'["“]\s*[^"“”\s]|`\s*[^`\s]|\bexit (?:code )?\d', re.I)
 GROUP = re.compile(r'(?:^|(?<=["”`\s]))\(\s*([^\s)][^)]*)')
 UNMET = re.compile(r"^[\s*_]*(?:unmet|not met|not shown|unrun|not run)\b", re.I)
@@ -174,6 +181,37 @@ def unsourced(item, sources):
     return missing
 
 
+def result_fault(item, sources):
+    """Validate explicit input/output pairs without executing ticket text."""
+    rest = CLAUSE.match(item).group("rest").strip()
+    if rest.endswith("(calculation)"):
+        equation = re.fullmatch(r'"([0-9+*x× ]+)\s*=\s*([0-9]+)"\s+\(calculation\)', rest)
+        if not equation:
+            return "calculation needs a quoted integer sum of products and its total"
+        total = 0
+        for term in equation[1].split("+"):
+            product = 1
+            for factor in re.split("[x×*]", term):
+                if not factor.strip().isdigit() or len(factor.strip()) > 100:
+                    return "invalid calculation factor"
+                product *= int(factor)
+            total += product
+        if str(total) != equation[2]:
+            return "calculation mismatch, expected %s" % total
+    if re.search(r"\(capture:[^)]*\)$", rest):
+        pair = re.fullmatch(r'`([^`]+)`\s*->\s*"(.+)"\s+\(capture:\s*(.+)\)', rest)
+        if not pair:
+            return 'capture needs `input` -> "output" (capture: file)'
+        command, output, path = pair.groups()
+        log = sources.read(path) if sources else None
+        if log is None:
+            return "missing capture file " + path
+        lines = log.splitlines()
+        if ("$ " + command, output.replace('\\"', '"')) not in zip(lines, lines[1:]):
+            return "input/output mismatch in " + path
+    return None
+
+
 def open_boxes(text):
     """The unticked boxes of a ticket whose Status closes it."""
     if not STATUS.search(text):
@@ -211,7 +249,7 @@ def parse(text):
             continue
         bullet = BULLET.match(line)
         body = bullet.group(2) if bullet else line.strip()
-        record = CLAUSE.match(body) and body[0] in '"“'
+        record = CLAUSE.match(body) and body[0] in '"“['
         if not line[0].isspace() and not (items is not None and record) and (bullet or items is None):
             items = steps.setdefault(key(body), [])
         elif items is None:
@@ -249,6 +287,21 @@ def fault(item):
     return None
 
 
+def case_faults(step, complete):
+    """Only explicit case lists are machine-checkable. Each ID needs its own record."""
+    declaration = re.search(r"(?:^|\s)Cases:\s*(\[.*)$", step)
+    if not declaration:
+        return
+    labels = declaration.group(1).rstrip(".").split()
+    if len(set(labels)) != len(labels) or not all(re.fullmatch(CASE_ID, label) for label in labels):
+        yield step, "invalid case list, use distinct IDs like Cases: [local] [external]"
+        return
+    covered = {CLAUSE.match(item).group("case") for item in complete}
+    for label in labels:
+        if label not in covered:
+            yield step, "missing case " + label
+
+
 def short(text, n=160):
     return text if len(text) <= n else text[:n - 3] + "..."
 
@@ -259,9 +312,16 @@ def main():
     ap = argparse.ArgumentParser(description="Check a ticket's Verify record.")
     ap.add_argument("ticket", help="ticket file, or - for standard input")
     ap.add_argument("--rev", help="read the ticket from this branch or commit")
+    ap.add_argument("--base", help="reject records carried over from this revision")
     args = ap.parse_args()
 
+    if args.base and args.ticket == "-":
+        die("--base needs a local ticket path")
     text, sources = read_ticket(args.ticket, args.rev)
+    previous = set()
+    if args.base:
+        base, _ = read_ticket(args.ticket, args.base)
+        previous = {norm(item) for items in parse(base).values() for item in items if fault(item) is None}
     steps = parse(text)
     if not steps:
         die("no step found under a **Verify:** label in %s. If the ticket never had one, "
@@ -272,12 +332,17 @@ def main():
         faults = []
         for item in items:
             why = fault(item)
+            if why is None and norm(item) in previous:
+                why = "stale record from %s, rerun and cite this run's source" % args.base
+            if why is None:
+                why = result_fault(item, sources)
             if why is None:
                 missing = unsourced(item, sources)
                 why = "copied words not in their source: " + "; ".join(missing) if missing else None
             faults.append((item, why))
         complete = [item for item, why in faults if why is None]
         broken = [(item, why) for item, why in faults if why]
+        broken.extend(case_faults(step, complete))
         print("%s step %d: %s" % ("ok  " if complete and not broken else "FAIL", n, short(step)))
         if complete and not broken:
             for item in complete:

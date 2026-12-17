@@ -5,6 +5,9 @@ Review standards for this plugin: the judgement calls no script can make. Read a
 | Rule | Check | Review |
 | --- | --- | --- |
 | Stakeholder audit reviews apply to the files in hand | `wayfinder/check_audit.py` checks file digests and review receipts | Verify the metric definitions, action lists, unaided reader answers and approval scope in the evidence. |
+| A claimed result matches its input | `builder/scripts/check_verify.py` pairs captured commands with their output and recomputes integer sums of products | Compare the recorded inputs with the original case and check other calculations independently. |
+| Verify records come from this run | `builder/scripts/check_verify.py --base` rejects unchanged records from the integration branch | Check that each run followed the last edit to what it tests. |
+| Each named Verify case has evidence | `builder/scripts/check_verify.py` requires a complete record for each ID in a step's `Cases:` list | Compare the list with the spec and check each result through its stopping point. |
 
 ## Names
 

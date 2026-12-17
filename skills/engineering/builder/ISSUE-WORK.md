@@ -1,6 +1,6 @@
 # Build by Issue kind
 
-Read the Issue's Constraints before starting. They bind every branch. Choose the work from the deliverable:
+Read the Issue's Constraints before starting. They bind every branch. Check for unresolved Verify repairs and follow Repairs below before editing affected requirements. Choose the work from the deliverable:
 
 - **Content pages.** An Issue with `## Approved rules`, or an older one naming a Learning objective, a study question and an approved sample, follows [Content pages](CONTENT-PAGES.md) through its check rounds and ordered page record.
 - **Study-set PDF.** An Issue assembling a PDF from content Issues' `## Pages` follows [Assembly](ASSEMBLY.md) through the render checks and PDF record.
@@ -13,24 +13,41 @@ Return to the caller's next step. A delegated implementer reports a blocked bran
 
 ## Verify
 
-Run every Verify step, in order. A step passes only on evidence recorded for it in this run, taken after the last edit to what it tests: a later edit reruns the step. Record it beneath the step's Verify line on the ticket, in the commit that closes the ticket (a comment on a real tracker): a step with no evidence beneath it is unrun. Before running a step, list its clauses there, one line each: every result the step, the acceptance criteria it covers and the spec require of that case, copied word for word. Then complete each line:
+For each Issue Verify failure, follow [Repairs](REPAIRS.md) before replaying or fixing it.
+
+After a repair, replay the failing case first, in the state where it failed. If results varied, replay in fresh sessions and keep every result. A repeated failure goes back to the repair before another full round. Keep the focused results separate from formal verification.
+
+Run every Verify step in order on the final revision. A step passes only on evidence recorded for it in this run, taken after the last edit to what it tests: a later edit reruns the step. Record it beneath the step's Verify line on the ticket, in the commit that closes the ticket (a comment on a real tracker): a step with no evidence beneath it is unrun. Before running a step, list its clauses there, one line each: every result the step, the acceptance criteria it covers and the spec require of that case, copied word for word. Then complete each line:
 
 `- "<clause>": "<words copied from the source>" (<the command, saved log path or file:line they came from>)`
 
+For a step ending in `Cases: [local] [external] [cleanup]`, prefix each record with its case ID, for example `- [local] "Reopen A": "A reopened" (trace.md)`. Record every listed case separately, repeating its ID for each clause. A summary cannot cover an omitted row.
+
 The copied words are the verdict. A clause they show only with your explanation beside them, or only as `(inferred)`, is unmet, and the step fails with it: "Run `/app:deploy` to finish" plus "the argument is optional here" does not show "one command with its real arguments". What to copy:
 
-- **Output or a drive:** the lines that show the clause, else the last lines.
+- **Result that depends on the exact command arguments:** capture the exact input and output together. For a one-line result, save `$ <command with arguments>` and its output on consecutive lines in a `.log` file beside the ticket or under its evidence folder. Use `(capture: <relative log path>)` as the source. A passing test for a different input proves nothing.
+- **Calculated total:** for a sum of whole-number products, copy the inputs from the case and show the equation in a `(calculation)` record. For other arithmetic, capture a separate calculation.
+- **Other output or a drive:** the lines that show the clause, else the last lines. For each reported measurement, check the saved claim against the matching input and raw output before calling it observed.
 - **A case traced through text:** each instruction the case reaches, in order, to the one where it stops.
 - **An absence** (no label, no write): the search that finds nothing, with its exit code, or the whole text.
 - **Silent, but fails on a bad result:** the exit code, e.g. `exit 0, no output`.
 - **Silent otherwise:** a readback of what it produced.
 - **Visual:** the end state observed and the path to the screenshot or state this run saved.
 
-Before the commit that closes the ticket, run `scripts/check_verify.py` from this file's folder on the ticket (on a real tracker, on the file that holds your Verify comment), by absolute path and with the first of `python3` or `python` that runs. Exit 1 names each step whose record is missing or incomplete, each quote its cited file lacks, and every unticked box on a ticket you set resolved: fix each and run it again. Exit 0 leaves you to judge whether the copied words show each clause.
+For example, these records check the exact greeting and recompute the total:
+
+```md
+  - "uppercase with both words": `node greet.js Ada 7 --upper` -> "HELLO, ADA 7!" (capture: ../evidence/greeting.log)
+  - "invoice total in cents": "2 x 1250 + 500 = 3000" (calculation)
+```
+
+On a reopened ticket, replace the old Verify records. When output repeats, cite this run's log path or tested commit alongside the command.
+
+Before the commit that closes the ticket, run `scripts/check_verify.py` from this file's folder on the ticket (on a real tracker, on the file that holds your Verify comment), by absolute path and with the first of `python3` or `python` that runs. For a local ticket on an implementer branch add `--base <integration branch>` to catch inherited records. Fix each reported fault and run it again. Exit 0 leaves you to judge whether the copied words show each clause.
 
 A bare done report, cached output, a timestamp or "it compiles" is not proof. Record a result that varied between runs as it varied, and leave a criterion it contradicts unticked.
 
-When a step fails, check the build, location and artifact first. A **Base failure** is a Verify step for existing behaviour, never new, that fails the same way on the base: test for it by [this procedure](BASE-FAILURE.md) before changing code. Rerun a fixed step in the state where it failed.
+When a step fails, check the build, location and artifact first. A **Base failure** is a Verify step for existing behaviour, never new, that fails the same way on the base: test for it by [this procedure](BASE-FAILURE.md) before changing code.
 
 A step run against hand-written stand-ins for another ticket's or skill's output is partial: end its Verify line with `(partial: <each stand-in>)` and name them in the report.
 

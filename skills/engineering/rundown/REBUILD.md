@@ -1,0 +1,159 @@
+# Rebuild the checklist
+
+### 2. Read
+
+- **Tickets.** On the requested path, use `.scratch/<effort>/issues/*.md` on a local tracker, or the parent issue or spec reference the user gives on a real tracker. On the guarded path, use only the existing file's `Source:`. Read the source's tickets, their `## Run` sections and their blocking links through the operations in `docs/agents/issue-tracker.md` at the git root. Record that same source in the generated file.
+- **Tier table.** `docs/agents/model-tiers.md` at the git root, the column of the harness you are running in.
+- **Git.** Whether Workspace sits in a Git working tree: `git -C <Workspace> rev-parse --is-inside-work-tree` prints `true`.
+- **Base branch.** Inside Git, read the current branch with `git -C <Workspace> branch --show-current` in either harness.
+- **Workspace.** The absolute project folder against which the ticket and spec paths resolve. For a local tracker, use the folder containing `.scratch/`; for a real tracker, use the current project's repository root. Verify that the local source resolves under this folder.
+- **Effort records.** Read them fresh on every run, from the effort folder (on a real tracker, the tickets' `**Scratch:**` line):
+  - **Interview log**, `.scratch/<effort>/interview-log.md`: its `Status:` (`open`, `waiting` or `done`), each item under `## Open questions` ("None." means none) and the `D<n>` lines under `## Settled decisions`.
+  - **The spec**: the effort's spec, defined below. Read its path, `Status:` and `Reviewed:` lines only. `.scratch/<effort>/spec-draft.md` is a draft, never the spec.
+  - The section headings of `.scratch/<effort>/ideas.md`, to see whether it has a Picked section.
+  - **The map**, `.scratch/<effort>/map.md` (on a real tracker, the `wayfinder:map` issue): its Destination, Notes, Decisions so far and Not yet specified sections.
+- **Retro marker and skip sources.** Read [the completion marker rules](../retro/COMPLETION-MARKER.md) to classify the effort's tickets, identify a decision-only effort and determine whether its marker is current.
+- **Verify skill.** Whether Workspace holds `.claude/skills/verify-*/SKILL.md`.
+- **Nothing else.** Skip the spec body and the code.
+
+Per ticket take: number, title, `Blocked by`, `Status`, `Type:` (wayfinder decision tickets only), `**Spec:**` link, Model tier, Effort, Where, Constraints, `**Prerequisite:** yes`, and the objective number and set folder of a sketchnote content Issue (a ticket with an `## Approved rules` section). A field the ticket lacks prints as `not set`.
+
+Derive each ticket's **Blocks**: the numbers of the tickets that list it in their `Blocked by`.
+
+An **upstream blocker** is a `Blocked by` entry in another effort (a path to its ticket on a local tracker). Read only its status. It prints by its path, plays no part in waves, and while it is not done its ticket's note reads "waits on <path>".
+
+A build ticket is **ready** when it is open, is not a Prerequisite, and every blocker it lists, local or upstream, is done.
+
+For a decision-only effort, cite each skip source by path and line. When either source is missing, derive each spec step from its own record.
+
+The **effort's spec** is the spec the build tickets' `**Spec:**` links name. Resolve a local link against the ticket's own folder and write it relative to Workspace (`../../../docs/specs/0006-x.md` from `.scratch/<effort>/issues/` becomes `docs/specs/0006-x.md`); on a real tracker, use the spec or parent reference the tickets carry. When the links name several specs, the effort's spec is the one whose `Effort:` line names this effort's folder; a ticket linking another spec keeps its own build step and stays out of the whole build. With no build ticket linking a spec yet, it is the file in `docs/specs/` whose `Effort:` line names this effort. The links still find the spec after Ship removes its `Effort:` line.
+
+### 3. Resolve harness, commands and model names
+
+Use the harness running this rebuild for commands, model names and launch blocks, even when the previous header names another harness.
+
+| Harness     | Command syntax              | Tier column   |
+| ----------- | --------------------------- | ------------- |
+| Claude Code | `/starterkit:<skill> <arg>` | Claude Code   |
+| Codex       | `$starterkit:<skill> <arg>` | Codex         |
+
+Print the model name from the table in place of the tier. With no tier table, print the bare tier (`heavy`, `standard`, `light`), say "tiers" in place of "model names" in the harness line, and add this line after `Workspace:`: "No model tier table. Run `/setup-skills` to map tiers to model names." Write the setup command and every other command in the file, `/rundown` included, in the harness's own syntax.
+
+### 4. Write the file
+
+Sections in this order, which is the order the user runs them: each under a `##` heading, each wave under a `###` heading inside Build. Every step has the same shape:
+
+````markdown
+- [ ] **<NN> <ticket title>**. Blocked by: <numbers>. Blocks: <numbers>. Model: `<model>`, effort: `<effort>`, where: `<where>`. <one-clause note>
+  ```
+  <command>
+  ```
+````
+
+- An empty `Blocked by` or `Blocks` prints `nothing`.
+- The note appears only for a ticket with Constraints (state them in a clause), an open upstream blocker, a step only a human can do, a Where of `desktop` (say the plugin must be installed in the desktop app, see the README Install section), or a sketchnote content Issue ("Objective <N>, rules in `<set folder>`; cut a fresh worktree from `<base>` and merge its branch back before assembly", with the Base branch; when `git cat-file -e <base>:<set folder>/style.json` fails, the note ends "rules not committed on `<base>`" instead). A step with none of these has no note.
+- The command goes in its own code block, one command per block.
+- A done step is `[x]`.
+- A step with a ticket ticks from its status, Retro while the Retro marker is current, and every other step as its own section says.
+- A **build step** is the step of one build ticket, Prerequisite or not. Its command runs the `builder` skill with the ticket reference (file path locally, issue number on a real tracker), then the **completion sentence** on the same line, exactly: "Finish every requirement in the ticket, then tick every checkbox in the ticket. You can use subagents to finish the ticket."
+- Steps with no ticket (spec steps, the Verify setup, the whole build, Retro, Ship) show the title and the model name only, plus Ship's `low` effort. Drop the fields they do not have.
+- Tags ("interview", "same session", "optional", "fresh session") close the line after the note, in parentheses.
+
+A build step on Claude Code:
+
+````markdown
+- [ ] **03 Export a report**. Blocked by: 01. Blocks: 05, 06. Model: `sonnet`, effort: `medium`, where: `cli`.
+  ```
+  /starterkit:builder .scratch/<effort>/issues/03-export-a-report.md Finish every requirement in the ticket, then tick every checkbox in the ticket. You can use subagents to finish the ticket.
+  ```
+````
+
+**Outside Git.** When Workspace is not in a Git working tree, every step that needs a branch or a worktree is **n/a**, with no checkbox and no command:
+
+- **Rules**: the wave bullet reads "The tickets of one wave do not block each other. Run them one at a time."
+- **Whole build**: where it would open Build, the line "Whole build n/a: Workspace is not in a Git working tree. Run one ticket at a time." takes its place and the "Or run one wave or one ticket at a time:" line.
+- **Launch block**: where one would open a wave, the line "Launch block n/a: Workspace is not in a Git working tree. Run its tickets one at a time." takes its place and the "Or one ticket at a time:" line.
+- **Waves**, in either harness: a wave with K of two or more tickets not done is headed "Wave N: K tickets, one at a time", and its Order line carries no "(parallel)" tag.
+- **Ship**: the line `- **Ship**: n/a, Workspace is not in a Git working tree.`, and its Order line reads "Ship (n/a)".
+
+**Header.** Keep title, harness and source as the first three lines, followed by Workspace, with no blank lines between them:
+
+```markdown
+# Rundown: <effort>
+Harness: <Claude Code or Codex>. Commands in its syntax, model names from its column of the tier table.
+Source: <issues folder path, or parent issue or spec reference>
+Workspace: <absolute project folder>
+```
+
+Use the issues folder path on a local tracker, or the parent issue or spec reference on a real tracker.
+
+`Workspace:` is a local handoff pointer, not a portable path to commit. The first three lines keep their existing shape so guarded refreshes accept older generated files too.
+
+**Rules.** A short list:
+
+- One session per step: start a fresh session before each command, unless the step says "same session".
+- Open the folder named by `Workspace:` as the project before starting each session; commands below use paths relative to it.
+- Set the model and effort before you paste the command.
+- Steps marked "interview" are conversations. Run one at a time.
+- The tickets of one wave do not block each other. When the file has launch blocks, add "To run a wave all at once, paste its launch block into one session." On Claude Code append "It opens a session per ticket." On Codex append "It starts a subagent per ticket."
+
+**Order.** The whole run at a glance: a code block with one line per section below, in run order. A wave line lists its ticket numbers, tagged "(parallel)" with two or more tickets not done and "(done)" with none. The Retro and Ship lines are tagged "(done)" when their step is ticked. Before you start lists "Verify setup (optional)", "(done)" when ticked. In a decision-only effort the spec line reads "Spec steps: skipped (D<n>)" and the build line "Build: skipped (D<n>, map)".
+
+```
+Before you start: 01, Verify setup (optional)
+Spec steps: done
+Wave 1: 02, 03, 04 (parallel)
+Wave 2: 05
+Wave 3: 06, 07 (done)
+Retro
+Ship
+```
+
+**Before you start.** Only when a ticket carries `**Prerequisite:** yes` or the Verify setup applies. List each Prerequisite ticket as a build step with the note "Prerequisite: finish before the build". Leave Prerequisite tickets out of the build waves.
+
+**Verify setup.** Last under Before you start, only while a build ticket not done has Where `desktop`. The `setup-verify` skill, user-invoked so only its command prints: `heavy`, tagged "interview" and "optional". `[x]` when that Verify skill read finds one.
+
+**Spec steps.** In order, each tagged "same session" except where noted. Tier `heavy` for the interview, `standard` for the rest:
+
+1. Brainstorm, only while `ideas.md` exists with no Picked section and there is no Interview log.
+2. Interview, marked "interview": the `interview-with-docs` skill.
+3. The `to-spec` skill with `.scratch/<effort>/interview-log.md`.
+4. The `review-spec` skill, labelled optional, with `<spec path>`.
+5. The `to-tickets` skill with `<spec path>`. Until the spec exists these two steps carry the placeholder; then they carry its path.
+
+With decision tickets, list each before step 2 as its own step: command is the `wayfinder` skill with the ticket reference, tagged "interview" when its type is `interview` or `prototype`.
+
+Each spec step ticks from its own record, never from another step's:
+
+- Interview: `[x]` when the log's `Status:` is `done`. With `open` or `waiting` it stays unchecked, a scratch spec draft or not, and lists each open question beneath it as an indented bullet.
+- `to-spec`: `[x]` when the spec exists.
+- `review-spec`: `[x]` when the spec has a `Reviewed:` line.
+- `to-tickets`: `[x]` when a build ticket exists.
+
+A step whose record is missing stays unchecked with the note "no <record> found". Of the five numbered steps, an unticked one with a later one ticked is **passed**: never the next step, except Interview while its log is `open` or `waiting`.
+
+In a decision-only effort, the `to-spec`, `review-spec` and `to-tickets` steps are **skipped**: `[x]`, with the **skip note** "skipped: `<log path>` D<n> records the user's choice; `<map path>` credits the decision tickets with the deliverable", each path with its line.
+
+When every spec step is ticked, collapse them to the line "Spec steps: done." When any was skipped, keep every spec step with its skip note instead.
+
+**Build.** When a build ticket that is not done and not a Prerequisite links the effort's spec, open with the **whole build**: the line "Build every open ticket of `<effort's spec>` in dependency order on one branch, in a fresh session (model `<heavy model>`):" and one code block with the `builder-spec` skill command and the effort's spec, nothing else on the line (`/starterkit:builder-spec docs/specs/0006-x.md` on Claude Code). It has no checkbox. Then the line "Or run one wave or one ticket at a time:" and the waves. Otherwise (no build ticket yet, every build ticket done, or none of them linking the effort's spec) leave out the whole build and that line: the section starts with the waves, or with the placeholder below when there is no build ticket. Outside a Git working tree, the whole build follows **Outside Git**.
+
+Compute waves from `Blocked by` over all build tickets, done or not, so a wave keeps its number across runs. Wave 1 is every ticket whose blockers are all Prerequisite tickets or none; wave N is every ticket whose blockers all sit in earlier waves. Within a wave, list every build step in number order, the done ones as `[x]`.
+
+The heading counts the wave's tickets that are not done: "Wave N: one session" for one, "Wave N: up to K sessions in parallel" for K of two or more. A wave whose tickets are all done collapses to one line: "Wave N: done (<ticket numbers>)."
+
+On a checked-out branch, open each wave with two or more unfinished tickets with one **launch block**. Read [LAUNCH-BLOCK.md](LAUNCH-BLOCK.md) and the current harness's template afresh on every rebuild. The previous checklist supplies only the guarded header. Follow the block with "Or one ticket at a time:" and the wave's build steps. Only the build steps carry checkboxes. With a detached HEAD, use the one-at-a-time headings and Order tags from **Outside Git** and replace the block with "Check out a branch and rebuild the checklist to launch this wave." Outside Git, follow **Outside Git**.
+
+With no build tickets, write the heading and one placeholder line: "No tickets yet. Run `/rundown` again after `to-tickets`." Never invent build steps. In a decision-only effort, the heading holds one skipped step instead, with no command: `- [x] **Separate build**.` and the skip note.
+
+**Retro.** One step, the `retro` skill with no argument: `heavy`, note "run before clearing the last build session". Below it, with no checkbox, the line "Or later, from a fresh chat, name one or several earlier builds by Claude session ID, Codex chat link or ID, title, or transcript path (`builder-spec` lists one per ticket):" and one code block with the `retro` skill and the placeholder `<reference> <reference>`. In a decision-only effort, the builds are the `wayfinder` sessions of its decision tickets: the note reads "run before clearing the last `wayfinder` session", and the parenthesis "(one `wayfinder` session per decision ticket)".
+
+**Ship.** One step, the `ship` skill with the effort path: `standard`, `low`, tagged "fresh session". `[x]` when the spec's `Status:` is `shipped`. Outside a Git working tree, Ship follows **Outside Git**.
+
+### 5. Print
+
+A guarded run that failed a guard prints nothing, the whole build included. Every other run, guarded or requested, prints as follows.
+
+Print the Workspace folder. While the Verify setup is unchecked, print beside any step printed below "Optional, before a desktop build:" and its command. When a Prerequisite step is unchecked, print the first one, its command included, and the absolute path of the file, and stop. Otherwise, when Workspace is in a Git working tree, a build ticket of the effort's spec is ready and the Interview log's `Status:` is not `open` or `waiting`, print the whole build's line and command as the next step, then the absolute path of the file, and stop. Otherwise print the first unchecked step of the file, other than the Verify setup or a passed step, that waits on no open upstream blocker, its command included, and the absolute path of the file. When every unchecked build step waits on one, print in its place each open upstream blocker's path, to finish in its own effort first. When that step sits under a launch block, print the launch block in its place. When it is Interview, print its open questions with it. When only the Verify setup and passed steps are unchecked, say so.
+
+Done when the file is written and the next step or launch block is printed.
