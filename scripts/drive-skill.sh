@@ -8,9 +8,11 @@
 #   --ref       load the plugin as of that commit, branch or tag; without it, the
 #               working tree as it is on disk, uncommitted edits included
 #   session-id  resume that session (the "session:" line of the previous turn)
-# Env: MODEL (default sonnet), TOOLS (space-separated allowed tools), NO_GIT
+# Env: MODEL (default sonnet), TOOLS (space-separated preapprovals), NO_GIT
 #   (1 on the first turn keeps the workdir outside Git on every turn; the
 #   workdir must not already sit in a Git working tree).
+#   READ_ONLY_REVIEW=1 overrides TOOLS for this turn. Require Read alone
+#   and no MCP servers in the CLI startup record before accepting the review.
 # Each turn's raw stream-json is kept in <workdir>/.drive/ for later checks:
 # read it with `python scripts/read-drive-log.py <log> [regex]`, or every tool
 # call whole with `--calls`.
@@ -82,7 +84,12 @@ SETTINGS="$("$PY" -c 'import json, sys
 cmd = " ".join("\"%s\"" % a for a in sys.argv[1:])
 sys.stdout.write(json.dumps({"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": cmd}]}]}}))' "${HOOK[@]}")" || exit 1
 
-ARGS=(--plugin-dir "$COPY" --add-dir "$COPY" --setting-sources project,local -p "$PROMPT"
+ARGS=()
+if [ "${READ_ONLY_REVIEW:-0}" = 1 ]; then
+  TOOLS=Read
+  ARGS+=(--strict-mcp-config --tools Read)
+fi
+ARGS+=(--plugin-dir "$COPY" --add-dir "$COPY" --setting-sources project,local -p "$PROMPT"
   --model "${MODEL:-sonnet}" --permission-mode acceptEdits
   --allowedTools "${TOOLS:-Read Write Edit Glob Grep WebSearch WebFetch Agent Bash}"
   --disallowedTools "${RULES[@]}" --settings "$SETTINGS"
@@ -95,11 +102,18 @@ LOG="$WORK/.drive/turn-$(date +%Y%m%d-%H%M%S).jsonl"
 (cd "$WORK" && env -u OLDPWD -u GIT_CEILING_DIRECTORIES claude "${ARGS[@]}" </dev/null) | tee "$LOG" | "$PY" -u -c '
 import json, sys
 code, kept = 0, None
+review = sys.argv[3] == "1"
+initialized = False
 for line in sys.stdin:
     try:
         ev = json.loads(line)
     except ValueError:
         continue
+    if review and ev.get("type") == "system" and ev.get("subtype") == "init":
+        initialized = True
+        if ev.get("tools") != ["Read"] or ev.get("mcp_servers") != []:
+            print("FAIL review inventory: expected Read alone and no MCP servers", flush=True)
+            code = 1
     # Record the copy at the first event, so a turn cut short can still be resumed.
     if ev.get("session_id") not in (None, kept):
         kept = ev["session_id"]
@@ -119,8 +133,10 @@ for line in sys.stdin:
             print("FAIL turn ended in error: " + str(ev.get("subtype")), flush=True)
             code = 1
         print("session: " + str(ev.get("session_id")), flush=True)
+if review and not initialized:
+    sys.exit("FAIL review inventory: missing startup record")
 sys.exit(code)
-' "$WORK/.drive/copy-" "$COPY"
+' "$WORK/.drive/copy-" "$COPY" "${READ_ONLY_REVIEW:-0}"
 STATUS=$?
 echo "log: $LOG"
 exit $STATUS

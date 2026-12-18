@@ -60,7 +60,8 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-echo '{"type":"system","subtype":"init","session_id":"'"$sid"'"}'
+inventory='"tools":[],"mcp_servers":[]'
+printf '{"type":"system","subtype":"init","session_id":"%s",%s}\n' "$sid" "${FAKE_INVENTORY:-$inventory}"
 echo '{"type":"assistant","message":{"content":[{"type":"text","text":"hello from fake"}]}}'
 echo '{"type":"result","is_error":false,"session_id":"'"$sid"'"}'
 EOF
@@ -247,5 +248,20 @@ for s in "Read file_path $M-other/$P" "Bash command ls $(mixed "$W")" "Read file
 done
 [ "$(hook "$H" Bash command "ls")" = deny ] || fail hook "no folder given, but the call ran"
 [ "$(echo 'not json' | bash -c "$G" | grep -c '"deny"')" = 1 ] || fail hook "a bad event was not refused"
+
+# Preapproval alone left Grep and connected servers available in a pilot.
+grep -qxF -- '--tools' "$CALLS/1/args" && fail default "unexpected tool restriction"
+review() {
+  READ_ONLY_REVIEW=1 TOOLS="Read Grep" FAKE_INVENTORY="$1" bash "$DRIVE" "$BASE/review" "hi"
+}
+review '"tools":["Read"],"mcp_servers":[]' >/dev/null || fail review "Read alone rejected"
+n="$(calls)"
+[ "$(values "$n" --tools)" = Read ] || fail review "expected --tools Read"
+[ "$(values "$n" --allowedTools)" = Read ] || fail review "expected only Read preapproved"
+grep -qxF -- '--strict-mcp-config' "$CALLS/$n/args" || fail review "MCP configuration unrestricted"
+for inventory in '"tools":["Read","Grep"],"mcp_servers":[]' '"tools":["Read"],"mcp_servers":[{}]' '"tools":["Read"]'; do
+  out="$(review "$inventory" 2>&1)" && fail review "accepted $inventory"
+  grep -qF 'FAIL review inventory' <<<"$out" || fail review "missing inventory error for $inventory"
+done
 
 [ $FAILS = 0 ] && echo "ok drive-skill" || exit 1

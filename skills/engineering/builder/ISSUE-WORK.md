@@ -13,6 +13,8 @@ Return to the caller's next step. A delegated implementer reports a blocked bran
 
 ## Verify
 
+When Verify needs permission to send project data, name the recipient and the data in the first request. For example, ask whether both reviews may send logs and code to Anthropic, with the report included only for the assisted review. Wait for authorization covering those inputs before sending them.
+
 For each Issue Verify failure, follow [Repairs](REPAIRS.md) before replaying or fixing it.
 
 After a repair, replay the failing case first, in the state where it failed. If results varied, replay in fresh sessions and keep every result. A repeated failure goes back to the repair before another full round. Keep the focused results separate from formal verification.

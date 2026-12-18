@@ -197,6 +197,10 @@ claude --plugin-dir <path-to-checkout>
 
 Rules for editing skills are in [AGENTS.md](./AGENTS.md). Run `bash scripts/check.sh` before committing.
 
+Run all test scripts with `bash scripts/run-tests.sh`. Each runs as a standalone program, including Python tests that exit after their own checks.
+
+For matched read-only Claude reviews, set `READ_ONLY_REVIEW=1` on each call to `scripts/drive-skill.sh`. The driver checks that startup lists only Read and no MCP servers. Discard a failed turn before scoring.
+
 ## Credits
 
 Several skills here rewrite ideas from Lauren Tan's [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT) in this kit's words, never copied.
