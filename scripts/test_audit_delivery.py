@@ -44,19 +44,25 @@ class AuditDelivery(unittest.TestCase):
 
             save()
             self.assertIn("executive", run("draft", record.name, ok=False))
-            for role in ("executive", "operations", "auditor", "technical", "human", "privacy", "approval"):
+            for role in ("executive", "operations", "auditor", "technical", "privacy", "approval"):
                 if role == "technical":
                     run("draft", record.name)
-                    self.assertIn("human", run("status", record.name))
+                    self.assertNotIn("human", run("status", record.name))
                     self.assertIn("privacy", run("release", record.name, ok=False))
                 (root / role).write_bytes(b"test evidence")
                 bundle["reviews"][role] = {"bundle": bundle["bundle"], "evidence": role}
                 save()
             run("release", record.name)
-            bundle["reviews"]["human"]["evidence"] = "report"
+            for role in tuple(bundle["reviews"]):
+                with self.subTest(missing=role):
+                    receipt = bundle["reviews"].pop(role)
+                    save()
+                    self.assertIn(role, run("release", record.name, ok=False))
+                    bundle["reviews"][role] = receipt
+            bundle["reviews"]["privacy"]["evidence"] = "report"
             save()
-            self.assertIn("human", run("release", record.name, ok=False))
-            bundle["reviews"]["human"]["evidence"] = "human"
+            self.assertIn("privacy", run("release", record.name, ok=False))
+            bundle["reviews"]["privacy"]["evidence"] = "privacy"
             bundle["reviews"]["approval"]["bundle"] = "older"
             save()
             self.assertIn("approval", run("release", record.name, ok=False))

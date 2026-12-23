@@ -16,7 +16,7 @@ Rebuild the whole file on every run. A box the user ticked by hand is overwritte
 
 Choose the entry path from what the user asked this turn:
 
-- **Requested.** The user asked for the rundown, by typing `/rundown` or in words. Take the effort path from the user. Without one, list the folders in `.scratch/`: one folder is the effort, several means ask which, none means tell the user to run `/interview-with-docs` first. Create or overwrite its `rundown.md`, including a hand-written file.
+- **Requested.** The user asked for the rundown, by typing `/rundown` or in words. Take the effort path from the user. Without one, list the folders in `.scratch/`, leaving out every `*-follow-ups/` folder: one folder is the effort, several means ask which, none means tell the user to run `/interview-with-docs` first. Create or overwrite its `rundown.md`, including a hand-written file.
 - **Guarded.** Every other load, including a chain after a ticket change, follows these guards in order. Ask nothing; on any failed guard, skip silently and return to the caller without writing a file or printing a next step.
   1. Take the changed ticket supplied by the caller. Read its `**Scratch:**` line as the effort's folder. With no pointer, a local ticket uses the effort folder containing its `issues/` folder; a real-tracker ticket is skipped. Use these exact pointers, never a search of issue text.
   2. Open only that effort's existing `rundown.md`. Its first line must be `# Rundown: <effort>` and the next line must start with `Harness:`. Leave a missing file or any other shape alone.
@@ -28,4 +28,4 @@ The guarded path updates only this file. Keep the refreshed file uncommitted. On
 
 For a requested rebuild or after every guard passes, read [Rebuild the checklist](REBUILD.md) and complete steps 2 to 5. Both paths produce the same header, Order block, boxes and next step from fresh records.
 
-- For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#handoff), track the separate reader and release tickets from their recorded status. A finished build alone gives no release approval.
+- For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#handoff), track agent checks and release approval separately. Keep optional design feedback off the critical path.

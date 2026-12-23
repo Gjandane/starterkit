@@ -15,17 +15,17 @@ Return to the caller's next step. A delegated implementer reports a blocked bran
 
 When Verify needs permission to send project data, name the recipient and the data in the first request. For example, ask whether both reviews may send logs and code to Anthropic, with the report included only for the assisted review. Wait for authorization covering those inputs before sending them.
 
-For each Issue Verify failure, follow [Repairs](REPAIRS.md) before replaying or fixing it.
-
-After a repair, replay the failing case first, in the state where it failed. If results varied, replay in fresh sessions and keep every result. A repeated failure goes back to the repair before another full round. Keep the focused results separate from formal verification.
+For any Issue Verify failure, including a regression in an extra case outside the listed steps, follow [Repairs](REPAIRS.md) before replaying or fixing it. An unresolved regression keeps the Issue open and blocks merge even when every listed step passes.
 
 Run every Verify step in order on the final revision. A step passes only on evidence recorded for it in this run, taken after the last edit to what it tests: a later edit reruns the step. Record it beneath the step's Verify line on the ticket, in the commit that closes the ticket (a comment on a real tracker): a step with no evidence beneath it is unrun. Before running a step, list its clauses there, one line each: every result the step, the acceptance criteria it covers and the spec require of that case, copied word for word. Then complete each line:
 
-`- "<clause>": "<words copied from the source>" (<the command, saved log path or file:line they came from>)`
+`- "<clause>": "<words copied from the source>" (<the command, saved log path or file:line they came from>) [shown]`
 
-For a step ending in `Cases: [local] [external] [cleanup]`, prefix each record with its case ID, for example `- [local] "Reopen A": "A reopened" (trace.md)`. Record every listed case separately, repeating its ID for each clause. A summary cannot cover an omitted row.
+For a step ending in `Cases: [local] [external] [cleanup]`, prefix each record with its case ID, for example `- [local] "Reopen A": "A reopened" (trace.md) [shown]`. Record every listed case separately, repeating its ID for each clause. A summary cannot cover an omitted row.
 
-The copied words are the verdict. A clause they show only with your explanation beside them, or only as `(inferred)`, is unmet, and the step fails with it: "Run `/app:deploy` to finish" plus "the argument is optional here" does not show "one command with its real arguments". What to copy:
+Judge each clause from its copied words alone. Append `[shown]` only when those words prove it. Otherwise write `- "<clause>": not shown, <what is missing>` and keep the Issue open. For example, "broad cancelled" leaves the narrow result missing for "both review modes show cancelled".
+
+Choose the evidence by result type.
 
 - **Result that depends on the exact command arguments:** capture the exact input and output together. For a one-line result, save `$ <command with arguments>` and its output on consecutive lines in a `.log` file beside the ticket or under its evidence folder. Use `(capture: <relative log path>)` as the source. A passing test for a different input proves nothing.
 - **Calculated total:** for a sum of whole-number products, copy the inputs from the case and show the equation in a `(calculation)` record. For other arithmetic, capture a separate calculation.
@@ -39,13 +39,13 @@ The copied words are the verdict. A clause they show only with your explanation 
 For example, these records check the exact greeting and recompute the total:
 
 ```md
-  - "uppercase with both words": `node greet.js Ada 7 --upper` -> "HELLO, ADA 7!" (capture: ../evidence/greeting.log)
-  - "invoice total in cents": "2 x 1250 + 500 = 3000" (calculation)
+  - "uppercase with both words": `node greet.js Ada 7 --upper` -> "HELLO, ADA 7!" (capture: ../evidence/greeting.log) [shown]
+  - "invoice total in cents": "2 x 1250 + 500 = 3000" (calculation) [shown]
 ```
 
 On a reopened ticket, replace the old Verify records. When output repeats, cite this run's log path or tested commit alongside the command.
 
-Before the commit that closes the ticket, run `scripts/check_verify.py` from this file's folder on the ticket (on a real tracker, on the file that holds your Verify comment), by absolute path and with the first of `python3` or `python` that runs. For a local ticket on an implementer branch add `--base <integration branch>` to catch inherited records. Fix each reported fault and run it again. Exit 0 leaves you to judge whether the copied words show each clause.
+Before the commit that closes the ticket, run `scripts/check_verify.py` from this file's folder on the ticket (on a real tracker, on the file that holds your Verify comment), by absolute path and with the first of `python3` or `python` that runs. For a local ticket on an implementer branch add `--base <integration branch>` to catch inherited records. Fix each reported fault and run it again. Read the complete output and confirm each verdict before closure.
 
 A bare done report, cached output, a timestamp or "it compiles" is not proof. Record a result that varied between runs as it varied, and leave a criterion it contradicts unticked.
 
@@ -64,3 +64,15 @@ At most five, one line each, `none` when empty. Keep them in this order:
 3. Choices the ticket left open: the pick and why.
 
 Flag each note past five in the report. Page and PDF records stay outside the five.
+
+## Follow-ups
+
+Decide once per run, at the end, whether one unfixed finding needs a ticket of its own. `builder`, the `builder-spec` orchestrator or the wave's launching session decides. An implementer or wave session only reports its candidates, each with its evidence. Findings from the build of a ticket with a `Follow-up of:` line are only listed, so follow-ups never chain.
+
+A finding is **essential** only when all three hold:
+
+1. **Evidence.** A failing run, or a quoted line plus the input that goes wrong.
+2. **Harm.** A named open ticket would fail or build on the bug, or a user gets a wrong result, lost data or a security hole. A ticket would fail when it cannot meet a criterion or a Verify step even with a known workaround. An old test that already fails counts only when a user gets a wrong result or a named ticket cannot close. A Base failure still closes its own ticket.
+3. **Not this ticket's job.** `builder` Finish step 1 leaves it unfixed.
+
+A finding looks essential when it has its evidence and could do such harm, to a user or to a later ticket that uses the same code. Only then read the effort's other open tickets and the open ones in `.scratch/build-follow-ups/issues/`, to see which would fail without the fix and whether one already covers it. This is the one exception to `builder`'s reading rule. [FOLLOW-UP.md](FOLLOW-UP.md) holds the rest: a covered finding, a proposal, and a tidy-up ticket the user asks for. Every other finding stays one report line, including wording, smells and unproven suspicions.

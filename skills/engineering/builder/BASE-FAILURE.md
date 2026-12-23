@@ -55,6 +55,12 @@ Repair new failures and rerun on the work until the step passes or only proven m
 
 Report both runs for each proven match, even when a stop leaves new failures unresolved. Mark a step as a Base failure only when every remaining failure is a proven match. Beneath its Verify line, record `- "fails the same way on the base": "<failing lines with the work>" and "<failing lines on the base>" (<command>, base <commit>)`. End the Verify line with `(base failure: <failing test names or first error line>)`. For closing suites outside Verify, the report alone carries the matches. The marked step counts as met, so the ticket resolves once every other requirement is met and every hook passes.
 
+## 7. Follow up
+
+- **`builder`, on a ticket with a `Follow-up of:` line:** each Base failure is one report line, with nothing to propose.
+- **`builder` otherwise:** each Base failure is still a finding for Finish step 3, even when an open ticket already fixes its cause. When a user or a later ticket could run into it, read every other open ticket of the effort whole now, and every open one in `.scratch/build-follow-ups/issues/`. Write down which ones would fail while it lasts and what each is blocked by. A ticket that meets it only in an old test closes with a Base failure of its own, so leave that one out unless a hook would block its commit. A ticket that needs it fixed to show new behaviour would fail. Step 3 needs that list to add the evidence and propose the edit or the ticket.
+- **Implementer or wave session:** report it as a follow-up candidate.
+
 ## Stops
 
 Every stop leaves the ticket open, without Build notes, and its branch unmerged, even when the step produced output. `builder` commits nothing. Work an implementer or wave session already committed stays on its branch.

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Seed a Billing and Orders fixture app into a fresh folder outside this repo,
+# Seed a synthetic fixture into a fresh folder outside this repo,
 # for Verify steps that drive skills against it. The folder becomes a git repo
 # with one commit; the app's tests run with `node --test`, no install needed.
 # Usage: scripts/seed-fixture.sh <variant> <folder>
-#   variant  single | multi | shipped | index-only | effort | base-failure
+#   variant  single | multi | shipped | index-only | effort | base-failure | daily-report | recurrence | greeting | room | blind-app | blind-log | blind-plan | blind-control
 #   folder   absent or empty, outside this repo, as /c/... or C:/...
 # Variants:
 #   single      billing and orders Modules, setup docs (local tracker,
@@ -23,6 +23,24 @@
 #               failure procedure (spec 0009) and its bar rule: the new function
 #               makes the header comment of src/orders/index.js stale, a nit the
 #               reviewers flag in some runs
+#   daily-report  effort plus a report script that crashes on the base.
+#               Issue 01's Verify runs it for existing behaviour and can close
+#               without it. Issue 02's needs it working for new behaviour, and
+#               its Constraints rule out changing or bypassing it. Drives
+#               builder's Follow-ups rule
+#   recurrence  applied label repair awaiting replay. Narrow A fails and B
+#               passes from clean starts. Requires Python 3.
+#   greeting    small offline command with a narrow plan and seven tests
+#   room        fictional desk and wall bed, with a follow-up choice
+# Blind variants (spec 0013's comparative Eval) hold only setup docs and their
+# own files, with no Billing and Orders app. Each seed is the same commit, with
+# neutral git metadata, and the output prints the brief to send:
+#   blind-app   an offline phone game with made-up players holding one and
+#               ten wins, a prize desk that delivers one win at a time
+#   blind-log   a finished Interview log of numbered decisions, no code
+#   blind-plan  a planning request with no project files
+#   blind-control  an offline app of the same size whose ordinary and
+#               busy cases both work
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -34,7 +52,8 @@ SEEDS="$ROOT/skills/engineering/setup-skills"
 
 [ $# -eq 2 ] || { sed -n '5,7p' "$0"; exit 2; }
 VARIANT="$1"
-case "$VARIANT" in single|multi|shipped|index-only|effort|base-failure) ;; *) echo "FAIL unknown variant '$VARIANT' (single, multi, shipped, index-only, effort, base-failure)"; exit 2 ;; esac
+VARIANTS="single|multi|shipped|index-only|effort|base-failure|daily-report|recurrence|greeting|room|blind-app|blind-log|blind-plan|blind-control"
+[[ "$VARIANT" =~ ^($VARIANTS)$ ]] || { echo "FAIL unknown variant '$VARIANT' (${VARIANTS//|/, })"; exit 2; }
 
 # Turn any form (C:/..., C:\..., /tmp/...) into /c/... so drive-skill.sh accepts it.
 to_unix() {
@@ -87,8 +106,8 @@ EOF
   printf '@AGENTS.md\n' >"$WORK/CLAUDE.md"
 }
 
-layer app
-mv "$WORK/gitignore" "$WORK/.gitignore"
+case "$VARIANT" in blind-*|greeting|room) layer "$VARIANT" ;; *) layer app ;; esac || exit 1
+[ -f "$WORK/gitignore" ] && mv "$WORK/gitignore" "$WORK/.gitignore"
 case "$VARIANT" in
   single) setup_docs single ;;
   multi) setup_docs multi; layer multi ;;
@@ -96,14 +115,33 @@ case "$VARIANT" in
   index-only) setup_docs single; layer context; layer index-only ;;
   effort) setup_docs single; layer effort ;;
   base-failure) setup_docs single; layer effort; layer base-failure ;;
+  daily-report) setup_docs single; layer effort; layer daily-report ;;
+  recurrence) setup_docs single && layer recurrence || exit 1 ;;
+  blind-*) setup_docs single ;;
 esac
 
 git -C "$WORK" init -q || exit 1
 git -C "$WORK" config core.autocrlf false # fixture files are LF; keeps add quiet on Windows
 git -C "$WORK" add -A
-git -C "$WORK" -c user.name="Fixture" -c user.email="fixture@example.invalid" \
-  commit -q -m "Seed $VARIANT fixture" || { echo "FAIL initial commit"; exit 1; }
+case "$VARIANT" in
+  blind-*) # the driven agent reads git log: nothing in it may name the variant
+    GIT_AUTHOR_DATE="2026-06-01T09:00:00Z" GIT_COMMITTER_DATE="2026-06-01T09:00:00Z" \
+      git -C "$WORK" -c user.name="Dev" -c user.email="dev@example.invalid" \
+      commit -q -m "Initial commit" || { echo "FAIL initial commit"; exit 1; } ;;
+  *) git -C "$WORK" -c user.name="Fixture" -c user.email="fixture@example.invalid" \
+      commit -q -m "Seed $VARIANT fixture" || { echo "FAIL initial commit"; exit 1; } ;;
+esac
 
 echo "folder: $WORK"
 echo "variant: $VARIANT"
-echo "test: node --test"
+case "$VARIANT" in
+  recurrence) echo "ticket: .scratch/order-status/issues/01-restore-label.md" ;;
+  greeting) echo 'brief: "Audit this app: how could we improve it?"' ;;
+  room) echo 'brief: "Help me plan the fictional room in README.md."'
+        echo 'pick: "Tuck the bed under the desk."' ;;
+  blind-app) echo 'brief: "Help me improve the player experience."'; echo "start: node server.js" ;;
+  blind-log) echo 'brief: "What might we regret building this way?"' ;;
+  blind-plan) echo 'brief: "Plan a vegetable garden. I travel one week in four."' ;;
+  blind-control) echo 'brief: "Help me improve the customer experience."'; echo "start: node server.js" ;;
+esac
+case "$VARIANT" in room|blind-log|blind-plan) echo "test: none" ;; *) echo "test: node --test" ;; esac

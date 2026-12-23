@@ -14,7 +14,7 @@ word for word (an issue body, then its comment) counts as one step.
 
 Each step needs at least one record line beneath it:
 
-  - "<clause>": "<copied words>" (<source>)
+  - "<clause>": "<copied words>" (<source>) [shown]
 
 A line that opens with a quote but lacks its clause, words or source fails the
 step, and so does one whose words give way to a bare "unmet" or whose source is
@@ -34,8 +34,8 @@ A (capture: file) source binds a command to its next output line. A
 A ticket whose Status is resolved, done or closed fails while any `- [ ]` box
 remains: a criterion its evidence does not show stays open, and so does the ticket.
 
-Whether the copied words show the clause is the reader's to judge, as the last
-line printed says.
+The reader judges each clause and appends [shown] when the words prove it.
+The check enforces verdict coverage, leaving the judgment to the reader.
 
 Exit 0: every step has a complete record; prints them.
 Exit 1: names each step whose record is stale, missing, incomplete or not in its
@@ -51,7 +51,8 @@ import sys
 from pathlib import Path
 
 RULES = Path(__file__).resolve().parent.parent / "ISSUE-WORK.md"
-FORM = '- "<clause>": "<words copied from the source>" (<command, log path or file:line>)'
+VERDICT = " [shown]"
+FORM = '- "<clause>": "<words copied from the source>" (<command, log path or file:line>)' + VERDICT
 
 START = re.compile(r"^(?:\*\*Verify\b[^*]*\*\*:?|#{1,6}\s+Verify\b[^:]*:?)\s*(.*)$", re.I)
 END = re.compile(r"^(?:#{1,6}\s|\*\*[^*]+:\*\*|\*\*[^*]+\*\*:)")
@@ -266,11 +267,19 @@ def key(step):
     return " ".join(MARK.sub("", step).split())
 
 
+def evidence(item):
+    """A verdict cannot refresh inherited evidence or change a capture's syntax."""
+    item = item.rstrip()
+    return item[:-len(VERDICT)].rstrip() if item.endswith(VERDICT) else item
+
+
 def fault(item):
     """What a record line lacks, None when it is complete, "" when it is a note."""
     m = CLAUSE.match(item)
     if not m:
         return "no clause before the copied words" if item[0] in '"“' else ""
+    if item.endswith(VERDICT):
+        return "duplicate verdict"
     rest = m.group("rest").strip()
     if UNMET.match(rest):
         return "its clause is recorded as unmet"
@@ -321,7 +330,7 @@ def main():
     previous = set()
     if args.base:
         base, _ = read_ticket(args.ticket, args.base)
-        previous = {norm(item) for items in parse(base).values() for item in items if fault(item) is None}
+        previous = {norm(evidence(item)) for items in parse(base).values() for item in items if CLAUSE.match(item)}
     steps = parse(text)
     if not steps:
         die("no step found under a **Verify:** label in %s. If the ticket never had one, "
@@ -330,7 +339,8 @@ def main():
     failed = 0
     for n, (step, items) in enumerate(steps.items(), 1):
         faults = []
-        for item in items:
+        for record in items:
+            item = evidence(record)
             why = fault(item)
             if why is None and norm(item) in previous:
                 why = "stale record from %s, rerun and cite this run's source" % args.base
@@ -339,7 +349,9 @@ def main():
             if why is None:
                 missing = unsourced(item, sources)
                 why = "copied words not in their source: " + "; ".join(missing) if missing else None
-            faults.append((item, why))
+            if why is None and not record.rstrip().endswith(VERDICT):
+                why = "missing verdict, append [shown] only if the copied words prove this clause"
+            faults.append((record, why))
         complete = [item for item, why in faults if why is None]
         broken = [(item, why) for item, why in faults if why]
         broken.extend(case_faults(step, complete))
@@ -368,8 +380,7 @@ def main():
         print("Rules: the Verify section of %s" % RULES)
     if failed or boxes:
         sys.exit(1)
-    print("Form complete. Now print one line per clause above, `shown` or `not shown, <what is missing>`, "
-          "from its copied words alone. A clause not shown keeps the ticket open.")
+    print("Every recorded clause has a verdict. Check each judgment against the copied words before closure.")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,6 @@
+{
+  "orders": [
+    { "id": "ORD-1", "customerId": "CUS-1", "totalCents": 1200, "status": "placed" },
+    { "id": "ORD-2", "customerId": "CUS-2", "totalCents": 450, "status": "placed", "action": "shipOrder" }
+  ]
+}

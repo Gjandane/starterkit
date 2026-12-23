@@ -8,7 +8,7 @@ Turn the Interview log into a spec. Synthesize; the only question for the user i
 
 Use the glossary's vocabulary throughout and respect ADRs in the area.
 
-For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#decision), carry reader tasks and the evidence for each claim into the spec. Separate public terms from glossary keys.
+For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#decision), carry agent checks and the evidence for each claim into the spec. Separate public terms from glossary keys.
 
 ## Process
 

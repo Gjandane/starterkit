@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 
 DRAFT = ("executive", "operations", "auditor")
-RELEASE = DRAFT + ("technical", "human", "privacy", "approval")
+RELEASE = DRAFT + ("technical", "privacy", "approval")
 
 
 def fingerprint(files):

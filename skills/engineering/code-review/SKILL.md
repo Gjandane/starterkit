@@ -38,7 +38,7 @@ Search the repo for every file that documents how code should be written. When `
 
 The Standards axis also carries the **smell baseline** in [SMELLS.md](SMELLS.md), which applies even when a repo documents nothing. Resolve that file's full path for the Standards brief.
 
-For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#review), include the claim and action checks in the Spec brief. Treat missing blind review evidence as unverified. A reviewer who has the diff cannot serve as a blind reader.
+For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#review), include claim and action checks in the Spec brief. Check agent review evidence. Stakeholder preferences are optional.
 
 ### 4. Spawn both sub-agents in parallel
 

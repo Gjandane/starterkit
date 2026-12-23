@@ -1,13 +1,15 @@
 ---
 name: prototype
-description: Build a throwaway prototype to answer a design or behaviour question. Use when the user wants to sanity-check whether a state model or logic feels right, explore what a UI should look like, or check how a library, API or tool actually behaves.
+description: Compare wording or visuals in chat, or build a throwaway prototype to answer a design or behaviour question. Use when the user wants to sanity-check whether a state model or logic feels right, explore what a UI should look like, or check how a library, API or tool actually behaves.
 ---
 
 # Prototype
 
-A prototype is **throwaway code that answers a question**. The question decides the shape.
+For a wording or simple visual choice in any project, show two alternatives directly in chat. Keep the facts and limitations fixed. Ask "Which is clearer, A, B or neither?" Record the preference and stop here. The user should be able to choose without opening a file or answering a knowledge question.
 
-For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#trial), try the decision and investigation tasks cold on the draft. Record failed tasks separately from preferences about layout.
+For behavior or interaction questions, build throwaway code. The question decides the shape.
+
+For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#trial), show two short alternatives inline in chat when a design choice matters. Ask which is clearer. Agents check accuracy and navigation.
 
 ## Pick a branch
 

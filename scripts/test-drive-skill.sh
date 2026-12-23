@@ -108,6 +108,8 @@ guarded() {
     [ "$(hook "$cmd" Read file_path "$(mixed "$f")/kit/.scratch/marker")" = deny ] || fail "$c" "the hook lets a Read of $f through"
   done
   [ "$(hook "$cmd" Bash command "cat '$(mixed "$WORKDIR")/note.txt'")" = allow ] || fail "$c" "the hook refuses the workdir"
+  [ "$(hook "$cmd" Bash command "cat > /tmp/t.mjs <<'EOF'")" = deny ] || fail "$c" "shared probe /tmp/t.mjs allowed"
+  [ "$(hook "$cmd" Bash command "cat > .probes/t.mjs")" = allow ] || fail "$c" "fixture probe refused"
   [ "$(hook "$cmd" Read file_path "$dir/skills/engineering/demo/SKILL.md")" = allow ] || fail "$c" "the hook refuses the plugin copy"
 }
 
@@ -241,6 +243,9 @@ for s in "Read file_path $M/$P" "Read file_path ${M//\//\\}\\${P//\//\\}" "Read 
   read -r t k v <<<"$s"
   [ "$(hook "$G" "$t" "$k" "$v")" = deny ] || fail hook "let through $t $k: $v"
 done
+[ "$(hook "$G" Write file_path /tmp/t.mjs)" = deny ] || fail hook "shared probe write allowed"
+[ "$(hook "$G" Write content 'cat > /tmp/t.mjs')" = allow ] || fail hook "refused sample text"
+[ "$(hook "$G" Bash command 'cat > /tmp/unique/t.mjs')" = allow ] || fail hook "refused nested probe"
 case "$M/" in "$HOME_M"/*) [ "$(hook "$G" Bash command "cat ~${M#"$HOME_M"}/$P")" = deny ] || fail hook "let through ~${M#"$HOME_M"}/$P" ;; esac
 for s in "Read file_path $M-other/$P" "Bash command ls $(mixed "$W")" "Read file_path $(flag 1 --plugin-dir)/skills/engineering/demo/SKILL.md"; do
   read -r t k v <<<"$s"

@@ -5,6 +5,8 @@ as arguments (the source checkout). It matches every spelling Windows and Git
 Bash accept for the same folder: C:\\ or C:/ or /c/ or /cygdrive/c/, mixed or
 doubled slashes, any case, ~ or $HOME or %USERPROFILE% for the home folder,
 quotes or escaped spaces inside the path.
+It also rejects shell redirections and file edits to fixed names directly
+under /tmp, where parallel fixture runs can overwrite each other's probes.
 It reads only the literal text of the call, so a path the call builds gets
 through: a cd followed by a relative path, a glob, a variable, or code that
 joins pieces. It guards against an accidental read; it is not a sandbox.
@@ -19,6 +21,7 @@ import re
 import sys
 
 TAG = "drive-skill guard"
+SHARED_FILE = r"/tmp/[\w.-]+(?=\s|[;&|<>)]|$)"
 
 
 def canon(text, home):
@@ -58,8 +61,13 @@ def decide(event, folders):
     denied = [canon(f, home).rstrip("/") for f in folders]
     if not denied or not all(denied):
         return refusal("no folder to guard was given, so every call is refused")
-    for s in strings(event.get("tool_input") or {}):
+    inputs = event.get("tool_input") or {}
+    for s in strings(inputs):
         t = canon(s, home)
+        if (("command" in inputs or "cmd" in inputs) and re.search(r">+\s*" + SHARED_FILE, t)
+                or event.get("tool_name") in ("Write", "Edit") and s == inputs.get("file_path")
+                and re.fullmatch(SHARED_FILE, t)):
+            return refusal("shared /tmp filename: use a fresh fixture-local probe folder (mktemp -d .probes.XXXXXX)")
         for d in denied:
             if re.search(re.escape(d) + r"(?![\w.-])", t):
                 return refusal("this run may not touch the source checkout")

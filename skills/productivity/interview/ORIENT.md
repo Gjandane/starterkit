@@ -25,7 +25,7 @@ In full:
 
 - the glossary
 - the Architecture doc
-- the selected group's entry in the discovery map and the bucket lines for all its picks, when the concern comes from brainstorm
+- the selected group's entry in the discovery map and the bucket sections of its picks and Example, when the concern comes from brainstorm
 - the ADRs and specs linked from matched Modules, by following each matched Module's `Specs:` and `ADRs:` lines. A `none` there means the docs hold no such link; say so in the findings
 
 By title only: the Spec index and the ADR folder listing.
@@ -37,7 +37,7 @@ Skip when no Module matches, except in a code-only run. Otherwise dispatch one r
 ## 5. Summarize and start
 
 1. Print the bootstrap line and "no existing module matches" first, when they apply. Then print "what I found": at most 10 lines, each a path plus a finding, mismatches included. These lines are the Facts found.
-2. Create the Interview log as [INTERVIEW-LOG.md](./INTERVIEW-LOG.md) describes, with Concern, those Facts found, and the concern's open questions, including round 1.
-3. Follow the log's [Saving](INTERVIEW-LOG.md#saving) step for round 1, including its update to the discovery map. Then ask the saved round in the same message.
+2. Create the Interview log as [INTERVIEW-LOG.md](./INTERVIEW-LOG.md) describes, with Concern, those Facts found, and the concern's open questions, including round 1. For a Feature group, write it as [Group log](INTERVIEW-LOG.md#group-log) says.
+3. Follow the log's [Saving](INTERVIEW-LOG.md#saving) step for round 1, including its update to the discovery map. Then ask the saved round in the same message, after the group's [Opening](INTERVIEW-LOG.md#group-log) when there is one: for a group, exactly the questions saved as pending, never a held one.
 
 Done when the summary is printed, the log exists and round 1 is asked.

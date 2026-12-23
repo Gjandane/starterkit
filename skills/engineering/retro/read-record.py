@@ -9,6 +9,9 @@ Usage: read-record.py RECORD [--from N] [--to N] [--find REGEX]
 --find       keep only entries whose printed line matches REGEX
 --text/--call/--result  characters kept per message / tool call / tool result
              (defaults 600 / 400 / 250; 0 keeps everything)
+
+A session that changes its working folder (a worktree, say) goes on in a second
+record under that folder's name. When a later copy exists, the first line names it.
 """
 import argparse, errno, io, json, os, re, sys
 
@@ -70,6 +73,18 @@ def codex(d):
         yield "agent", blocks_text(p.get("content"))
 
 
+def newer_copy(record):
+    """The latest record of the same session beside this one's folder, if it is later than this one."""
+    path = os.path.abspath(record)
+    name, store = os.path.basename(path), os.path.dirname(os.path.dirname(path))
+    try:
+        copies = [os.path.join(d.path, name) for d in os.scandir(store) if d.is_dir()]
+        latest = max((c for c in copies if os.path.isfile(c)), key=os.path.getmtime, default=path)
+        return latest if os.path.getmtime(latest) > os.path.getmtime(path) else None
+    except OSError:
+        return None
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("record")
@@ -83,7 +98,10 @@ def main():
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", line_buffering=True)
     rx = re.compile(o.find) if o.find else None
     limit = {"call": o.call, "result": o.result}
+    later = newer_copy(o.record)
     try:
+        if later:
+            out.write(f"WARNING this record stops early. The same session goes on in {later}: read that one.\n")
         emit(o, out, rx, limit)
     except OSError as e:
         # The reader closed the pipe (`| head`): Windows raises EINVAL, others EPIPE.

@@ -3,6 +3,7 @@ Usage: python scripts/test_read_record.py
 Covers: skills/engineering/retro/read-record.py
 """
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -104,6 +105,21 @@ with tempfile.TemporaryDirectory() as tmp:
     expect("closed pipe ends quietly", (p.wait(), err) == (0, ""))
     code, out, err = run(str(Path(tmp) / "missing.jsonl"))
     expect("missing record still fails", code != 0 and "missing.jsonl" in err)
+
+with tempfile.TemporaryDirectory() as tmp:
+    # One session, two records: it moved to another folder, so the second goes on.
+    WORK = tmp
+    early, late = Path(tmp) / "repo-worktree" / "s1.jsonl", Path(tmp) / "repo" / "s1.jsonl"
+    for path, rows, when in ((early, CLAUDE[:2], 1000), (late, CLAUDE, 2000)):
+        path.parent.mkdir()
+        write(path, rows)
+        os.utime(path, (when, when))
+    code, out, err = run(str(early))
+    expect("an early copy names the later one first",
+           code == 0 and out[0].startswith("WARNING") and str(late) in out[0] and out[1] == "2 USER hello café")
+    expect("the latest copy prints no warning", run(str(late))[1][0] == "2 USER hello café")
+    os.utime(early, (2000, 2000))
+    expect("copies of the same age print no warning", run(str(early))[1][0] == "2 USER hello café")
 
 if FAILURES:
     sys.exit(f"{len(FAILURES)} read-record test(s) failed")

@@ -14,8 +14,9 @@
 #   READ_ONLY_REVIEW=1 overrides TOOLS for this turn. Require Read alone
 #   and no MCP servers in the CLI startup record before accepting the review.
 # Each turn's raw stream-json is kept in <workdir>/.drive/ for later checks:
-# read it with `python scripts/read-drive-log.py <log> [regex]`, or every tool
-# call whole with `--calls`.
+# read it with `python scripts/read-drive-log.py <log> [regex]`, every tool call
+# whole with `--calls`, the final report with `--last`, or the files the run
+# opened with `--files`. For several cases at once, use scripts/drive-cases.sh.
 # The first turn copies the plugin's manifests and skills (plugin-copy.sh) and
 # every later turn of that session loads the same copy, so a skill can be edited
 # between turns; a new session picks up the edit. The user's own settings,

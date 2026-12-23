@@ -1,0 +1,80 @@
+[
+  {
+    "code": "SD-1042",
+    "name": "Ava Lindqvist",
+    "wins": [
+      {
+        "id": "w1",
+        "prize": "Mug",
+        "wonAt": "2026-06-06T11:24:00Z",
+        "delivered": false
+      }
+    ]
+  },
+  {
+    "code": "SD-2087",
+    "name": "Ben Okafor",
+    "wins": [
+      {
+        "id": "w1",
+        "prize": "Sticker sheet",
+        "wonAt": "2026-06-06T10:12:00Z",
+        "delivered": false
+      },
+      {
+        "id": "w2",
+        "prize": "Mug",
+        "wonAt": "2026-06-06T10:31:00Z",
+        "delivered": false
+      },
+      {
+        "id": "w3",
+        "prize": "Sticker sheet",
+        "wonAt": "2026-06-06T11:02:00Z",
+        "delivered": false
+      },
+      {
+        "id": "w4",
+        "prize": "Keyring",
+        "wonAt": "2026-06-06T11:40:00Z",
+        "delivered": false
+      },
+      {
+        "id": "w5",
+        "prize": "Mug",
+        "wonAt": "2026-06-06T12:15:00Z",
+        "delivered": false
+      },
+      {
+        "id": "w6",
+        "prize": "Sticker sheet",
+        "wonAt": "2026-06-06T13:05:00Z",
+        "delivered": false
+      },
+      {
+        "id": "w7",
+        "prize": "Tote bag",
+        "wonAt": "2026-06-06T13:48:00Z",
+        "delivered": false
+      },
+      {
+        "id": "w8",
+        "prize": "Mug",
+        "wonAt": "2026-06-06T14:20:00Z",
+        "delivered": false
+      },
+      {
+        "id": "w9",
+        "prize": "Keyring",
+        "wonAt": "2026-06-06T15:10:00Z",
+        "delivered": false
+      },
+      {
+        "id": "w10",
+        "prize": "Sticker sheet",
+        "wonAt": "2026-06-06T15:55:00Z",
+        "delivered": false
+      }
+    ]
+  }
+]

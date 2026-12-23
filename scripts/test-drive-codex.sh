@@ -34,6 +34,10 @@ echo '{"name":"demo-market","plugins":[{"name":"demo-kit","source":"./"}]}' >"$P
 echo "committed skill" >"$SKILL/SKILL.md"
 echo "committed sibling" >"$SKILL/REFERENCE.md"
 echo "private" >"$PLUGIN/.scratch/marker"
+mkdir -p "$REPO/docs/agents"
+printf '%s\n' '| Tier | Codex | Claude Code |' '| --- | --- | --- |' \
+  '| `standard` | `fixture-standard` | `sonnet` |' >"$REPO/docs/agents/model-tiers.md"
+unset MODEL
 git -C "$REPO" init -q
 git -C "$REPO" add -A 2>/dev/null
 git -C "$REPO" -c user.name=t -c user.email=t@example.com -c core.hooksPath=/dev/null commit -qm base
@@ -149,6 +153,7 @@ grep -q 'thread.started' "$W"/.drive/turn-*.jsonl 2>/dev/null || fail turn "raw 
 grep -qxF ".drive/" "$W/.git/info/exclude" 2>/dev/null || fail turn ".drive/ not excluded from the fixture's git"
 grep -qF "args=plugin marketplace add" "$CALLS" || fail turn "no marketplace add"
 grep -q 'args=exec .*ask \$starterkit:guide' "$CALLS" || fail turn "prompt not passed to exec"
+grep -qF -- '-m fixture-standard ' "$CALLS" || fail model "did not use the configured standard Codex model"
 home="$(sed -n 's/^home=\([^ ]*\) .*/\1/p' "$CALLS" | head -n 1)"
 [ -n "$home" ] || fail turn "CODEX_HOME not set for the CLI"
 case "$home" in *.codex|*.codex/|*.codex\\) fail turn "used the user's Codex home: $home" ;; esac
@@ -245,7 +250,8 @@ grep -qF '"new"' "$CODEX_HOME/auth.json" || fail auth "refreshed auth.json not c
 
 # Resume passes the chat id to exec resume, in the same private home.
 : >"$CALLS"
-out="$(CODEX_CLI="$FAKE" bash "$DRIVE" "$W" "and again" t-123 2>&1)"; code=$?
+out="$(MODEL=override CODEX_CLI="$FAKE" bash "$DRIVE" "$W" "and again" t-123 2>&1)"; code=$?
+grep -qF -- '-m override ' "$CALLS" || fail model "resume ignored MODEL"
 [ $code = 0 ] || fail resume "exit $code: $out"
 grep -q 'args=exec resume .*t-123 and again' "$CALLS" || fail resume "did not call exec resume with the id: $(cat "$CALLS")"
 [ "$(sed -n 's/^home=\([^ ]*\) .*/\1/p' "$CALLS" | head -n 1)" = "$home" ] || fail resume "resume used another CODEX_HOME"
@@ -471,5 +477,26 @@ read_out="$("$PY" "$(mixed "$READ")" "$(mixed "$CL")" --calls 2>&1 | tr -d '\r')
 [ "$(wc -l <<<"$read_out")" = 2 ] || fail read-calls "want the two calls alone: $(cut -c1-200 <<<"$read_out")"
 grep -qE '^2 MAIN CALL Read file_path: /tmp/x.md$' <<<"$read_out" || fail read-calls "no first call: $(cut -c1-200 <<<"$read_out")"
 grep -qE '^4 MAIN CALL Bash command: x+ >out\.txt$' <<<"$read_out" || fail read-calls "the long call is cut: $(tail -c 100 <<<"$read_out")"
+
+# --last prints the main agent's text after its last tool call, and nothing else;
+# --files lists what the main agent opened, in order, from tool fields and shell words.
+FL="$BASE/files.jsonl"
+cat >"$FL" <<'LOG'
+{"type":"assistant","message":{"content":[{"type":"text","text":"starting out"},{"type":"tool_use","id":"u1","name":"Read","input":{"file_path":"C:\\work dir\\one.md"}}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"u2","name":"Bash","input":{"command":"cd /tmp/w && cat BASE-FAILURE.md issues/0[23]*.md | head -5; cat > out.txt <<'X'\nnot/opened.md\nX"}}]}}
+{"type":"assistant","parent_tool_use_id":"u9","message":{"content":[{"type":"tool_use","id":"u3","name":"Read","input":{"file_path":"sub.md"}},{"type":"text","text":"sub-agent text"}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"u4","name":"Skill","input":{"skill":"kit:demo"}},{"type":"tool_use","id":"u5","name":"Bash","input":{"command":"git status"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"u5","content":"clean"}]}}
+{"type":"user","message":{"content":[{"type":"text","text":"Base directory for this skill: x"}]}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Report line 1\nline 2"}]}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Closing line"}]}}
+LOG
+read_out="$("$PY" "$(mixed "$READ")" "$(mixed "$FL")" --last 2>&1 | tr -d '\r')"
+[ "$read_out" = $'Report line 1\nline 2\n\nClosing line' ] || fail read-last "want the final report alone: $read_out"
+read_out="$("$PY" "$(mixed "$READ")" "$(mixed "$FL")" --files 2>&1 | tr -d '\r')"
+want='1 MAIN CALL Read C:\work dir\one.md
+2 MAIN CALL Bash BASE-FAILURE.md  issues/0[23]*.md  out.txt
+4 MAIN CALL Skill kit:demo'
+[ "$read_out" = "$want" ] || fail read-files "want the three opening calls: $read_out"
 
 [ $FAILS = 0 ] && echo "ok drive-codex" || exit 1

@@ -13,7 +13,7 @@ SCRIPT = Path(__file__).resolve().parent.parent / "skills/engineering/builder/sc
 ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 FAILURES = []
 STEP = "- `node --test` passes, with a test that fails when `ship` changes its input."
-GOOD = '  - "passes": "pass 6, fail 0" (`node --test`)'
+GOOD = '  - "passes": "pass 6, fail 0" (`node --test`) [shown]'
 
 
 def run(*args, stdin=None, cwd=None):
@@ -36,9 +36,9 @@ def check(name, text, code, *wanted):
 
 # Complete records.
 post_merge = "- Walk every Post-merge review row. Cases: [local] [external] [cleanup]"
-local = '  - [local] "Reopen A": "A reopened" (trace.md)'
-external = '  - [external] "Leave A open": "A remains open" (trace.md)'
-cleanup = '  - [cleanup] "Keep branch": "branch retained" (trace.md)'
+local = '  - [local] "Reopen A": "A reopened" (trace.md) [shown]'
+external = '  - [external] "Leave A open": "A remains open" (trace.md) [shown]'
+cleanup = '  - [cleanup] "Keep branch": "branch retained" (trace.md) [shown]'
 check("summary skips two cases", ticket(post_merge, GOOD, local, local), 1,
       "missing case [external]", "missing case [cleanup]")
 check("all cases", ticket(post_merge, local, external, cleanup), 0, "ok   step 1")
@@ -47,17 +47,17 @@ check("case belongs to its step", ticket(post_merge, local, external, STEP, clea
 check("case needs evidence", ticket(post_merge, local, external, '  - [cleanup] "Keep branch": "yes"'),
       1, "no (source)", "missing case [cleanup]")
 check("malformed list", ticket("- Walk rows. Cases: [local] external", local), 1, "invalid case list")
-check("canonical line", ticket(STEP, GOOD), 0, "ok   step 1", "pass 6, fail 0", "not shown")
+check("canonical line", ticket(STEP, GOOD), 0, "ok   step 1", "pass 6, fail 0", "[shown]")
 check("quotes inside clause and words", ticket(STEP,
-      '  - "prints "Optional:" beside it": "Expected "actual" not to equal" (`node --test`, on the mutant)'), 0)
+      '  - "prints "Optional:" beside it": "Expected "actual" not to equal" (`node --test`, on the mutant) [shown]'), 0)
 check("several clauses and a labelled line", ticket(STEP,
-      '  - "one", "two": "both lines" (log line 13)', '  - Story 3: "three": "the line" (SKILL.md:40)'), 0)
-check("text after the source", ticket(STEP, '  - "a": "x" (a.md:2); read on to b.md, which adds nothing.'), 0)
-check("silent step and absence", ticket(STEP, '  - "no output": `exit 0, no output` (`make lint`)',
-      '  - "no label": `grep -c Label out.txt` printed 0, exit 1 (run after the drive)'), 0)
+      '  - "one", "two": "both lines" (log line 13) [shown]', '  - Story 3: "three": "the line" (SKILL.md:40) [shown]'), 0)
+check("text after the source", ticket(STEP, '  - "a": "x" (a.md:2); read on to b.md, which adds nothing. [shown]'), 0)
+check("silent step and absence", ticket(STEP, '  - "no output": `exit 0, no output` (`make lint`) [shown]',
+      '  - "no label": `grep -c Label out.txt` printed 0, exit 1 (run after the drive) [shown]'), 0)
 check("notes and traces beside a record", ticket(STEP, GOOD, "", "  Trace, open Prerequisite:",
       "  - Requested path: step 2, then the stop."), 0)
-check("words on a continuation line", ticket(STEP, '  - "passes":', '    "pass 6"', "    (`node --test`)"), 0)
+check("words on a continuation line", ticket(STEP, '  - "passes":', '    "pass 6"', "    (`node --test`) [shown]"), 0)
 check("record at the left margin", ticket(STEP, GOOD.strip()), 0)
 check("heading, numbered step", ticket("1. Run it", GOOD, label="## Verify"), 0)
 check("step on the label line", ticket(GOOD, label="**Verify:** run `node --test`"), 0)
@@ -67,6 +67,17 @@ check("a mark added to a repeated step", ticket(STEP, after=ticket(STEP + " (par
 check("later sections are not steps", ticket(STEP, GOOD, after="## Acceptance criteria\n\n- [ ] Not a step\n"), 0)
 
 # Missing or incomplete records.
+unreviewed = GOOD.replace(" [shown]", "")
+check("form alone cannot close", ticket(STEP, unreviewed), 1, "missing verdict", "passes")
+check("another clause lacks a verdict", ticket(STEP, GOOD, unreviewed.replace("passes", "mutant")),
+      1, "missing verdict", "mutant")
+check("another case lacks a verdict", ticket(post_merge, local, external, cleanup.replace(" [shown]", "")),
+      1, "missing verdict", "[cleanup]")
+check("verdict inside evidence", ticket(STEP, unreviewed.replace("pass 6", "[shown]")), 1, "missing verdict")
+check("duplicate verdict hides bad total", ticket(STEP, '  - "total": "1 + 2 = 8" (calculation) [shown] [shown]'),
+      1, "duplicate verdict")
+check("negative verdict", ticket(STEP, '  - "passes": not shown, no output'), 1, "unmet")
+check("cleared caller trace", ticket(STEP, '  - [single] "Check ordered runs":'), 1, "no copied words")
 check("nothing beneath", ticket(STEP, "- Read the header.", GOOD), 1, "FAIL step 1", "no record line", "ok   step 2",
       "1 of 2", "ISSUE-WORK.md", '"<clause>"')
 check("record kept in Build notes", ticket(STEP, after="## Build notes\n\n" + GOOD.strip()), 1, "no record line")
@@ -76,16 +87,16 @@ if run("-", stdin=ticket(STEP, GOOD, after=history)) != run("-", stdin=ticket(ST
     FAILURES.append("repair history changed the Verify report")
     print("FAIL repair history changed the Verify report")
 check("bare pass", ticket(STEP, "  - Read it. Pass."), 1, "notes beneath it")
-check("words with no clause", ticket(STEP, GOOD, '  - "tests 6 / pass 6" (`node --test`)'), 1, "no clause")
+check("words with no clause", ticket(STEP, GOOD, '  - "tests 6 / pass 6" (`node --test`) [shown]'), 1, "no clause")
 check("clause still empty", ticket(STEP, GOOD, '  - "fails when ship changes its input":'), 1, "no copied words")
 check("explanation for words", ticket(STEP, '  - "no label": none in the answer (line 13)'), 1, "no copied words")
-check("only a source", ticket(STEP, '  - "passes": (`node --test`)'), 1, "no copied words")
+check("only a source", ticket(STEP, '  - "passes": (`node --test`) [shown]'), 1, "no copied words")
 check("no source", ticket(STEP, '  - "passes": "total(lines) ran (twice)"'), 1, "no (source)")
 check("claim label for a source", ticket(STEP, '  - "passes": "it would pass" (inferred)'), 1, "claim label")
-check("unmet clause", ticket(STEP, GOOD, '  - "fails": UNMET, "pass 6" (`node --test`)'), 1, "unmet")
+check("unmet clause", ticket(STEP, GOOD, '  - "fails": UNMET, "pass 6" (`node --test`) [shown]'), 1, "unmet")
 check("base failure with both runs", ticket(STEP + " (base failure: ship.test)",
-      '  - "fails the same way on the base": "not ok 3 ship" and "not ok 3 ship" (`node --test`, base 1a2b3c)'), 0)
-check("copied words that open with not run", ticket(STEP, '  - "reports it": "not run: no device" (out.log:4)'), 0)
+      '  - "fails the same way on the base": "not ok 3 ship" and "not ok 3 ship" (`node --test`, base 1a2b3c) [shown]'), 0)
+check("copied words that open with not run", ticket(STEP, '  - "reports it": "not run: no device" (out.log:4) [shown]'), 0)
 check("marked step with no evidence", ticket(STEP + " (base failure: ship.test)"), 1, "no record line")
 
 # A closed ticket keeps no unticked box.
@@ -126,6 +137,10 @@ with tempfile.TemporaryDirectory() as tmp:
     expect("branch, absolute path", run(str(path), "--rev", "work"), 0, "ok   step 1")
     expect("new proof on branch", run(str(path), "--rev", "work", "--base", "main"), 0, "ok   step 1")
     expect("old proof reused", run(str(path), "--rev", "work", "--base", "work"), 1, "stale")
+    path.write_text(ticket(STEP, unreviewed), encoding="utf-8")
+    git("commit", "-qam", "unreviewed")
+    path.write_text(ticket(STEP, GOOD), encoding="utf-8")
+    expect("adding a verdict cannot refresh inherited proof", run(str(path), "--base", "main"), 1, "stale")
     path.write_text(ticket(STEP, GOOD, GOOD.replace("passes", "new check")), encoding="utf-8")
     expect("new proof beside stale proof", run(str(path), "--base", "work"), 1, "stale")
     path.write_text(ticket(STEP, GOOD.replace("node --test", "node --test, run 2")), encoding="utf-8")
@@ -147,7 +162,7 @@ with tempfile.TemporaryDirectory() as tmp:
         quoted.write_text(ticket(STEP, *records), encoding="utf-8")
         return run(str(quoted))
 
-    CITE = "(../evidence/01-audit.out)"
+    CITE = "(../evidence/01-audit.out) [shown]"
     expect("quote in its file", words('  - "goal": "Assumed goal — a shopkeeper" ' + CITE), 0, "ok   step 1")
     expect("quote not in its file", words('  - "goal": "Assumed goal" and "Walkthrough saved" opens it ' + CITE),
            1, '"Walkthrough saved" not in')
@@ -164,20 +179,20 @@ with tempfile.TemporaryDirectory() as tmp:
            1, "/tmp/v02/p")
     expect("quote after a code span", words('  - "goal": `cat out` shows "Assumed aim" ' + CITE),
            1, '"Assumed aim" not in')
-    expect("source names no file", words('  - "passes": "pass 7, fail 0" (`node --test`, seed run)'),
+    expect("source names no file", words('  - "passes": "pass 7, fail 0" (`node --test`, seed run) [shown]'),
            0, "ok   step 1")
 
     # A result belongs to the exact input that produced it, even in a shared log.
     capture = log.with_name("greeting.log")
     capture.write_text("$ node greet.js Ada --upper\nHELLO, ADA!\n"
                        "$ node greet.js Ada 7 --upper\nHELLO, ADA 7!\n", encoding="utf-8")
-    pair = '  - "upper": `node greet.js Ada 7 --upper` -> "HELLO, ADA!" (capture: ../evidence/greeting.log)'
+    pair = '  - "upper": `node greet.js Ada 7 --upper` -> "HELLO, ADA!" (capture: ../evidence/greeting.log) [shown]'
     expect("other input", words(pair), 1, "input/output mismatch")
     expect("missing capture", words(pair.replace("greeting.log", "missing.log")), 1, "missing.log")
     expect("right input", words(pair.replace("ADA!", "ADA 7!")), 0, "ok   step")
-    expect("wrong total", words('  - "total": "2 x 1250 + 1 x 500 = 2500" (calculation)'), 1, "3000")
-    expect("right total", words('  - "total": "2 x 1250 + 500 = 3000" (calculation)'), 0, "ok   step")
-    expect("bad formula", words('  - "total": "price = 12" (calculation)'), 1, "calculation")
+    expect("wrong total", words('  - "total": "2 x 1250 + 1 x 500 = 2500" (calculation) [shown]'), 1, "3000")
+    expect("right total", words('  - "total": "2 x 1250 + 500 = 3000" (calculation) [shown]'), 0, "ok   step")
+    expect("bad formula", words('  - "total": "price = 12" (calculation) [shown]'), 1, "calculation")
     expect("quote bound to its own source",
            words('  - "a": "pass 7, fail 0" (`node --test`) and "Nothing important" ' + CITE,
                  pair.replace("ADA!", "ADA 7!")), 0, "ok   step 1")

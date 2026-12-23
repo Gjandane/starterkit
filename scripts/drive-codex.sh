@@ -12,7 +12,7 @@
 # A skill is invoked as $<plugin>:<skill> in the prompt, e.g. $starterkit:guide.
 # One turn at a time per machine: parallel Codex turns stall on Windows, so a
 # second run waits for the first.
-# Env: MODEL (default gpt-6.1-sol, the standard tier), SANDBOX (default
+# Env: MODEL (default: this checkout's standard Codex tier), SANDBOX (default
 #   workspace-write, which keeps .git read-only: a prompt running builder or
 #   builder-spec, which commit and cut worktrees, needs danger-full-access;
 #   auto mode refuses that, so hand such a run's command to the user), CODEX_CLI (the Codex binary; else the one inside the
@@ -92,6 +92,24 @@ command -v realpath >/dev/null 2>&1 && WORK="$(realpath -m "$WORK")"
 for d in "${DENY[@]}"; do case "$WORK/" in "$d"/*) echo "FAIL workdir must be outside $d"; exit 1 ;; esac; done
 PROMPT="$2"
 
+# Use the same mapping for both sides of a --ref comparison.
+MODEL_NAME="${MODEL:-}"
+if [ -z "$MODEL_NAME" ]; then
+  TIERS="$REPO/docs/agents/model-tiers.md"
+  [ -f "$TIERS" ] || TIERS="$ROOT/skills/engineering/setup-skills/model-tiers.md"
+  MODEL_NAME="$(awk -F'|' '
+    { gsub(/[`[:space:]]/, "") }
+    $2 == "Tier" {
+      for (i = 3; i <= NF; i++) if ($i == "Codex") codex = i
+    }
+    codex && $2 == "standard" { print $codex }
+  ' "$TIERS")"
+  if [[ ! "$MODEL_NAME" =~ ^[^[:space:]]+$ ]]; then
+    echo "FAIL set MODEL or configure the standard Codex tier in $TIERS"
+    exit 1
+  fi
+fi
+
 # Codex desktop ships its CLI inside the app, off PATH. Look there, never on PATH.
 CLI=""
 if [ -n "${CODEX_CLI:-}" ]; then
@@ -165,7 +183,7 @@ case "$PROMPT" in *starterkit:builder*)
   [ -n "${SANDBOX:-}" ] || echo "note: builder and builder-spec need SANDBOX=danger-full-access to commit and cut worktrees" ;;
 esac
 # The driver writes the hook itself, so it runs without Codex's stored hook trust.
-ARGS=(--json --skip-git-repo-check -m "${MODEL:-gpt-6.1-sol}" -c "sandbox_mode=\"${SANDBOX:-workspace-write}\""
+ARGS=(--json --skip-git-repo-check -m "$MODEL_NAME" -c "sandbox_mode=\"${SANDBOX:-workspace-write}\""
   --dangerously-bypass-hook-trust)
 if [ -n "$CHAT" ]; then ARGS=(exec resume "${ARGS[@]}" "$CHAT" "$PROMPT")
 else ARGS=(exec "${ARGS[@]}" -C "$(native "$WORK")" "$PROMPT"); fi

@@ -24,6 +24,9 @@ A canonical state-machine label applied to an **Issue** during triage (e.g. `nee
 **Learning objective**:
 What a learner should be able to explain or do after studying part of a topic.
 
+**Mastery**:
+For one **Learning objective**, the ability to explain the idea in your own words, apply it to an unfamiliar case and justify the result, all without notes. Retention measures how much of that ability lasts.
+
 **House style**:
 A learner's reusable drawing and lettering principles for sketchnotes. Each page has its own composition and drawings for the subject it explains.
 

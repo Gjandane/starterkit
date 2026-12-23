@@ -5,11 +5,16 @@ records drive-codex.sh copies beside the log (<workdir>/.drive/rollout-*.jsonl):
 the only place a Codex sub-agent shows, as a spawn_agent CALL in the chat's
 record, as SUB lines in the sub-agent's own record, and as a SUB line for each
 report it sends back to the chat.
-Usage: python scripts/read-drive-log.py <log.jsonl> [regex] [--max N] [--calls]
+Usage: python scripts/read-drive-log.py <log.jsonl> [regex] [--max N] [--calls | --last | --files]
   regex   print only matching lines, case-insensitive, each with its position
   --max   characters kept per call or result (default 2000; 0 keeps all)
   --calls print only the tool calls, each one whole: read these before recording
           what a run did or did not write
+  --last  print only the final report: the main agent's text after its last tool
+          call, whole and without the line prefix
+  --files print one line per main-agent call that names a file or loads a skill,
+          in order: what the run had opened when it made a decision. For a shell
+          call these are the path-like words before any heredoc
 Each line starts with the log line number, MAIN or SUB (a sub-agent), and
 TEXT, CALL or RES. Output is UTF-8 whatever the console code page.
 """
@@ -23,9 +28,11 @@ ap = argparse.ArgumentParser(usage=__doc__)
 ap.add_argument("log")
 ap.add_argument("regex", nargs="?")
 ap.add_argument("--max", type=int, default=2000)
-ap.add_argument("--calls", action="store_true")
+mode = ap.add_mutually_exclusive_group()
+for name in ("--calls", "--last", "--files"):
+    mode.add_argument(name, action="store_true")
 args = ap.parse_intermixed_args()
-if args.calls:
+if args.calls or args.last:
     args.max = 0
 
 
@@ -46,6 +53,18 @@ def blocks(event):
             if isinstance(out, list):
                 out = "\n".join(x.get("text", "") for x in out if isinstance(x, dict))
             yield "RES", out
+
+
+def files_named(call):
+    """The files a CALL text names, or the skill it loads, in order and once each."""
+    tool, _, rest = call.partition(" ")
+    if tool == "Skill":
+        return re.findall(r"^skill: (.+)$", rest, re.M)
+    paths = re.findall(r"^(?:file_path|notebook_path): (.+)$", rest, re.M)
+    if not paths:
+        words = re.split(r"[\s\"'`;|&<>()=,]+", rest.split("<<")[0])
+        paths = [w for w in words if re.search(r"[\w\])}*]\.[A-Za-z]\w{0,5}$", w) and not re.search(r"^\w+://|@", w)]
+    return list(dict.fromkeys(paths))
 
 
 def fields_text(name, fields):
@@ -110,6 +129,7 @@ def rollout_blocks(payload):
         yield "RES", out if isinstance(out, str) else json.dumps(out, ensure_ascii=False)
 
 
+report = []
 with open(args.log, encoding="utf-8") as f:
     started = set()
     record_who = "MAIN"
@@ -135,6 +155,18 @@ with open(args.log, encoding="utf-8") as f:
         else:
             continue
         for kind, text in found:
+            if args.last:
+                # The text of a loaded skill comes in as a user message: not the agent's words.
+                if who == "MAIN" and not (kind == "TEXT" and event.get("type") == "user"):
+                    report = report + [text] if kind == "TEXT" else []
+                continue
+            if args.files:
+                if who != "MAIN" or kind != "CALL":
+                    continue
+                named = files_named(text)
+                if not named:
+                    continue
+                text = f"{text.split(' ')[0]} {'  '.join(named)}"
             if args.calls and kind != "CALL":
                 continue
             if args.regex:
@@ -144,3 +176,5 @@ with open(args.log, encoding="utf-8") as f:
             else:
                 cut = args.max and len(text) > args.max
                 print(n, who, kind, text[: args.max] + f" [+{len(text) - args.max} chars]" if cut else text)
+if args.last:
+    print("\n\n".join(report))

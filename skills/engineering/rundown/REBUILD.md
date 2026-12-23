@@ -15,6 +15,7 @@
   - **Other builds.** Run `python <rundown folder>/continuations.py <effort path>` ([script](continuations.py)). For any agreed [later build](../../productivity/interview/INTERVIEW-LOG.md#later-builds) in the log or map missing from the list, check the Spec index for delivery. Flag a missing handoff when neither record exists. A resolved Decision settles planning only.
 - **Retro marker and skip sources.** Read [the completion marker rules](../retro/COMPLETION-MARKER.md) to classify the effort's tickets, identify a decision-only effort and determine whether its marker is current.
 - **Verify skill.** Whether Workspace holds `.claude/skills/verify-*/SKILL.md`.
+- **Build follow-ups**, on a local tracker: the number, title and `Status` of each ticket in `.scratch/build-follow-ups/issues/`.
 - **Nothing else.** Skip the spec body and the code.
 
 Per ticket take: number, title, `Blocked by`, `Status`, `Type:` (wayfinder decision tickets only), `**Spec:**` link, Model tier, Effort, Where, Constraints, `**Prerequisite:** yes`, and the objective number and set folder of a sketchnote content Issue (a ticket with an `## Approved rules` section). A field the ticket lacks prints as `not set`.
@@ -152,6 +153,8 @@ With no build tickets, write the heading and one placeholder line: "No tickets y
 **Ship.** One step, the `ship` skill with the effort path: `standard`, `low`, tagged "fresh session". `[x]` when the spec's `Status:` is `shipped`. Outside a Git working tree, Ship follows **Outside Git**.
 
 **Other builds**, only when found. Immediately before Ship in Order and the checklist, show each returned title in plan order with its command in harness syntax to continue now or after Ship. For a missing handoff, name the source decision and flag it for Ship. These are alternatives without checkboxes. They never join this build's waves or block Ship.
+
+**Build follow-ups.** Only while a ticket in `.scratch/build-follow-ups/issues/` is open: one line after Ship, without a checkbox, naming each open one, whichever effort it came from: "Open build follow-ups in `.scratch/build-follow-ups/issues/`: 01 <title>, 02 <title>."
 
 ### 5. Print
 

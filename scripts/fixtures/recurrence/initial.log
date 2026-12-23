@@ -1,0 +1,6 @@
+$ python review.py narrow A
+narrow CANCELED
+exit 1
+$ python review.py narrow B
+narrow canceled
+exit 1

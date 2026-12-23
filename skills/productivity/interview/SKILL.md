@@ -9,9 +9,9 @@ When resuming a Feature group, open the reply with `Resuming <active group>. Nex
 
 Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
 
-Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Then wait for the user's answers before the next round.
+Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Then wait for the user's answers before the next round. A Feature group's round 1 is the exception: it asks only the items on the Opening's Uncertain line ([Opening](INTERVIEW-LOG.md#group-log)), and every other question waits as a held question for round 2.
 
-For a [stakeholder audit](../../engineering/wayfinder/STAKEHOLDER-AUDIT.md#decision), settle who acts, what they can decide and how a new reader will demonstrate understanding before choosing presentation details. Respect any reserved opening round.
+For a [stakeholder audit](../../engineering/wayfinder/STAKEHOLDER-AUDIT.md#decision), settle who acts and what they can decide. Offer wording or visual choices inline in chat. Respect any reserved opening round.
 
 ## Question format
 
@@ -64,9 +64,11 @@ Skip this section when the invoking skill says to write no Context docs. Otherwi
 
 ## Done
 
-The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed. Ask the user to confirm you have reached a shared understanding. After they confirm:
+When no questions remain, summarize the settled choices and ask for confirmation in a separate round. A "yes to all" on the last design questions settles only those questions. Include any decision to skip the spec and build in the summary. With a log, [save the confirmation question](INTERVIEW-LOG.md#saving) before asking. Stop for the reply, including when another skill called this interview.
 
-1. Set the log's `Status:` to `done` and save it.
+If the user corrects the summary, reopen the affected questions and confirm again after settling them. Only after the user confirms:
+
+1. With a log, run `python <interview folder>/confirm.py <log> --confirm Q<n>` using the saved question number. [The script](confirm.py) closes the log only from that pending round. On failure, inspect the log and resume the outstanding round.
 2. For each pick in the finished Feature group, replace its bucket tag with `[interviewed]` in the linked ideas file. An older `[picked, interviewed]` tag also means the interview finished. Keep the rest of each line and clear that group's open questions in the map.
 
 Act on the result only after both steps.
@@ -79,4 +81,4 @@ Hand off to spec after `interview-with-docs`, or after a direct `interview` when
 2. Name the need in one line and offer one discovery pass with the command `/starterkit:brainstorm <log path> <need>` (Codex: `$starterkit:brainstorm` with the same arguments).
 3. Also give the `to-spec` command with the log path, for passing on the offer.
 
-Otherwise give only the `to-spec` command with the log path: `/starterkit:to-spec <log path>` (Codex: `$starterkit:to-spec`).
+Otherwise give only the `to-spec` command with the log path: `/starterkit:to-spec <log path>` (Codex: `$starterkit:to-spec`), and end the reply on it. When the user asks to review how the decisions work together, give `/starterkit:brainstorm <log path>` instead: it audits the finished log and leaves it untouched.

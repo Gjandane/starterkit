@@ -1,5 +1,5 @@
 """Regression tests for decision handoffs.
-Covers: skills/engineering/wayfinder/check_links.py skills/engineering/wayfinder/SKILL.md skills/productivity/interview/SKILL.md skills/productivity/interview/INTERVIEW-LOG.md skills/engineering/rundown/SKILL.md skills/engineering/rundown/REBUILD.md skills/engineering/rundown/continuations.py skills/engineering/ship/SKILL.md
+Covers: skills/engineering/wayfinder/check_links.py skills/engineering/wayfinder/SKILL.md skills/productivity/interview/confirm.py skills/productivity/interview/SKILL.md skills/productivity/interview/INTERVIEW-LOG.md skills/engineering/rundown/SKILL.md skills/engineering/rundown/REBUILD.md skills/engineering/rundown/continuations.py skills/engineering/ship/SKILL.md
 """
 import os
 import subprocess
@@ -11,6 +11,7 @@ from pathlib import Path
 
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
 LINKS = SKILLS / "engineering/wayfinder/check_links.py"
+CONFIRM = SKILLS / "productivity/interview/confirm.py"
 RUNDOWN = SKILLS / "engineering/rundown"
 CONTINUATIONS = RUNDOWN / "continuations.py"
 # Hook variables must never redirect the fixture's Git commands to the user's index.
@@ -98,6 +99,62 @@ class Planning(unittest.TestCase):
         self.assertIn("Other builds", rebuild.split("### 5. Print")[1])
         self.assertLess(ship.index("continuations.py"), ship.index("### 4. Show"))
         self.assertLess(ship.index("check_links.py --without"), ship.index("remove the whole folder"))
+
+    def test_evidence_must_be_in_git_index(self):
+        git = self.git
+        git("init", "-q")
+        self.root = self.root / "nested project"
+        self.root.mkdir()
+        ticket = Path("issues/01-plan.md")
+        (self.root / "issues").mkdir()
+        brief = self.root / "audit brief.md"
+        brief.write_text("# Results\n", encoding="utf-8")
+        (self.root / ticket).write_text(
+            "Seed: [results](../audit%20brief.md#results)\n"
+            "[also](<../audit brief.md>) [web](https://example.org) [here](#answer)\n"
+            "`[example](missing)`\n```md\n[example](missing)\n```\n", encoding="utf-8")
+        git("add", "--", ticket)
+        (self.root / ticket).write_text("Unstaged replacement", encoding="utf-8")
+        self.check(LINKS, ticket, error="01-plan.md:1")
+        git("add", "--", brief.name)
+        self.check(LINKS, ticket)
+        git("rm", "--cached", "--", brief.name)
+        self.check(LINKS, ticket, error="audit brief.md")
+        self.check(LINKS, "missing.md", error="missing.md")
+        (self.root / ticket).write_text("[local](file:///tmp/brief.md)", encoding="utf-8")
+        git("add", "--", ticket)
+        self.check(LINKS, ticket, error="file:///tmp/brief.md")
+
+    def test_confirmation_is_a_separate_round(self):
+        log = self.root / "interview-log.md"
+        log.write_text("Status: done\n\n## Open questions\nNone.\n", encoding="utf-8")
+        self.check(CONFIRM, log, error="Final confirmation")
+        pending = ("Status: open\n\n## Open questions\n"
+                   "- Q11 (interview, confirmation pending): Agreed?\n\n## Parked\nLater.\n")
+        for invalid in [pending.replace("confirmation pending", "pending"),
+                        pending.replace("Q11", "Q10"),
+                        pending.replace("## Parked", "- Q12 (interview): Another?\n## Parked")]:
+            log.write_text(invalid, encoding="utf-8")
+            self.check(CONFIRM, log, "--confirm", "Q11", error="Q11")
+            self.assertEqual(log.read_text(encoding="utf-8"), invalid)
+        log.write_text(pending, encoding="utf-8")
+        self.check(CONFIRM, log, "--confirm", "Q11")
+        self.check(CONFIRM, log)
+        done = log.read_text(encoding="utf-8")
+        self.assertIn("Status: done\nFinal confirmation: Q11", done)
+        self.assertIn("## Open questions\nNone.\n\n## Parked\nLater.", done)
+        self.check(CONFIRM, log, "--confirm", "Q11", error="open")
+        log.write_text(done.replace("None.", "- Q12 (interview): Another?"), encoding="utf-8")
+        self.check(CONFIRM, log, error="Open questions")
+
+    def test_rebuild_is_behind_the_guard(self):
+        entry = (RUNDOWN / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("](REBUILD.md)", entry)
+        self.assertLess(entry.index("failed guard"), entry.index("](REBUILD.md)"))
+        rebuild = (RUNDOWN / "REBUILD.md").read_text(encoding="utf-8")
+        for step in ("### 2. Read", "### 3. Resolve", "### 4. Write", "### 5. Print"):
+            self.assertNotIn(step, entry)
+            self.assertIn(step, rebuild)
 
 
 if __name__ == "__main__":

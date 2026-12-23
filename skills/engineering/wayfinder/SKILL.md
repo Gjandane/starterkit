@@ -12,7 +12,7 @@ The destination varies per effort, and naming it is the first act of charting: i
 
 Wayfinder is **planning** by default: each ticket resolves a decision, and the map is done when the way is clear, with nothing left to decide before someone goes and does the thing. The pull to just do the work is usually the signal you've reached the edge of the map and it's time to hand off. An effort can override this in its **Notes**, carrying execution into the map itself, but absent that, produce decisions, not deliverables.
 
-For a [stakeholder audit](STAKEHOLDER-AUDIT.md#plan), make independent understanding part of the destination. Link the decision record from Notes and preserve both review steps on every route, including decisions that deliver the work.
+For a [stakeholder audit](STAKEHOLDER-AUDIT.md#plan), plan agent checks and optional in-chat comparisons. Link the decision record from Notes and keep release approval separate.
 
 ## Refer by name
 
@@ -136,7 +136,7 @@ User invokes with a map (URL or number). A ticket is **optional**: without one, 
 3. Resolve it as the type its `wayfinder:<type>` label names (see [Ticket Types](#ticket-types)). Read the type from the label (or, on a local tracker, the `Type:` line), not from the question. **Zoom as needed**: fetch the full body of any related or closed ticket on demand; load whichever skills the `## Notes` block names. When the ticket has a `Seed:` line, read only the sections it names; open the rest of that doc when the question turns on it. If in doubt, load the `interview` skill.
 4. Record the resolution: post the answer as a **resolution comment**, **close** the issue, and **append a context pointer** to the map's Decisions-so-far.
 5. Add newly-surfaced tickets (create-then-wire); graduate any fog the answer has made specifiable, clearing each graduated patch from **Not yet specified** so it lives only as its new ticket. If the answer reveals that a ticket (this one or another) sits beyond the destination, **rule it out of scope** rather than resolving it on the route. If the decision invalidates other parts of the map, update or delete those tickets and sweep the seed docs the map's Notes name. The recorded answer claims only edits that were made.
-6. Commit every file this resolution touched (on a local tracker, the ticket and the map too), staged by path, because parallel sessions share the tracker. `rundown.md` is gitignored and stays out.
+6. Stage this resolution's files by path, including the local ticket and map. Keep other sessions' files and `rundown.md` out. For staged Markdown, run `python <wayfinder folder>/check_links.py <staged Markdown paths>` with the [checker](check_links.py) from this skill. It checks inline links against the Git index. For a missing source, link tracked evidence or include a portable summary in this effort, then restage and recheck. Commit only this resolution.
 7. Pass the resolved ticket to `rundown` for its guarded refresh: load the `rundown` skill. When a refresh happened, end with the next step `rundown` printed. When a guard skipped it, end with this line, exactly: "Tickets changed. Run `/rundown` to refresh the checklist."
 
 The user may run unblocked tickets in parallel, so expect other sessions to be editing the tracker concurrently.
