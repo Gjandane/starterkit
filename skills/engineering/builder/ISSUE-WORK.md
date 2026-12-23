@@ -4,10 +4,10 @@ Read the Issue's Constraints before starting. They bind every branch. Check for 
 
 - **Content pages.** An Issue with `## Approved rules`, or an older one naming a Learning objective, a study question and an approved sample, follows [Content pages](CONTENT-PAGES.md) through its check rounds and ordered page record.
 - **Study-set PDF.** An Issue assembling a PDF from content Issues' `## Pages` follows [Assembly](ASSEMBLY.md) through the render checks and PDF record.
-- **Code.** For other Issues or work described without a ticket, use the ticket's Verify tests or the agreed seams. Load the `tdd` skill. Supply the Constraints with the invocation. Run each new test red before its first production edit, typecheck when the repo has a command for it, run individual tests as you build and the full suite at the end.
+- **Code.** For other Issues or work described without a ticket, use the ticket's Verify tests or the agreed seams. Load the `tdd` skill. Supply the Constraints with the invocation. Run each new test red before its first production edit, typecheck when the repo has a command for it, run individual tests as you build and the full suite at the end, its output and exit code saved as [Verify](#verify) says.
   - Where the docs are silent, choose the smallest change that passes the check.
   - Before threading a new value through several layers, look for one place that holds or can own it, and read it there. When none fits, thread it and record why in a choice Build note.
-  - When an old test fails in the closing suite, follow [Base failure](BASE-FAILURE.md) before changing code.
+  - When an old test fails in the closing suite, even once, follow [Base failure](BASE-FAILURE.md) before changing code.
 
 Return to the caller's next step. A delegated implementer reports a blocked branch or a question for the user as stopped. A report labels only claims no run this session measured, `(inferred)` or `(guess)`; an unlabelled claim was measured.
 
@@ -17,13 +17,13 @@ When Verify needs permission to send project data, name the recipient and the da
 
 For any Issue Verify failure, including a regression in an extra case outside the listed steps, follow [Repairs](REPAIRS.md) before replaying or fixing it. An unresolved regression keeps the Issue open and blocks merge even when every listed step passes.
 
-Run every Verify step in order on the final revision. A step passes only on evidence recorded for it in this run, taken after the last edit to what it tests: a later edit reruns the step. Record it beneath the step's Verify line on the ticket, in the commit that closes the ticket (a comment on a real tracker): a step with no evidence beneath it is unrun. Before running a step, list its clauses there, one line each: every result the step, the acceptance criteria it covers and the spec require of that case, copied word for word. Then complete each line:
+Run every Verify step in order on the final revision. A step passes only on evidence recorded for it in this run, taken after the last edit to what it tests: a later edit reruns the step. Record it beneath the step's Verify line on the ticket, in the commit that closes the ticket (a comment on a real tracker): a step with no evidence beneath it is unrun. Before running a step, list its clauses there, one line each: every result the step, the acceptance criteria it covers and the spec require of that case, each copied word for word as a whole sentence or list item. Split one only across lines that together keep all of it. Then complete each line:
 
 `- "<clause>": "<words copied from the source>" (<the command, saved log path or file:line they came from>) [shown]`
 
 For a step ending in `Cases: [local] [external] [cleanup]`, prefix each record with its case ID, for example `- [local] "Reopen A": "A reopened" (trace.md) [shown]`. Record every listed case separately, repeating its ID for each clause. A summary cannot cover an omitted row.
 
-Judge each clause from its copied words alone. Append `[shown]` only when those words prove it. Otherwise write `- "<clause>": not shown, <what is missing>` and keep the Issue open. For example, "broad cancelled" leaves the narrow result missing for "both review modes show cancelled".
+Judge each clause from its copied words alone. Append `[shown]` only when those words prove it. Otherwise write `- "<clause>": not shown, <what is missing>` and keep the Issue open. When another open ticket owns a part, first add that part to its acceptance criteria, then write `- "<part>": owned by <NN>, "<that criterion>" (<that ticket's file>) [shown]`. For example, "broad cancelled" leaves the narrow result missing for "both review modes show cancelled".
 
 Choose the evidence by result type.
 
@@ -47,11 +47,13 @@ On a reopened ticket, replace the old Verify records. When output repeats, cite 
 
 Before the commit that closes the ticket, run `scripts/check_verify.py` from this file's folder on the ticket (on a real tracker, on the file that holds your Verify comment), by absolute path and with the first of `python3` or `python` that runs. For a local ticket on an implementer branch add `--base <integration branch>` to catch inherited records. Fix each reported fault and run it again. Read the complete output and confirm each verdict before closure.
 
-A bare done report, cached output, a timestamp or "it compiles" is not proof. Record a result that varied between runs as it varied, and leave a criterion it contradicts unticked.
+A bare done report, cached output, a timestamp or "it compiles" is not proof. Save a full check's whole output to a file and record the command's own exit code: a filter such as `tail` can drop the failing test's name and return its own exit code.
 
-When a step fails, check the build, location and artifact first. A **Base failure** is a Verify step for existing behaviour, never new, that fails the same way on the base: test for it by [this procedure](BASE-FAILURE.md) before changing code.
+A test that failed once has failed, whatever a rerun shows and whoever saw it, a reviewer included. Record a result that varied between runs as it varied, leave a criterion it contradicts unticked, and follow [Base failure](BASE-FAILURE.md), which says how to treat an intermittent test, old or new.
 
-A step run against hand-written stand-ins for another ticket's or skill's output is partial: end its Verify line with `(partial: <each stand-in>)` and name them in the report.
+When a step fails, check the build, location and artifact first. Keep the failing input as its own case: when a step goes green because its input changed and the product did not, the original input must pass too, or the product's docs must state it as a limit. A **Base failure** is a Verify step for existing behaviour, never new, that fails the same way on the base: test for it by [this procedure](BASE-FAILURE.md) before changing code.
+
+Run a command the product prints exactly as printed. A step is partial when it changes that command, or runs against hand-written stand-ins for another ticket's or skill's output, or for data the spec wants recorded or live. End its Verify line with `(partial: <each change or stand-in>)` and name them in the report.
 
 When a step cites a feature file, read its Verify skill and that file, run the Doctor first and follow the cleanup. Only `setup-verify` edits the Feature map. Name a feature file the change makes wrong in a Build note, for the user to run `/starterkit:setup-verify` (Codex: `$starterkit:setup-verify`).
 

@@ -46,9 +46,11 @@ A request for this review is the user's request for both sub-agents, on a one-li
 
 Complete this step when every applicable reviewer has returned its report with its closing lists: both with a spec, Standards alone when Spec was explicitly skipped below. A report without them has not returned yet: ask that reviewer to finish, or dispatch it again.
 
-Both prompts carry the **coverage clause** below, pasted verbatim; the Spec prompt adds its **Not verified** line:
+Both prompts carry the **coverage** and **test clauses** below, pasted verbatim; the Spec prompt adds its **Not verified** line:
 
 > Coverage: read every path in the changed-path and new-file lists you were given, a new file whole and any other path's whole diff. Close your report with `**Coverage**:`, one line for every listed path, none grouped: `<path>: full`, or `<path>: part, <what you skipped and why>`. A skim, a sample or a line count is `part`. The closing lists sit outside the word limit.
+>
+> Tests: run only the tests a finding needs, and leave the full check to the caller. Save their output to a file outside the repo and read the command's own exit code. A test that fails once is a finding even when a rerun passes: give its name, command, first assertion line and how many runs failed. The caller classifies it.
 
 **Standards sub-agent prompt** should include:
 

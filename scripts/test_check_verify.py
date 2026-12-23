@@ -99,6 +99,31 @@ check("base failure with both runs", ticket(STEP + " (base failure: ship.test)",
 check("copied words that open with not run", ticket(STEP, '  - "reports it": "not run: no device" (out.log:4) [shown]'), 0)
 check("marked step with no evidence", ticket(STEP + " (base failure: ship.test)"), 1, "no record line")
 
+# A clause that stops before a conjunction leaves the rest of its sentence owed.
+RULE = "- [x] A gift card pays for one order and never covers the delivery fee. Refunds return to the card."
+HALF = '  - "A gift card pays for one order": "order 1 paid" (`node --test`) [shown]'
+REST = '  - "never covers the delivery fee": "fee still due" (`node --test`) [shown]'
+
+
+def ruled(*records):
+    return ticket("- Pay by card.", *records).replace("- [x] A criterion", RULE)
+
+
+check("clause cut before its unmet half", ruled(HALF), 1, "clause cut short", '"and never covers the delivery fee"')
+check("the rest has its own line", ruled(HALF, REST), 0, "ok   step 1")
+check("the rest with its conjunction", ruled(HALF, REST.replace('"never', '"and never')), 0, "ok   step 1")
+check("the rest with a capital", ruled(HALF, REST.replace('"never', '"Never')), 0, "ok   step 1")
+check("spec named on standard input", "**Spec:** `docs/specs/0001-cards.md`\n\n" + ruled(HALF, REST), 0, "ok   step 1",
+      "note: cannot read the spec docs/specs/0001-cards.md")
+check("the rest inside a longer clause", ruled(HALF, REST.replace("delivery fee", "delivery fee. Refunds return to the card")), 0)
+check("whole sentence", ruled(HALF.replace("order\"", "order and never covers the delivery fee.\"", 1)), 0)
+check("the rest on another step", ticket("- Pay by card.", HALF, STEP, REST).replace("- [x] A criterion", RULE), 1,
+      "FAIL step 1", "clause cut short", "ok   step 2")
+check("the rest owned by another ticket", ruled(HALF, REST.replace('"fee', 'owned by 04, "fee')), 0, "ok   step 1")
+check("short phrase", ruled(HALF.replace("A gift card pays for one order", "A gift card")), 0, "ok   step 1")
+check("phrase from inside the sentence", ruled(HALF.replace("A gift card pays for", "pays for just").replace("just one", "one")), 0)
+check("cut in a Build note", ticket(STEP, GOOD, HALF, after="## Build notes\n\n" + RULE), 0, "ok   step 1")
+
 # A closed ticket keeps no unticked box.
 OPEN = ticket(STEP, GOOD).replace("- [x] A criterion", "**Status:** resolved\n\n- [x] A criterion\n- [ ] Clean result shown")
 check("resolved with an unticked box", OPEN, 1, "FAIL status", "- [ ] Clean result shown")
@@ -150,6 +175,42 @@ with tempfile.TemporaryDirectory() as tmp:
     expect("unknown branch", run(str(path), "--rev", "gone"), 2, "gone")
     expect("option for a branch", run(str(path), "--rev=--all"), 2, "not a branch")
     expect("missing file", run(str(sub / "none.md")), 2, "cannot read")
+
+    # The same rule reads the linked spec, from disk or from the branch.
+    spec = sub / "specs" / "0001-cards.md"
+    spec.parent.mkdir()
+    spec.write_text("# Cards\n\n" + RULE.replace("[x] ", "").replace("one order", "`one`\n  order"), encoding="utf-8")
+    for link in ("**Spec:** [0001: Cards](../specs/0001-cards.md)", "[Spec 0001](../specs/0001-cards.md#cards) and more"):
+        path.write_text(link + "\n\n" + ticket(STEP, HALF), encoding="utf-8")
+        expect("cut from the spec", run(str(path)), 1, "clause cut short")
+        path.write_text(link + "\n\n" + ticket(STEP, HALF, REST), encoding="utf-8")
+        expect("spec sentence covered", run(str(path)), 0, "ok   step 1")
+    path.write_text(link + "\n\n" + ticket(STEP, HALF), encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-qm", "cut")
+    spec.unlink()
+    expect("cut from the spec on the branch", run(str(path), "--rev", "main"), 1, "clause cut short")
+    expect("spec missing", run(str(path)), 0, "note: cannot read the spec ../specs/0001-cards.md")
+
+    # An issue body names its spec by the path from the repo root.
+    spec = Path(tmp) / "docs" / "my specs" / "0002-cards.md"
+    spec.parent.mkdir(parents=True)
+    spec.write_text("- " + RULE[6:], encoding="utf-8")
+    path.write_text("**Spec:** `docs/my specs/0002-cards.md`\n\n" + ticket(STEP, HALF), encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-qm", "root spec")
+    expect("spec from the repo root", run(str(path)), 1, "clause cut short")
+    expect("spec from the repo root on the branch", run(str(path), "--rev", "main"), 1, "clause cut short")
+    with tempfile.TemporaryDirectory() as away:
+        comment = Path(away) / "comment.md"
+        comment.write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+        expect("comment file outside the repo", run(str(comment), cwd=sub), 1, "clause cut short")
+    for far in ("Q:/specs/0001-cards.md", "//host/share/0001-cards.md"):
+        path.write_text("**Spec:** [0001](%s)\n\n" % far + ticket(STEP, HALF), encoding="utf-8")
+        git("commit", "-qam", "far spec")
+        expect("spec on another drive", run(str(path), "--rev", "main"), 0, "note: cannot read the spec " + far)
+    path.write_text("**Spec:** #12\n\n" + ticket(STEP, HALF), encoding="utf-8")
+    expect("spec line with no file", run(str(path)), 0, "note: cannot read the spec #12")
 
     # Copied words are looked up in their cited file.
     log = sub / "evidence" / "01-audit.out"

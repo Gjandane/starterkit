@@ -10,7 +10,7 @@ Review standards for this plugin: the judgement calls no script can make. Read a
 | Stakeholder audit reviews apply to the files in hand | `wayfinder/check_audit.py` checks file digests and review receipts | Verify the metric definitions, action lists, agent reviews and approval scope in the evidence. |
 | Verify records come from this run | `builder/scripts/check_verify.py --base` rejects unchanged records from the integration branch | Check that each run followed the last edit to what it tests. |
 | Each named Verify case has evidence | `builder/scripts/check_verify.py` requires a complete record for each ID in a step's `Cases:` list | Compare the list with the spec and check each result through its stopping point. |
-| Every Verify clause has a verdict | `builder/scripts/check_verify.py` requires a trailing `[shown]` on each record and rejects unmet clauses | Check that the copied words alone prove the clause, including every required mode or repetition. |
+| Every Verify clause has a verdict | `builder/scripts/check_verify.py` requires a trailing `[shown]` on each record and rejects unmet clauses and those cut short before a conjunction | Check that the copied words alone prove the clause, including every required mode or repetition, and that no clause drops part of its source sentence. |
 
 ## Names
 

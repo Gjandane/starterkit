@@ -31,6 +31,14 @@ splits a quote into parts checked one by one. A source naming no readable file
 A (capture: file) source binds a command to its next output line. A
 (calculation) source checks an integer sum of products. See ISSUE-WORK.md.
 
+A clause that copies the start of a sentence in the ticket or its linked spec
+and stops before "and", "but", "or", "unless" or "except" fails its step while
+no other clause there covers the rest. A spec path is read from the ticket's
+folder, then from the repo root; a note names each spec that cannot be read. The
+reader still judges what passes here: short phrases, list items picked out of a
+sentence, tails under three words, a cut before any other word, and a second
+half recorded without the first.
+
 A ticket whose Status is resolved, done or closed fails while any `- [ ]` box
 remains: a criterion its evidence does not show stays open, and so does the ticket.
 
@@ -71,6 +79,14 @@ OPEN_BOX = re.compile(r"^\s*[-*+]\s+\[ \]\s+(.*)$")
 # a quoted run, or a (group). A group inside quotes stays part of the quote.
 TOKEN = re.compile(r'`[^`]*`|["“](?P<quote>[^"“”]*)["”](?P<lead>\s*:)?|\((?P<group>[^()]*)\)')
 ESCAPED = "\x00"  # stands in for \" while tokenizing
+# The ticket's spec: every path on its Spec line, and any link titled "Spec ...".
+SPEC_LINE = re.compile(r"^\*\*Spec:\*\*[ \t]*(.+)$", re.I | re.M)
+SPEC_PATH = re.compile(r"(?:\]\(|`)([^)`#]+\.md)")
+SPEC_LINK = re.compile(r"\[Spec\b[^\]]*\]\(([^)#\s]+\.md)", re.I)
+RECORDS = re.compile(r"^#{1,6}\s+(?:Build notes|Comments|Repair history)\b", re.I | re.M)
+CUT_TAIL = re.compile(r"[\s,;:]+((?:and|but|or|unless|except)\s+(.+))$", re.I | re.S)
+MIN_CLAUSE_WORDS = 4
+MIN_TAIL_WORDS = 3
 LINE_REF = re.compile(r":\d+(?:-\d+)?$")
 MIN_QUOTE = 8
 
@@ -96,11 +112,21 @@ class Sources:
     def __init__(self, folder, rev=None, root=None):
         self.folder, self.rev, self.root, self.cache = folder, rev, root, {}
 
-    def read(self, name):
+    def read_spec(self, name):
+        """A spec path starts at the ticket's folder or, in an issue body, at the repo root."""
+        text = self.read(name)
+        if text is None:
+            # A comment file saved outside any repo belongs to the one the command runs in.
+            parents = [p for start in (self.folder, os.getcwd()) for p in (Path(start), *Path(start).parents)]
+            root = self.root or next((p for p in parents if (p / ".git").exists()), None)
+            text = self.read(name, root) if root else None
+        return text
+
+    def read(self, name, folder=None):
         name = LINE_REF.sub("", name.strip().lstrip("`'\"*").rstrip(" `'\"*.;,"))
         if not name or name.startswith("-") or not re.search(r"[\w-]\.\w+$", name):
             return None
-        path = os.path.normpath(os.path.join(self.folder, os.path.expanduser(name)))
+        path = os.path.normpath(os.path.join(folder or self.folder, os.path.expanduser(name)))
         if path not in self.cache:
             self.cache[path] = self._load(path)
         return self.cache[path]
@@ -111,7 +137,10 @@ class Sources:
                 return Path(path).read_text(encoding="utf-8-sig", errors="replace")
             except OSError:
                 return None
-        inside = os.path.relpath(path, self.root).replace(os.sep, "/")
+        try:
+            inside = os.path.relpath(path, self.root).replace(os.sep, "/")
+        except ValueError:  # another drive
+            return None
         if inside.startswith("../"):
             return None
         r = subprocess.run(["git", "-C", self.root, "show", "%s:%s" % (self.rev, inside)], capture_output=True)
@@ -311,6 +340,70 @@ def case_faults(step, complete):
             yield step, "missing case " + label
 
 
+def split_sentences(text):
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", norm(text))
+    parts = re.split(r'(?<=[.!?])\s+(?=["(]?[A-Z])', re.sub("[*`]", "", text))
+    return [p.strip().rstrip(" .;,:") for p in parts if p.strip()]
+
+
+def requirement_sentences(text):
+    """The sentences of a document's paragraphs and list items, without its Verify records."""
+    blocks, fenced, fresh = [], False, True
+    for line in text.splitlines():
+        if re.match(r"^\s*(```|~~~)", line):
+            fenced, fresh = not fenced, True
+            continue
+        if fenced or not line.strip() or line.lstrip()[0] in "#|":
+            fresh = True
+            continue
+        bullet = BULLET.match(line)
+        body = re.sub(r"^\[[ xX]\]\s+", "", bullet.group(2) if bullet else line.strip())
+        if CLAUSE.match(body) and body[0] in '"“[':
+            blocks.append("")
+        elif bullet or fresh:
+            blocks.append(body)
+        elif blocks[-1]:  # an empty block is a record, whose continuation lines go too
+            blocks[-1] += " " + body
+        fresh = False
+    return [s for block in blocks for s in split_sentences(block)]
+
+
+def requirements(text, sources):
+    """Every sentence of the ticket and of the specs it links, and the specs that cannot be read."""
+    end = RECORDS.search(text)
+    sentences, unread = requirement_sentences(text[:end.start()] if end else text), []
+    names = [n for line in SPEC_LINE.findall(text) for n in SPEC_PATH.findall(line) or [line]]
+    for name in dict.fromkeys(names + SPEC_LINK.findall(text)):
+        spec = sources.read_spec(name) if sources else None
+        if spec is None:
+            unread.append(name)
+        else:
+            sentences += requirement_sentences(spec)
+    return sentences, unread
+
+
+def cut_clauses(items, sentences):
+    """Clauses that copy a sentence up to a conjunction, with the rest on no line of the step."""
+    clauses = [c for m in map(CLAUSE.match, items) if m
+               for part in re.split(r'["”],\s*["“]', m.group("clause")) for c in split_sentences(part)]
+    lowered = sorted((c.lower() for c in clauses), key=len, reverse=True)
+    for clause in dict.fromkeys(clauses):
+        if len(clause.split()) < MIN_CLAUSE_WORDS or clause in sentences:
+            continue
+        tails = [CUT_TAIL.match(s[len(clause):]) for s in sentences if s.startswith(clause)]
+        uncovered = []
+        for tail in filter(None, tails):
+            rest = tail.group(2).lower()
+            if any(rest in c for c in lowered):
+                continue
+            for c in lowered:
+                rest = rest.replace(c, " ")
+            if len(re.findall(r"\w[\w'-]*", rest)) >= MIN_TAIL_WORDS:
+                uncovered.append(tail.group(1))
+        if uncovered:
+            yield clause, 'clause cut short, add a line for "%s"' % short(uncovered[0])
+
+
 def short(text, n=160):
     return text if len(text) <= n else text[:n - 3] + "..."
 
@@ -336,6 +429,9 @@ def main():
         die("no step found under a **Verify:** label in %s. If the ticket never had one, "
             "judge its acceptance criteria instead." % args.ticket)
 
+    sentences, unread = requirements(text, sources)
+    for name in unread:
+        print("note: cannot read the spec %s, so no clause was compared with it" % short(name))
     failed = 0
     for n, (step, items) in enumerate(steps.items(), 1):
         faults = []
@@ -355,6 +451,7 @@ def main():
         complete = [item for item, why in faults if why is None]
         broken = [(item, why) for item, why in faults if why]
         broken.extend(case_faults(step, complete))
+        broken.extend(cut_clauses(items, sentences))
         print("%s step %d: %s" % ("ok  " if complete and not broken else "FAIL", n, short(step)))
         if complete and not broken:
             for item in complete:

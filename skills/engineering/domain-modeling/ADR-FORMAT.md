@@ -14,6 +14,11 @@ Create the `docs/adr/` directory lazily: only when the first ADR is needed.
 
 That's it. An ADR can be a single paragraph. The value is in recording *that* a decision was made and *why*, not in filling out sections.
 
+Take each reason, and each rejected alternative, from a source you can name: the interview log, the spec, the ticket or the user. Read it before drafting. Where no source gives a reason, record the decision and its effect, or ask. For example, the log says only "no Redis, sessions stay in Postgres":
+
+- Invented: "We use no Redis, because a cache server would add operational cost this team cannot carry."
+- Sourced: "We use no Redis. Sessions stay in Postgres."
+
 ## Optional sections
 
 Only include these when they add genuine value. Most ADRs won't need them.
