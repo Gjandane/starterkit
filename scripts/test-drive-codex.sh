@@ -8,7 +8,7 @@
 # against a fake Codex CLI that records its calls and prints canned --json events.
 # Exit 1 on any failure.
 # Usage: scripts/test-drive-codex.sh
-# Covers: scripts/drive-codex.sh scripts/read-drive-log.py scripts/plugin-copy.sh scripts/fixture-git.sh scripts/drive-skill-hook.py
+# Covers: scripts/drive-codex.sh scripts/tier.sh scripts/read-drive-log.py scripts/plugin-copy.sh scripts/fixture-git.sh scripts/drive-skill-hook.py
 set -uo pipefail
 # The pre-commit hook runs this test with GIT_DIR, GIT_INDEX_FILE and the like
 # set for the real repo; drop them so each git call sees the disposable checkout.
@@ -35,9 +35,10 @@ echo "committed skill" >"$SKILL/SKILL.md"
 echo "committed sibling" >"$SKILL/REFERENCE.md"
 echo "private" >"$PLUGIN/.scratch/marker"
 mkdir -p "$REPO/docs/agents"
-printf '%s\n' '| Tier | Codex | Claude Code |' '| --- | --- | --- |' \
-  '| `standard` | `fixture-standard` | `sonnet` |' >"$REPO/docs/agents/model-tiers.md"
-unset MODEL
+printf '%s\n' '| Tier | Claude Code | Claude Code effort | Codex | Codex effort |' '| --- | --- | --- | --- | --- |' \
+  '| `heavy` | `other` | `other` | `other` | `other` |' \
+  '| `standard` | `fixture-claude` | `medium` | `fixture-codex` | `high` |' >"$REPO/docs/agents/model-tiers.md"
+unset MODEL EFFORT
 git -C "$REPO" init -q
 git -C "$REPO" add -A 2>/dev/null
 git -C "$REPO" -c user.name=t -c user.email=t@example.com -c core.hooksPath=/dev/null commit -qm base
@@ -153,7 +154,8 @@ grep -q 'thread.started' "$W"/.drive/turn-*.jsonl 2>/dev/null || fail turn "raw 
 grep -qxF ".drive/" "$W/.git/info/exclude" 2>/dev/null || fail turn ".drive/ not excluded from the fixture's git"
 grep -qF "args=plugin marketplace add" "$CALLS" || fail turn "no marketplace add"
 grep -q 'args=exec .*ask \$starterkit:guide' "$CALLS" || fail turn "prompt not passed to exec"
-grep -qF -- '-m fixture-standard ' "$CALLS" || fail model "did not use the configured standard Codex model"
+grep -qF -- '-m fixture-codex ' "$CALLS" || fail model "did not use the configured standard Codex model"
+grep -qF -- 'model_reasoning_effort="high"' "$CALLS" || fail effort "did not use the configured standard Codex effort"
 home="$(sed -n 's/^home=\([^ ]*\) .*/\1/p' "$CALLS" | head -n 1)"
 [ -n "$home" ] || fail turn "CODEX_HOME not set for the CLI"
 case "$home" in *.codex|*.codex/|*.codex\\) fail turn "used the user's Codex home: $home" ;; esac
@@ -250,8 +252,9 @@ grep -qF '"new"' "$CODEX_HOME/auth.json" || fail auth "refreshed auth.json not c
 
 # Resume passes the chat id to exec resume, in the same private home.
 : >"$CALLS"
-out="$(MODEL=override CODEX_CLI="$FAKE" bash "$DRIVE" "$W" "and again" t-123 2>&1)"; code=$?
+out="$(MODEL=override EFFORT=low CODEX_CLI="$FAKE" bash "$DRIVE" "$W" "and again" t-123 2>&1)"; code=$?
 grep -qF -- '-m override ' "$CALLS" || fail model "resume ignored MODEL"
+grep -qF -- 'model_reasoning_effort="low"' "$CALLS" || fail effort "resume ignored EFFORT"
 [ $code = 0 ] || fail resume "exit $code: $out"
 grep -q 'args=exec resume .*t-123 and again' "$CALLS" || fail resume "did not call exec resume with the id: $(cat "$CALLS")"
 [ "$(sed -n 's/^home=\([^ ]*\) .*/\1/p' "$CALLS" | head -n 1)" = "$home" ] || fail resume "resume used another CODEX_HOME"

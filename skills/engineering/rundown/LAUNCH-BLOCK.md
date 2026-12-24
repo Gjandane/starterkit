@@ -3,7 +3,7 @@
 Read only the current harness's template, [Claude Code](LAUNCH-CLAUDE.md) or [Codex](LAUNCH-CODEX.md). Print its introduction, then **one** fenced prompt. Copy the text below, replacing `<launch>` and `<cleanup>` with the matching template sections without their headings or fences. Fill in:
 
 - `<base>` with the Base branch and `<K>` with the number of ticket lines.
-- One ticket line per unfinished ticket of this wave, in number order. Use its local path or external issue number, the harness's model name (bare tier when unmapped) and the ticket's Effort.
+- One ticket line per unfinished ticket of this wave, in number order. Use its local path or external issue number, and the model and effort its tier maps to, as REBUILD.md resolved them (bare tier and no effort when unmapped).
 
 Keep every other word. Check that the prompt stands alone with both sections expanded and all ticket lines filled. Write it for the user to paste later.
 

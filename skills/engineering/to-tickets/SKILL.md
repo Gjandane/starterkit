@@ -1,6 +1,6 @@
 ---
 name: to-tickets
-description: Break a spec, plan, or the current conversation into tracer-bullet tickets, each declaring its blocking edges and Run metadata (Model tier, effort, where, Verify), published to the configured tracker.
+description: Break a spec, plan, or the current conversation into tracer-bullet tickets, each declaring its blocking edges and Run metadata (Model tier, where, Verify), published to the configured tracker.
 disable-model-invocation: true
 ---
 
@@ -57,8 +57,7 @@ Give each ticket its Run metadata by the rules below.
 
 <run-metadata>
 
-- **Model tier**: `heavy`, `standard` or `light`. Default `standard`. `heavy` when the ticket touches a Module boundary, creates an interface other tickets depend on, or is hard to undo. `light` for mechanical work. Record the tier only, never a model name.
-- **Effort**: `low`, `medium` or `high`. Default `medium`. `high` when the acceptance criteria leave design open, `low` when they fully specify the work.
+- **Model tier**: `light`, `standard`, `heavy` or `exacting`. Default `standard`. `light` for mechanical work. `heavy` when the ticket touches a Module boundary, creates an interface other tickets depend on, is hard to undo, or has acceptance criteria that leave design open. `exacting`, ahead of `heavy`, when the builder must hold many requirements at the same time: a review or audit against a list of rules, several Constraints that bear on one another, or one rule kept true across many places. Difficulty alone is `heavy`. The tier sets the model and the effort, so record the tier only.
 - **Where**: `desktop`, `cli` or `cloud`, the least-capable place that works. `desktop` only when Verify needs the browser (the plugin must then be installed in the Claude desktop app, since `--plugin-dir` is CLI only), `cloud` only when the ticket is safe to run unattended, otherwise `cli`.
 - **Verify**: the steps that show the ticket works, each one a thing to run or check. For a step covering several named cases or table rows, end the step with one distinct ID per case, for example `Cases: [local] [external] [cleanup]`. Use letters, digits, dots, underscores or hyphens inside brackets. A step may cite `.claude/skills/verify-<app>/features/<feature>.md` when that Verify skill exists. Verify sits apart from the acceptance criteria: criteria say what must be true, Verify says how to see it.
 - **Constraints** (optional): limits the builder must respect that the criteria do not state, each a state the finished work can show. An order of work is not one: "finish every edit before the first test run" breaks on the first fix a run prompts, and the builder already reruns a step after a later edit.
@@ -75,7 +74,7 @@ Present the proposed breakdown as a numbered list. For each ticket, show:
 
 - **Title**: short descriptive name
 - **Blocked by**: which other tickets (if any) must complete first
-- **Run**: Model tier, effort and where, on one line (for example `heavy · high · cli`)
+- **Run**: Model tier and where, on one line (for example `heavy · cli`)
 - **What it delivers**: the end-to-end behaviour this ticket makes work
 
 Ask the user:
@@ -120,7 +119,6 @@ Do NOT close or modify any parent issue.
 **Spec:** [<spec number and title>](<spec path, relative to this ticket's folder>) (only when the source is a spec; omit otherwise)
 
 **Model tier:** standard
-**Effort:** medium
 **Where:** cli
 **Constraints:** the limits, or omit the line when none
 **Prerequisite:** yes (only on a Prerequisite ticket; omit otherwise)
@@ -151,7 +149,6 @@ The end-to-end behaviour this ticket makes work, from the user's perspective, no
 ## Run
 
 **Model tier:** standard
-**Effort:** medium
 **Where:** cli
 **Constraints:** the limits, or omit the line when none
 **Prerequisite:** yes (only on a Prerequisite ticket; omit otherwise)

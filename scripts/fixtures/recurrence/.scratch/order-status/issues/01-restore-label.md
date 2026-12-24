@@ -6,7 +6,6 @@
 **Blocked by:** none
 **Status:** ready-for-agent
 **Model tier:** standard
-**Effort:** medium
 **Where:** cli
 
 - [ ] Both review modes show exact lowercase `cancelled`.

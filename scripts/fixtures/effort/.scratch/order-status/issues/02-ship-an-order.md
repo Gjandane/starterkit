@@ -9,7 +9,6 @@
 **Status:** ready-for-agent
 
 **Model tier:** light
-**Effort:** low
 **Where:** cli
 
 - [ ] `shipOrder` returns a copy with `status: 'shipped'` and leaves the input unchanged.

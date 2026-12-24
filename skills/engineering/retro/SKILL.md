@@ -23,7 +23,7 @@ The user has asked for a **retrospective**. You find improvements to the coding 
 3. **Gather the evidence.** The record is the evidence of what the agent did. Commits in the build's repo and surviving tracker notes can corroborate an outcome, which matters once ship has removed Scratch; they back up the record and never stand in for it.
 
    - **One record**: read it end to end yourself, through `read-record.py` (below).
-   - **Several records**: start one read-only **reviewer** sub-agent per available record, all in parallel, on the `standard` tier (the model `docs/agents/model-tiers.md` at the git root maps it to), or review each record yourself, one at a time, where there are none. Each reviewer's prompt is the **Reviewer brief** below, word for word, plus its record's path, its build's repo folder and the reader command (`python <this skill's folder>/read-record.py <record>`, with the folder written out in full). Done when every available record has a reviewer's returned observations.
+   - **Several records**: start one read-only **reviewer** sub-agent per available record, all in parallel, on the `exacting` tier (the model and effort `docs/agents/model-tiers.md` at the git root maps it to, or `heavy` when the table has no `exacting` row), or review each record yourself, one at a time, where there are none. Each reviewer's prompt is the **Reviewer brief** below, word for word, plus its record's path, its build's repo folder and the reader command (`python <this skill's folder>/read-record.py <record>`, with the folder written out in full). Done when every available record has a reviewer's returned observations.
 
 4. Look for candidates for improvement in these categories.
 

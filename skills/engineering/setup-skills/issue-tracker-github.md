@@ -45,14 +45,13 @@ A ticket body holds the sections below. A `**Scratch:**` line opens the body, ab
 ## Run
 
 - Model tier: standard
-- Effort: medium
 - Where: cli
 - Constraints: (optional)
 - Prerequisite: yes (only when it applies)
 - Verify: how to check the work
 ```
 
-Model tier is `heavy`, `standard` or `light`. Effort is `low`, `medium` or `high`. Where is `desktop`, `cli` or `cloud`. No model names.
+Model tier is `light`, `standard`, `heavy` or `exacting`; it sets the model and effort. Where is `desktop`, `cli` or `cloud`. No model names.
 
 ## When a skill says "publish to the issue tracker"
 
@@ -67,7 +66,7 @@ Read it as in **Read an issue** above.
 Used by `/wayfinder`. The **map** is a single issue with **child** issues as tickets.
 
 - **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body, with `**Scratch:** .scratch/<effort>/` as the first line of its body, above `## Destination`. `gh issue create --label wayfinder:map`.
-- **Child ticket**: an issue linked to the map as a GitHub sub-issue (see **Make an issue a sub-issue of a parent**). Where sub-issues aren't enabled, add the child to a task list in the map body and put `Part of #<map>` at the top of the child body. Labels: `wayfinder:<type>` (`research`/`prototype`/`interview`/`task`). The body carries `Model tier:` and `Effort:` lines under the type, with a `Scratch:` line beside them. Once claimed, the ticket is assigned to the driving dev.
+- **Child ticket**: an issue linked to the map as a GitHub sub-issue (see **Make an issue a sub-issue of a parent**). Where sub-issues aren't enabled, add the child to a task list in the map body and put `Part of #<map>` at the top of the child body. Labels: `wayfinder:<type>` (`research`/`prototype`/`interview`/`task`). The body carries a `Model tier:` line under the type, with a `Scratch:` line beside it. Once claimed, the ticket is assigned to the driving dev.
 - **Blocking**: GitHub's **native issue dependencies**, the canonical, UI-visible representation. Add an edge with `gh api --method POST repos/<owner>/<repo>/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`, where `<blocker-db-id>` is the blocker's numeric **database id** (`gh api repos/<owner>/<repo>/issues/<n> --jq .id`, _not_ the `#number` or `node_id`). GitHub reports `issue_dependencies_summary.blocked_by` (open blockers only, the live gate). Where dependencies aren't available, fall back to a `Blocked by: #<n>, #<n>` line at the top of the child body. A ticket is unblocked when every blocker is closed.
 - **Frontier query**: list the map's open children (`gh issue list --state open`, scoped to the map's sub-issues / task list), drop any with an open blocker (`issue_dependencies_summary.blocked_by > 0`, or an open issue in the `Blocked by` line) or an assignee; first in map order wins.
 - **Claim**: `gh issue edit <n> --add-assignee @me`, the session's first write.

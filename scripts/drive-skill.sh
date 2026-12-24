@@ -8,7 +8,7 @@
 #   --ref       load the plugin as of that commit, branch or tag; without it, the
 #               working tree as it is on disk, uncommitted edits included
 #   session-id  resume that session (the "session:" line of the previous turn)
-# Env: MODEL (default sonnet), TOOLS (space-separated preapprovals), NO_GIT
+# Env: MODEL and EFFORT (default: this checkout's standard Claude Code tier), TOOLS (space-separated preapprovals), NO_GIT
 #   (1 on the first turn keeps the workdir outside Git on every turn; the
 #   workdir must not already sit in a Git working tree).
 #   READ_ONLY_REVIEW=1 overrides TOOLS for this turn. Require Read alone
@@ -46,6 +46,7 @@ MAIN="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/
 case "$MAIN" in */.git) MAIN="$(cd "${MAIN%/.git}" 2>/dev/null && pwd)" && [ "$MAIN" != "$REPO" ] && DENY+=("$MAIN") ;; esac
 . "$HERE/plugin-copy.sh"
 . "$HERE/fixture-git.sh"
+. "$HERE/tier.sh"
 
 usage() { sed -n '5,10p' "$0"; exit 2; }
 SID=""; REF=""
@@ -85,16 +86,22 @@ SETTINGS="$("$PY" -c 'import json, sys
 cmd = " ".join("\"%s\"" % a for a in sys.argv[1:])
 sys.stdout.write(json.dumps({"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": cmd}]}]}}))' "${HOOK[@]}")" || exit 1
 
+MODEL_NAME="${MODEL:-$(standard_tier "$REPO" "$ROOT" "Claude Code")}"
+[[ "$MODEL_NAME" =~ ^[^[:space:]]+$ ]] \
+  || { echo "FAIL set MODEL or configure the standard Claude Code tier in $(tier_table "$REPO" "$ROOT")"; exit 1; }
+EFFORT_LEVEL="${EFFORT:-$(standard_tier "$REPO" "$ROOT" "Claude Code effort")}"
+
 ARGS=()
 if [ "${READ_ONLY_REVIEW:-0}" = 1 ]; then
   TOOLS=Read
   ARGS+=(--strict-mcp-config --tools Read)
 fi
 ARGS+=(--plugin-dir "$COPY" --add-dir "$COPY" --setting-sources project,local -p "$PROMPT"
-  --model "${MODEL:-sonnet}" --permission-mode acceptEdits
+  --model "$MODEL_NAME" --permission-mode acceptEdits
   --allowedTools "${TOOLS:-Read Write Edit Glob Grep WebSearch WebFetch Agent Bash}"
   --disallowedTools "${RULES[@]}" --settings "$SETTINGS"
   --output-format stream-json --verbose)
+[ -n "$EFFORT_LEVEL" ] && ARGS+=(--effort "$EFFORT_LEVEL")
 [ -n "$SID" ] && ARGS+=(--resume "$SID")
 
 mkdir -p "$WORK/.drive"

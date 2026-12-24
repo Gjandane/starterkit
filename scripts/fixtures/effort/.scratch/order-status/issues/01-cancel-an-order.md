@@ -9,7 +9,6 @@
 **Status:** ready-for-agent
 
 **Model tier:** light
-**Effort:** low
 **Where:** cli
 
 - [ ] `cancelOrder` returns a copy with `status: 'cancelled'` and leaves the input unchanged.

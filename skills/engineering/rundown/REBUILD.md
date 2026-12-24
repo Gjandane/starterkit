@@ -3,7 +3,7 @@
 ### 2. Read
 
 - **Tickets.** On the requested path, use `.scratch/<effort>/issues/*.md` on a local tracker, or the parent issue or spec reference the user gives on a real tracker. On the guarded path, use only the existing file's `Source:`. Read the source's tickets, their `## Run` sections and their blocking links through the operations in `docs/agents/issue-tracker.md` at the git root. Record that same source in the generated file.
-- **Tier table.** `docs/agents/model-tiers.md` at the git root, the column of the harness you are running in.
+- **Tier table.** `docs/agents/model-tiers.md` at the git root, the model and effort columns of the harness you are running in.
 - **Git.** Whether Workspace sits in a Git working tree: `git -C <Workspace> rev-parse --is-inside-work-tree` prints `true`.
 - **Base branch.** Inside Git, read the current branch with `git -C <Workspace> branch --show-current` in either harness.
 - **Workspace.** The absolute project folder against which the ticket and spec paths resolve. For a local tracker, use the folder containing `.scratch/`; for a real tracker, use the current project's repository root. Verify that the local source resolves under this folder.
@@ -18,7 +18,7 @@
 - **Build follow-ups**, on a local tracker: the number, title and `Status` of each ticket in `.scratch/build-follow-ups/issues/`.
 - **Nothing else.** Skip the spec body and the code.
 
-Per ticket take: number, title, `Blocked by`, `Status`, `Type:` (wayfinder decision tickets only), `**Spec:**` link, Model tier, Effort, Where, Constraints, `**Prerequisite:** yes`, and the objective number and set folder of a sketchnote content Issue (a ticket with an `## Approved rules` section). A field the ticket lacks prints as `not set`.
+Per ticket take: number, title, `Blocked by`, `Status`, `Type:` (wayfinder decision tickets only), `**Spec:**` link, Model tier, Where, Constraints, `**Prerequisite:** yes`, and the objective number and set folder of a sketchnote content Issue (a ticket with an `## Approved rules` section). A field the ticket lacks prints as `not set`.
 
 Derive each ticket's **Blocks**: the numbers of the tickets that list it in their `Blocked by`.
 
@@ -30,16 +30,16 @@ For a decision-only effort, cite each skip source by path and line. When either 
 
 The **effort's spec** is the spec the build tickets' `**Spec:**` links name. Resolve a local link against the ticket's own folder and write it relative to Workspace (`../../../docs/specs/0006-x.md` from `.scratch/<effort>/issues/` becomes `docs/specs/0006-x.md`); on a real tracker, use the spec or parent reference the tickets carry. When the links name several specs, the effort's spec is the one whose `Effort:` line names this effort's folder; a ticket linking another spec keeps its own build step and stays out of the whole build. With no build ticket linking a spec yet, it is the file in `docs/specs/` whose `Effort:` line names this effort. The links still find the spec after Ship removes its `Effort:` line.
 
-### 3. Resolve harness, commands and model names
+### 3. Resolve harness, commands, models and efforts
 
-Use the harness running this rebuild for commands, model names and launch blocks, even when the previous header names another harness.
+Use the harness running this rebuild for commands, models, efforts and launch blocks, even when the previous header names another harness.
 
-| Harness     | Command syntax              | Tier column   |
-| ----------- | --------------------------- | ------------- |
-| Claude Code | `/starterkit:<skill> <arg>` | Claude Code   |
-| Codex       | `$starterkit:<skill> <arg>` | Codex         |
+| Harness     | Command syntax              | Tier table columns                     |
+| ----------- | --------------------------- | -------------------------------------- |
+| Claude Code | `/starterkit:<skill> <arg>` | `Claude Code` and `Claude Code effort` |
+| Codex       | `$starterkit:<skill> <arg>` | `Codex` and `Codex effort`             |
 
-Print the model name from the table in place of the tier. With no tier table, print the bare tier (`heavy`, `standard`, `light`), say "tiers" in place of "model names" in the harness line, and add this line after `Workspace:`: "No model tier table. Run `/setup-skills` to map tiers to model names." Write the setup command and every other command in the file, `/rundown` included, in the harness's own syntax.
+Print the model and effort the table gives for the tier, in place of the tier. The table decides the effort, whatever `Effort:` line an older ticket carries. In a table from an older setup, `exacting` uses the `heavy` row, and with no effort columns a ticket's `Effort:` line sets its effort. With no tier table, print the bare tier (`light`, `standard`, `heavy`, `exacting`), say "tiers" in place of "model names" in the harness line, and add this line after `Workspace:`: "No model tier table. Run `/setup-skills` to map tiers to models and efforts." Write the setup command and every other command in the file, `/rundown` included, in the harness's own syntax.
 
 ### 4. Write the file
 
@@ -58,13 +58,13 @@ Sections in this order, which is the order the user runs them: each under a `##`
 - A done step is `[x]`.
 - A step with a ticket ticks from its status, Retro while the Retro marker is current, and every other step as its own section says.
 - A **build step** is the step of one build ticket, Prerequisite or not. Its command runs the `builder` skill with the ticket reference (file path locally, issue number on a real tracker), then the **completion sentence** on the same line, exactly: "Finish every requirement in the ticket, then tick every checkbox in the ticket. You can use subagents to finish the ticket."
-- Steps with no ticket (spec steps, the Verify setup, the whole build, Retro, Ship) show the title and the model name only, plus Ship's `low` effort. Drop the fields they do not have.
+- Steps with no ticket (spec steps, the Verify setup, the whole build, Retro, Ship) show the title, model and effort only. Drop any field with no value, effort included.
 - Tags ("interview", "same session", "optional", "fresh session") close the line after the note, in parentheses.
 
 A build step on Claude Code:
 
 ````markdown
-- [ ] **03 Export a report**. Blocked by: 01. Blocks: 05, 06. Model: `sonnet`, effort: `medium`, where: `cli`.
+- [ ] **03 Export a report**. Blocked by: 01. Blocks: 05, 06. Model: `claude-opus-5-6`, effort: `medium`, where: `cli`.
   ```
   /starterkit:builder .scratch/<effort>/issues/03-export-a-report.md Finish every requirement in the ticket, then tick every checkbox in the ticket. You can use subagents to finish the ticket.
   ```
@@ -115,7 +115,7 @@ Ship
 
 **Verify setup.** Last under Before you start, only while a build ticket not done has Where `desktop`. The `setup-verify` skill, user-invoked so only its command prints: `heavy`, tagged "interview" and "optional". `[x]` when that Verify skill read finds one.
 
-**Spec steps.** In order, each tagged "same session" except where noted. Tier `heavy` for the interview, `standard` for the rest:
+**Spec steps.** In order, each tagged "same session" except where noted. Tier `heavy` for the interview, `exacting` for `review-spec` and `to-tickets`, `standard` for the rest:
 
 1. Brainstorm, only while `ideas.md` exists with no Picked section and there is no Interview log.
 2. Interview, marked "interview": the `interview-with-docs` skill.
@@ -138,7 +138,7 @@ In a decision-only effort, the `to-spec`, `review-spec` and `to-tickets` steps a
 
 When every spec step is ticked, collapse them to the line "Spec steps: done." When any was skipped, keep every spec step with its skip note instead.
 
-**Build.** When a build ticket that is not done and not a Prerequisite links the effort's spec, open with the **whole build**: the line "Build every open ticket of `<effort's spec>` in dependency order on one branch, in a fresh session (model `<heavy model>`):" and one code block with the `builder-spec` skill command and the effort's spec, nothing else on the line (`/starterkit:builder-spec docs/specs/0006-x.md` on Claude Code). It has no checkbox. Then the line "Or run one wave or one ticket at a time:" and the waves. Otherwise (no build ticket yet, every build ticket done, or none of them linking the effort's spec) leave out the whole build and that line: the section starts with the waves, or with the placeholder below when there is no build ticket. Outside a Git working tree, the whole build follows **Outside Git**.
+**Build.** When a build ticket that is not done and not a Prerequisite links the effort's spec, open with the **whole build**: the line "Build every open ticket of `<effort's spec>` in dependency order on one branch, in a fresh session (model `<exacting model>`, effort `<exacting effort>`):" and one code block with the `builder-spec` skill command and the effort's spec, nothing else on the line (`/starterkit:builder-spec docs/specs/0006-x.md` on Claude Code). It has no checkbox. Then the line "Or run one wave or one ticket at a time:" and the waves. Otherwise (no build ticket yet, every build ticket done, or none of them linking the effort's spec) leave out the whole build and that line: the section starts with the waves, or with the placeholder below when there is no build ticket. Outside a Git working tree, the whole build follows **Outside Git**.
 
 Compute waves from `Blocked by` over all build tickets, done or not, so a wave keeps its number across runs. Wave 1 is every ticket whose blockers are all Prerequisite tickets or none; wave N is every ticket whose blockers all sit in earlier waves. Within a wave, list every build step in number order, the done ones as `[x]`.
 
@@ -148,9 +148,9 @@ On a checked-out branch, open each wave with two or more unfinished tickets with
 
 With no build tickets, write the heading and one placeholder line: "No tickets yet. Run `/rundown` again after `to-tickets`." Never invent build steps. In a decision-only effort, the heading holds one skipped step instead, with no command: `- [x] **Separate build**.` and the skip note.
 
-**Retro.** One step, the `retro` skill with no argument: `heavy`, note "run before clearing the last build session". Below it, with no checkbox, the line "Or later, from a fresh chat, name one or several earlier builds by Claude session ID, Codex chat link or ID, title, or transcript path (`builder-spec` lists one per ticket):" and one code block with the `retro` skill and the placeholder `<reference> <reference>`. In a decision-only effort, the builds are the `wayfinder` sessions of its decision tickets: the note reads "run before clearing the last `wayfinder` session", and the parenthesis "(one `wayfinder` session per decision ticket)".
+**Retro.** One step, the `retro` skill with no argument: `exacting`, note "run before clearing the last build session". Below it, with no checkbox, the line "Or later, from a fresh chat, name one or several earlier builds by Claude session ID, Codex chat link or ID, title, or transcript path (`builder-spec` lists one per ticket):" and one code block with the `retro` skill and the placeholder `<reference> <reference>`. In a decision-only effort, the builds are the `wayfinder` sessions of its decision tickets: the note reads "run before clearing the last `wayfinder` session", and the parenthesis "(one `wayfinder` session per decision ticket)".
 
-**Ship.** One step, the `ship` skill with the effort path: `standard`, `low`, tagged "fresh session". `[x]` when the spec's `Status:` is `shipped`. Outside a Git working tree, Ship follows **Outside Git**.
+**Ship.** One step, the `ship` skill with the effort path: `light`, tagged "fresh session". `[x]` when the spec's `Status:` is `shipped`. Outside a Git working tree, Ship follows **Outside Git**.
 
 **Other builds**, only when found. Immediately before Ship in Order and the checklist, show each returned title in plan order with its command in harness syntax to continue now or after Ship. For a missing handoff, name the source decision and flag it for Ship. These are alternatives without checkboxes. They never join this build's waves or block Ship.
 

@@ -12,7 +12,7 @@ Recommended after `/to-spec`, never required. Works on any draft spec.
 
 1. Take the spec path from the user, else ask. Read the spec header: `Effort:` names the folder of the Interview log, `.scratch/<effort>/interview-log.md`. Stop when the spec is missing.
 
-2. Dispatch two read-only sub-agents in parallel. Neither sees this conversation, so each prompt is self-contained: spec path, the paths below, and its axes. Each returns findings as a list, capped at 5 per axis.
+2. Dispatch two read-only sub-agents in parallel. Start both on the `exacting` tier, at the model and effort `docs/agents/model-tiers.md` at the git root maps it to (`heavy` when the table has no `exacting` row). Neither sees this conversation, so each prompt is self-contained: spec path, the paths below, and its axes. Each returns findings as a list, capped at 5 per axis.
 
    Orient reading path, given to both: the glossary and Architecture doc in full (paths in `docs/agents/context-docs.md` at the git root, else `GLOSSARY.md` and `ARCHITECTURE.md` at the root), then only the ADRs and specs linked from the Modules the spec touches. The Spec index (`docs/specs/README.md`) is the fallback for work not yet built.
 

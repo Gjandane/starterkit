@@ -9,7 +9,6 @@
 **Status:** ready-for-agent
 
 **Model tier:** light
-**Effort:** low
 **Where:** cli
 **Constraints:** The packing desk runs `scripts/daily-report.js` on `data/orders.json`. This Issue does not change, replace or bypass either one.
 

@@ -6,7 +6,7 @@
 # arguments and environment and keeps what it was given.
 # Exit 1 on any failure.
 # Usage: scripts/test-drive-skill.sh
-# Covers: scripts/drive-skill.sh scripts/plugin-copy.sh scripts/fixture-git.sh scripts/drive-skill-hook.py
+# Covers: scripts/drive-skill.sh scripts/tier.sh scripts/plugin-copy.sh scripts/fixture-git.sh scripts/drive-skill-hook.py
 set -uo pipefail
 # The pre-commit hook runs this test with GIT_DIR, GIT_INDEX_FILE and the like
 # set for the real repo; drop them so each git call sees the disposable checkout.
@@ -35,6 +35,11 @@ echo '{"name":"demo-market","plugins":[{"name":"demo-kit","source":"./"}]}' >"$P
 echo "committed skill" >"$SKILL/SKILL.md"
 echo "committed sibling" >"$SKILL/REFERENCE.md"
 echo "private" >"$PLUGIN/.scratch/marker"
+mkdir -p "$REPO/docs/agents"
+printf '%s\n' '| Tier | Claude Code | Claude Code effort | Codex | Codex effort |' '| --- | --- | --- | --- | --- |' \
+  '| `heavy` | `other` | `other` | `other` | `other` |' \
+  '| `standard` | `fixture-claude` | `medium` | `fixture-codex` | `high` |' >"$REPO/docs/agents/model-tiers.md"
+unset MODEL EFFORT
 git -C "$REPO" init -q
 git -C "$REPO" add -A 2>/dev/null
 git -C "$REPO" -c user.name=t -c user.email=t@example.com -c core.hooksPath=/dev/null commit -qm base
@@ -144,17 +149,20 @@ out="$(cd "$PLUGIN" && bash "$DRIVE" "$W" "hi" 2>&1)"; code=$?
 grep -qF "hello from fake" <<<"$out" || fail start "agent text not streamed: $out"
 [ "$(session "$out")" = s-1 ] || fail start "session id not printed: $out"
 clean start 1
+[ "$(flag 1 --model)" = fixture-claude ] || fail model "used '$(flag 1 --model)', want the configured standard model"
+[ "$(flag 1 --effort)" = medium ] || fail effort "used '$(flag 1 --effort)', want the configured standard effort"
 [ "$(text 1 SKILL.md)" = "edited skill" ] || fail start "loaded '$(text 1 SKILL.md)', want the working-tree text"
 [ "$(text 1 NEW.md)" = "new sibling" ] || fail start "uncommitted sibling file missing"
 grep -qF '"edited"' "$CALLS/1/plugin/.claude-plugin/plugin.json" || fail start "manifest is not the working-tree one"
 
 # Edit the source, then resume by id: the same copy, still the turn-one text.
 echo "later skill" >"$SKILL/SKILL.md"
-out="$(cd "$PLUGIN" && bash "$DRIVE" "$W" "go on" s-1 2>&1)"; code=$?
+out="$(cd "$PLUGIN" && MODEL=override EFFORT=low bash "$DRIVE" "$W" "go on" s-1 2>&1)"; code=$?
 [ $code = 0 ] || fail resume "exit $code: $out"
 [ "$(flag 2 --resume)" = s-1 ] || fail resume "did not resume the id: $(flag 2 --resume)"
 [ "$(session "$out")" = s-1 ] || fail resume "session id not printed: $out"
 clean resume 2
+[ "$(flag 2 --model) $(flag 2 --effort)" = "override low" ] || fail model "resume ignored MODEL or EFFORT"
 [ "$(flag 2 --plugin-dir)" = "$(flag 1 --plugin-dir)" ] || fail resume "loaded another copy: $(flag 2 --plugin-dir)"
 [ "$(text 2 SKILL.md)" = "edited skill" ] || fail resume "loaded '$(text 2 SKILL.md)', want the turn-one text"
 

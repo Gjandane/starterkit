@@ -26,7 +26,6 @@ Issues for this repo live as markdown files in `.scratch/`. Specs are files in `
 **Spec:** [NNNN <spec title>](../../../docs/specs/NNNN-<slug>.md) (only when the ticket comes from a spec)
 
 **Model tier:** standard
-**Effort:** medium
 **Where:** cli
 **Constraints:** (optional)
 **Prerequisite:** yes (only when it applies)
@@ -38,7 +37,7 @@ Issues for this repo live as markdown files in `.scratch/`. Specs are files in `
 - How to check the work
 ```
 
-Model tier is `heavy`, `standard` or `light`. Effort is `low`, `medium` or `high`. Where is `desktop`, `cli` or `cloud`. No model names.
+Model tier is `light`, `standard`, `heavy` or `exacting`; it sets the model and effort. Where is `desktop`, `cli` or `cloud`. No model names.
 
 ## When a skill says "publish to the issue tracker"
 
@@ -53,7 +52,7 @@ Read the file at the referenced path. The user will normally pass the path or th
 Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
 
 - **Map**: `.scratch/<effort>/map.md` (the Notes / Decisions-so-far / Fog body). It carries `**Scratch:** .scratch/<effort>/` as the first line of its body, above `## Destination`.
-- **Child ticket**: `.scratch/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body. A `Type:` line records the ticket type (`research`/`prototype`/`interview`/`task`), followed by `Model tier:` and `Effort:` lines, with a `Scratch:` line beside them; a `Status:` line records `claimed`/`resolved`.
+- **Child ticket**: `.scratch/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body. A `Type:` line records the ticket type (`research`/`prototype`/`interview`/`task`), followed by a `Model tier:` line, with a `Scratch:` line beside it; a `Status:` line records `claimed`/`resolved`.
 - **Blocking**: use the `Blocked by:` convention above.
 - **Frontier**: scan `.scratch/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins.
 - **Claim**: set `Status: claimed` and save before any work.

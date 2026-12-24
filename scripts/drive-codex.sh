@@ -12,7 +12,7 @@
 # A skill is invoked as $<plugin>:<skill> in the prompt, e.g. $starterkit:guide.
 # One turn at a time per machine: parallel Codex turns stall on Windows, so a
 # second run waits for the first.
-# Env: MODEL (default: this checkout's standard Codex tier), SANDBOX (default
+# Env: MODEL and EFFORT (default: this checkout's standard Codex tier), SANDBOX (default
 #   workspace-write, which keeps .git read-only: a prompt running builder or
 #   builder-spec, which commit and cut worktrees, needs danger-full-access;
 #   auto mode refuses that, so hand such a run's command to the user), CODEX_CLI (the Codex binary; else the one inside the
@@ -71,6 +71,7 @@ case "$MAIN" in */.git)
 esac
 . "$HERE/plugin-copy.sh"
 . "$HERE/fixture-git.sh"
+. "$HERE/tier.sh"
 
 usage() { sed -n '6,7p' "$0"; exit 2; }
 CHAT=""; REF=""
@@ -93,22 +94,12 @@ for d in "${DENY[@]}"; do case "$WORK/" in "$d"/*) echo "FAIL workdir must be ou
 PROMPT="$2"
 
 # Use the same mapping for both sides of a --ref comparison.
-MODEL_NAME="${MODEL:-}"
-if [ -z "$MODEL_NAME" ]; then
-  TIERS="$REPO/docs/agents/model-tiers.md"
-  [ -f "$TIERS" ] || TIERS="$ROOT/skills/engineering/setup-skills/model-tiers.md"
-  MODEL_NAME="$(awk -F'|' '
-    { gsub(/[`[:space:]]/, "") }
-    $2 == "Tier" {
-      for (i = 3; i <= NF; i++) if ($i == "Codex") codex = i
-    }
-    codex && $2 == "standard" { print $codex }
-  ' "$TIERS")"
-  if [[ ! "$MODEL_NAME" =~ ^[^[:space:]]+$ ]]; then
-    echo "FAIL set MODEL or configure the standard Codex tier in $TIERS"
-    exit 1
-  fi
+MODEL_NAME="${MODEL:-$(standard_tier "$REPO" "$ROOT" Codex)}"
+if [[ ! "$MODEL_NAME" =~ ^[^[:space:]]+$ ]]; then
+  echo "FAIL set MODEL or configure the standard Codex tier in $(tier_table "$REPO" "$ROOT")"
+  exit 1
 fi
+EFFORT_LEVEL="${EFFORT:-$(standard_tier "$REPO" "$ROOT" "Codex effort")}"
 
 # Codex desktop ships its CLI inside the app, off PATH. Look there, never on PATH.
 CLI=""
@@ -185,6 +176,7 @@ esac
 # The driver writes the hook itself, so it runs without Codex's stored hook trust.
 ARGS=(--json --skip-git-repo-check -m "$MODEL_NAME" -c "sandbox_mode=\"${SANDBOX:-workspace-write}\""
   --dangerously-bypass-hook-trust)
+[ -n "$EFFORT_LEVEL" ] && ARGS+=(-c "model_reasoning_effort=\"$EFFORT_LEVEL\"")
 if [ -n "$CHAT" ]; then ARGS=(exec resume "${ARGS[@]}" "$CHAT" "$PROMPT")
 else ARGS=(exec "${ARGS[@]}" -C "$(native "$WORK")" "$PROMPT"); fi
 

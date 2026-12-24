@@ -14,7 +14,7 @@
 #               so "round-T" is the same folder as "round-t".
 #   case        run only the named cases
 # Env: HARNESS (claude, the default, or codex), JOBS (default 7) Claude cases at
-#   once, and the driver's own: MODEL and TOOLS in drive-skill.sh, MODEL and
+#   once, and the driver's own: MODEL, EFFORT and TOOLS in drive-skill.sh, MODEL, EFFORT and
 #   SANDBOX in drive-codex.sh, whose header says which skills need a wider one.
 # Writes <new-folder>/<case>.out: the final report, Git history and status, and
 # every ticket file. Fixtures are numbered (shop-1, shop-2), so a driven agent

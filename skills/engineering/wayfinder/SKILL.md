@@ -70,10 +70,12 @@ Each ticket is a **child issue** of the map; the tracker's issue id is its ident
 
 Each ticket carries a `wayfinder:<type>` label, one of `research`, `prototype`, `interview`, `task` (see [Ticket Types](#ticket-types)). `wayfinder:` labels are the only labels a map and its tickets carry, never a triage label like `ready-for-agent`: they are decisions, not implementation work.
 
-Each ticket also carries two Run metadata lines under its type, `Model tier:` and `Effort:`, and nothing else from Run metadata (the tracker doc says where the type sits). Beside them it carries the map's `**Scratch:**` line, copied exactly. Record the tier only, never a model name:
+Each ticket also carries one Run metadata line under its type, `Model tier:`, and nothing else from Run metadata (the tracker doc says where the type sits). Beside it, it carries the map's `**Scratch:**` line, copied exactly. Record the tier only, never a model name:
 
-- **Model tier**: `heavy` for an interview on a decision that is hard to undo, `standard` for a narrower interview, research and prototype, `light` for a task.
-- **Effort**: `low`, `medium` or `high`. Default `medium`; `high` when the question is wide open, `low` when it is narrow and well framed.
+- `light` for a task.
+- `standard` for a narrow interview, research and prototype.
+- `heavy` for an interview on a decision that is hard to undo, or any question that is wide open.
+- `exacting`, ahead of the others, when the answer must satisfy many constraints at the same time.
 
 A session **claims** a ticket by assigning it to the dev driving the map, **first**, before any work, so concurrent sessions skip it. That assignee _is_ the claim: an open, unassigned ticket is unclaimed.
 

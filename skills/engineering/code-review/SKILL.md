@@ -42,7 +42,7 @@ For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#review), include cla
 
 ### 4. Spawn both sub-agents in parallel
 
-A request for this review is the user's request for both sub-agents, on a one-line diff too: the agent that wrote the change is the wrong one to review it. Issue both calls together, in the foreground, and aggregate the reports they return. Start both on the `standard` tier: the model `docs/agents/model-tiers.md` at the git root maps it to.
+A request for this review is the user's request for both sub-agents, on a one-line diff too: the agent that wrote the change is the wrong one to review it. Issue both calls together, in the foreground, and aggregate the reports they return. Start both on the `exacting` tier: the model and effort `docs/agents/model-tiers.md` at the git root maps it to (`heavy` when the table has no `exacting` row).
 
 Complete this step when every applicable reviewer has returned its report with its closing lists: both with a spec, Standards alone when Spec was explicitly skipped below. A report without them has not returned yet: ask that reviewer to finish, or dispatch it again.
 
