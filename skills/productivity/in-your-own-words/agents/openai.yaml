@@ -1,0 +1,5 @@
+interface:
+  display_name: "In Your Own Words"
+  short_description: "Play back my goals and the problem I'm solving"
+policy:
+  allow_implicit_invocation: false

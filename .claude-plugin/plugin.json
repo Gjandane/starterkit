@@ -1,6 +1,6 @@
 {
   "name": "starterkit",
-  "version": "0.1.25",
+  "version": "0.1.26",
   "description": "Interviews, spec/ticket flows, TDD, code review, domain modelling and more.",
   "author": {
     "name": "gjandane",
@@ -56,6 +56,7 @@
     "./skills/productivity/teach",
     "./skills/productivity/to-questionnaire",
     "./skills/productivity/wait-what",
+    "./skills/productivity/in-your-own-words",
     "./skills/productivity/writing-for-agents"
   ]
 }

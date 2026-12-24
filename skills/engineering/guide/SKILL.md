@@ -126,6 +126,7 @@ Off the main flow entirely.
 - **`inking`**: the drawing tools under `sketchnotes` and the pages both builders draw. Reach for it directly to draw or check one page.
 - **`wizard`**: for steps only a **human** can take (credentials, CI secrets, a third-party dashboard, a one-off cutover). It generates an interactive bash script. Model-invoked, so the agent reaches for it when it hits a wall only you can pass.
 - **`wait-what`**: the corrective for a message that did not land. The agent re-pitches what it just said with the context you were missing, in the `GLOSSARY.md` vocabulary.
+- **`in-your-own-words`**: the check that the agent understood you. It restates your goals and the problem you're trying to solve (`wait-what` re-pitches the agent's own message).
 - **`awesome-readme`** helps visitors understand and try a repo, with one GitHub-style web preview before it updates the root README.
 - **`larper`** drafts a LinkedIn post in chat about a repo or personal milestone.
 - **`showcase-media`** finds or captures visuals for either workflow. Use it directly when all you need is the visual.

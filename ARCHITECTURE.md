@@ -108,9 +108,9 @@ The manifest ships 38 skills (engineering, productivity). Claude Code runs `/sta
 
 ### Communication
 
-- Does: carries context to another session, writes a visitor-first root README, drafts a LinkedIn post about a repo or personal milestone, finds or captures visuals for both, collects outside decisions, re-pitches a reply.
-- Lives in: `skills/productivity/handoff/`, `skills/productivity/awesome-readme/`, `skills/productivity/larper/`, `skills/productivity/showcase-media/`, `skills/productivity/to-questionnaire/`, `skills/productivity/wait-what/`
-- Interface: `handoff` temp Markdown with branch, HEAD, uncommitted files, verified versus claimed results and a pickup line, never commits; `awesome-readme` root `README.md` with optional GitHub-style preview (`PREVIEW.md`, `scripts/preview.py`); `larper` draft in chat with optional attachment; `showcase-media` file path and alt text; `to-questionnaire` question file; `wait-what` re-pitch.
+- Does: carries context to another session, writes a visitor-first root README, drafts a LinkedIn post about a repo or personal milestone, finds or captures visuals for both, collects outside decisions, re-pitches a reply, restates the user's goals.
+- Lives in: `skills/productivity/handoff/`, `skills/productivity/awesome-readme/`, `skills/productivity/larper/`, `skills/productivity/showcase-media/`, `skills/productivity/to-questionnaire/`, `skills/productivity/wait-what/`, `skills/productivity/in-your-own-words/`
+- Interface: `handoff` temp Markdown with branch, HEAD, uncommitted files, verified versus claimed results and a pickup line, never commits; `awesome-readme` root `README.md` with optional GitHub-style preview (`PREVIEW.md`, `scripts/preview.py`); `larper` draft in chat with optional attachment; `showcase-media` file path and alt text; `to-questionnaire` question file; `wait-what` re-pitch; `in-your-own-words` restated goals and problem.
 - Uses: awesome-readme and larper use interview, showcase-media
 - ADRs: none
 - Specs: [0008 Small sharpens](docs/specs/0008-small-sharpens.md), [0012 Guide and rundown integration](docs/specs/0012-guide-and-rundown-integration.md), amends 0001 The starterkit skills plugin

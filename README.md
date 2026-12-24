@@ -90,6 +90,7 @@ I kept upstream's folder layout and most skill names, so you can diff the two re
 
 - **awesome-readme and showcase-media.** awesome-readme agrees on a reader and a focus with you, drafts the root README and can show a GitHub-style preview before it writes. showcase-media finds or captures the screenshot, GIF or diagram, and the same file works in a README and a post.
 - **larper.** Drafts a LinkedIn post about a repo or a personal milestone, tuned to the reader you pick.
+- **in-your-own-words.** The agent restates your goals and the problem you're trying to solve, so you can correct a misreading early.
 - **sketchnotes and inking.** Plan and draw illustrated study notes as one print-ready PDF. inking renders each page and flags ink that crosses a label.
 
 ### Changed skills
@@ -179,6 +180,7 @@ Skills split by who can start them. **User-invoked** skills run only when you ty
 - **[teach](./skills/productivity/teach/SKILL.md).** Learn a new skill or concept over several sessions, with the current folder as the lesson workspace.
 - **[to-questionnaire](./skills/productivity/to-questionnaire/SKILL.md).** Turn a decision only someone else can make into a Markdown questionnaire for them to fill in.
 - **[wait-what](./skills/productivity/wait-what/SKILL.md).** Run it when a reply doesn't make sense. The agent explains again with the context you were missing, using your glossary's words.
+- **[in-your-own-words](./skills/productivity/in-your-own-words/SKILL.md).** Run it to check the agent understood you. It restates your goals and the problem you're trying to solve.
 
 **Model-invoked**
 
