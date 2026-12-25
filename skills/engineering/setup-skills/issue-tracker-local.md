@@ -7,7 +7,7 @@ Issues for this repo live as markdown files in `.scratch/`. Specs are files in `
 - Base: every `.scratch/` path, in a ticket, on a `**Scratch:**` line or in this doc, resolves against the folder that holds `docs/agents/`; `.scratch/` sits beside `docs/`
 - One feature per directory: `.scratch/<effort>/`
 - Implementation issues are one file per ticket at `.scratch/<effort>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file
-- `Blocked by:` lists ticket numbers from the same folder. For a blocker in another effort, use its path, `.scratch/<upstream effort>/issues/<NN>-<slug>.md`. A ticket is unblocked when every listed blocker has status `resolved` or `done`.
+- `Blocked by:` lists ticket numbers from the same folder. For a blocker in another effort, use its path, `.scratch/<upstream effort>/issues/<NN>-<slug>.md`. A ticket is unblocked when every listed blocker has status `resolved`, `done` or `wontfix`.
 - Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
 

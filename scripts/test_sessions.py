@@ -1,15 +1,18 @@
 """Tests for the retro skill's sessions.py through its command line.
 Usage: python scripts/test_sessions.py
-Covers: skills/engineering/retro/sessions.py
+Covers: skills/engineering/retro/sessions.py skills/engineering/retro/COMPLETION-MARKER.md skills/engineering/ship/SKILL.md skills/engineering/setup-skills/issue-tracker-local.md skills/engineering/builder-spec/SKILL.md
 """
 import os
+import re
+import runpy
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / "skills" / "engineering" / "retro" / "sessions.py"
+ENGINEERING = Path(__file__).resolve().parents[1] / "skills" / "engineering"
+SCRIPT = ENGINEERING / "retro" / "sessions.py"
 FAILURES = []
 A = "aaaaaaaa-1111-4111-8111-111111111111"
 B = "bbbbbbbb-2222-4222-8222-222222222222"
@@ -149,6 +152,24 @@ with tempfile.TemporaryDirectory() as tmp:
     p = project("spaced", "ship it", t01=ticket("01: One", "resolved", A))
     check("a path with a space", run("due", p.path("01")), 0, '`/starterkit:retro ".scratch/ship it"`')
 
+    # due, one effort with a dropped ticket: `wontfix` closes a ticket, and nobody built it.
+    p = project("dropped", t01=ticket("01: One", "resolved", A), t02=ticket("02: Dropped", "wontfix"),
+                t03=ticket("03: Three", sessions=B))
+    same("a clean ticket prints nothing", run("due", p.path("01")), (0, ""))
+    p.put("01", ticket("01: One", "resolved", A, end=REPAIR))
+    check("a repair still fires early", run("due", p.path("01")), 0, "01 needed repairs", absent=("every ticket",))
+    p.put("03", ticket("03: Three", "resolved", B))
+    check("a dropped ticket leaves the effort's retro due", run("due", p.path("03")), 0,
+          "every ticket of ship-it is done", absent=("needed repairs", "cannot find"))
+    p.put("03", ticket("03: Three", "wontfix", B))
+    check("dropping the last ticket makes it due too", run("due", p.path("03")), 0, "every ticket of ship-it is done")
+    check("a dropped ticket's session is still read", run("mark", p.effort, "--session", A), 1,
+          "not reviewed: %s (03)" % B, absent=("open:", "no session recorded"))
+    time.sleep(0.02)
+    check("a dropped ticket needs no session", run("mark", p.effort, "--session", A, "--session", B), 0, "wrote",
+          absent=("No session recorded",))
+    check("and the marker counts", run("status", p.effort), 0, "retro current")
+
     # mark and status: only a review of every recorded session finishes the effort.
     p = project("mark", t01=ticket("01: One", "resolved", A), t02=ticket("02: Two", sessions=B),
                 t03=ticket("03: Lost", "resolved"))
@@ -183,6 +204,16 @@ with tempfile.TemporaryDirectory() as tmp:
     time.sleep(0.02)
     check("decisions with it", run("mark", p.effort, "--session", A, "--decision-only"), 0, "wrote")
     check("decisions current", run("status", p.effort), 0, "retro current")
+
+# Each skill that says which local statuses close a ticket names the ones the
+# script counts. `closed` is a real tracker's word, so the docs leave it out.
+CLOSED = sorted(set(runpy.run_path(str(SCRIPT))["DONE"]) - {"closed"})
+for doc, opening in (("retro/COMPLETION-MARKER.md", "A ticket is done when"),
+                     ("ship/SKILL.md", "A ticket is **done** when"),
+                     ("setup-skills/issue-tracker-local.md", "A ticket is unblocked when"),
+                     ("builder-spec/SKILL.md", "A ticket is done, and never rebuilt, when")):
+    rule = re.search(re.escape(opening) + r"[^.]*", (ENGINEERING / doc).read_text(encoding="utf-8"))
+    same("%s names the closed statuses" % doc, sorted(re.findall(r"`(\w+)`", rule[0])) if rule else "no such rule", CLOSED)
 
 if FAILURES:
     print("%d failed" % len(FAILURES))

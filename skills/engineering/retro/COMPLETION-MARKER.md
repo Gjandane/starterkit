@@ -13,14 +13,14 @@ Any other ticket waits for the effort's retro.
 
 ## Covered tickets
 
-A Decision ticket carries a local `Type:` line or a tracker label for its Wayfinder ticket type. Other tickets are build tickets. A ticket is done when its local Status is `resolved` or `done`, or its tracker issue is closed.
+A Decision ticket carries a local `Type:` line or a tracker label for its Wayfinder ticket type. Other tickets are build tickets. A ticket is done when its local Status is `resolved`, `done` or `wontfix`, or its tracker issue is closed.
 
 The marker covers every build ticket in the effort. When there are no build tickets, it covers every Decision ticket.
 
 ## When to write
 
 - **Shipped.** If Ship removed the effort folder, leave it deleted.
-- **Build tickets.** Write the marker once the last build ticket is done and one review covered every session the tickets name. Any open build ticket, including one a builder stopped, leaves the effort mid-build. A done ticket that names no session blocks the marker until a search for its session fails. The marker names that ticket, and each session whose record is gone.
+- **Build tickets.** Write the marker once the last build ticket is done and one review covered every session the tickets name. Any open build ticket, including one a builder stopped, leaves the effort mid-build. A done ticket that names no session, unless it is `wontfix`, blocks the marker until a search for its session fails. The marker names that ticket, and each session whose record is gone.
 - **Decision-only.** With no build tickets, write the marker only when at least one Decision ticket exists and both skip sources establish that the Decision tickets delivered the work:
   - The effort's `interview-log.md` has `Status: done` and a settled `D<n>` recording the user's choice to skip writing a spec and creating build tickets.
   - The effort's `map.md` (the `wayfinder:map` issue on a tracker) credits the Decision tickets with the deliverable in Destination or Notes, has no open item under Not yet specified, and every Decision ticket is done.

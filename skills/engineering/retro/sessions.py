@@ -19,7 +19,8 @@ list    Prints each recorded session with its tickets, then the done tickets
 due     After a build, prints the retro the user owes, or nothing. Two things
         make one due: the last build ticket of the effort is done, or a closed
         ticket has a Repair history. The effort's retro covers both, so it is
-        printed alone. A `*-follow-ups` folder is no effort: only repairs count.
+        printed alone. A `wontfix` ticket is done, and needs no session. A
+        `*-follow-ups` folder is no effort: only repairs count.
 mark    Writes the effort's retro-done.md when every build ticket is done and
         the review covers every recorded session. --unavailable names a session
         whose record is gone. A done ticket that names no session blocks the
@@ -51,7 +52,8 @@ TYPE = re.compile(r"^\**Type\**\s*:", re.I)
 PREREQUISITE = re.compile(r"^\*\*Prerequisite:\*\*\s*yes\b", re.I)
 NOT_RUN = re.compile(r"^\*\*Not run\.?\*\*", re.I)
 HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
-DONE = ("resolved", "done", "closed")
+DROPPED = "wontfix"  # closed without a build, as a real tracker closes it
+DONE = ("resolved", "done", "closed", DROPPED)
 MARKER = "retro-done.md"
 
 
@@ -162,7 +164,7 @@ class Ticket:
                 self.exempt = True
         self.done = self.status in DONE
         # A step only the user does, or a ticket closed unbuilt, has no session to name.
-        self.unrecorded = self.done and not self.sessions and not self.exempt
+        self.unrecorded = self.done and not self.sessions and not self.exempt and self.status != DROPPED
 
     @property
     def number(self):

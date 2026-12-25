@@ -27,9 +27,9 @@ On a real tracker, also take the parent issue: the reference the user gives, els
 
 ### 2. Check the tickets
 
-Tickets: `.scratch/<effort>/issues/*.md` on a local tracker, the parent issue's child issues on a real tracker. A ticket is **done** when its Status is `resolved` or `done` (local) or the issue is closed (tracker).
+Tickets: `.scratch/<effort>/issues/*.md` on a local tracker, the parent issue's child issues on a real tracker. A ticket is **done** when its Status is `resolved`, `done` or `wontfix` (local) or the issue is closed (tracker).
 
-Any ticket not done: stop. List each open ticket as number, title and status, write nothing. No tickets at all passes this check except for a planned build below.
+Any ticket not done: stop. List each open ticket as number, title and status, write nothing. Every build ticket dropped as `wontfix`: stop too and say that nothing was built. No tickets at all passes this check except for a planned build below.
 
 For an Interview log with a `Plan:` header, require a completed build ticket or the [decision-only delivery evidence](../retro/COMPLETION-MARKER.md#when-to-write). Otherwise stop and print the effort's Rundown command. Resolved Decision tickets alone prove only that the questions were answered.
 
