@@ -41,13 +41,19 @@ half recorded without the first.
 
 A ticket whose Status is resolved, done or closed fails while any `- [ ]` box
 remains: a criterion its evidence does not show stays open, and so does the ticket.
+It fails too while a note beneath a step tells of a run that failed or varied and
+the ticket has no Repair history and no step marked as a Base failure.
+It fails too for a ticked criterion that no record copies, in whole, by one of its
+sentences or by a part of four words or more: every step can pass while that
+criterion was never looked at.
 
 The reader judges each clause and appends [shown] when the words prove it.
 The check enforces verdict coverage, leaving the judgment to the reader.
 
 Exit 0: every step has a complete record; prints them.
 Exit 1: names each step whose record is stale, missing, incomplete or not in its
-source, and a closed ticket's unticked boxes.
+source, and a closed ticket's unticked boxes, unrecorded criteria and failed runs
+without a repair entry.
 Exit 2: a git or usage error, or no Verify step was found.
 Python 3.8 or later, standard library only.
 """
@@ -59,6 +65,7 @@ import sys
 from pathlib import Path
 
 RULES = Path(__file__).resolve().parent.parent / "ISSUE-WORK.md"
+REPAIRS = RULES.with_name("REPAIRS.md")
 VERDICT = " [shown]"
 FORM = '- "<clause>": "<words copied from the source>" (<command, log path or file:line>)' + VERDICT
 
@@ -75,6 +82,7 @@ UNMET = re.compile(r"^[\s*_]*(?:unmet|not met|not shown|unrun|not run)\b", re.I)
 CLAIMS = ("inferred", "unproven")
 STATUS = re.compile(r"^\s*\**Status\**\s*:\s*\**\s*(resolved|done|closed)\b", re.I | re.M)
 OPEN_BOX = re.compile(r"^\s*[-*+]\s+\[ \]\s+(.*)$")
+TICKED_BOX = re.compile(r"^\s*[-*+]\s+\[[xX]\]\s+(.*)$")
 # Left to right: a `code span` (skipped, so a command's own quotes are not copied words),
 # a quoted run, or a (group). A group inside quotes stays part of the quote.
 TOKEN = re.compile(r'`[^`]*`|["“](?P<quote>[^"“”]*)["”](?P<lead>\s*:)?|\((?P<group>[^()]*)\)')
@@ -85,6 +93,9 @@ SPEC_PATH = re.compile(r"(?:\]\(|`)([^)`#]+\.md)")
 SPEC_LINK = re.compile(r"\[Spec\b[^\]]*\]\(([^)#\s]+\.md)", re.I)
 RECORDS = re.compile(r"^#{1,6}\s+(?:Build notes|Comments|Repair history)\b", re.I | re.M)
 CUT_TAIL = re.compile(r"[\s,;:]+((?:and|but|or|unless|except)\s+(.+))$", re.I | re.S)
+FAILED_RUN = re.compile(r"\b(?:failed|varied|intermittent|flaky)\b", re.I)
+NONE_FAILED = re.compile(r"\b(?:0|no|none|nothing)\b(?:\s+\w+){0,4}\s+failed\b", re.I)  # "0 of 40 at once failed"
+SETTLED = re.compile(r"^#{1,6}\s+Repair history\b|\(base failure:", re.I | re.M)
 MIN_CLAUSE_WORDS = 4
 MIN_TAIL_WORDS = 3
 LINE_REF = re.compile(r":\d+(?:-\d+)?$")
@@ -255,6 +266,42 @@ def open_boxes(text):
     return boxes
 
 
+def unrepaired(text, steps):
+    """The notes of a closed ticket that tell of a failed run, when nothing on it says how the failure was settled."""
+    if not STATUS.search(text) or SETTLED.search(text):
+        return []
+    notes = [item for items in steps.values() for item in items if fault(item) == ""]
+    return [note for note in notes if FAILED_RUN.search(NONE_FAILED.sub("", note))]
+
+
+def unrecorded(text, steps):
+    """The ticked criteria of a closed ticket that no Verify record copies."""
+    if not STATUS.search(text):
+        return []
+    end = RECORDS.search(text)
+    criteria, item, fenced, verify = [], False, False, False
+    for line in (text[:end.start()] if end else text).splitlines():
+        if re.match(r"^\s*(```|~~~)", line):
+            fenced, item = not fenced, False
+            continue
+        if fenced:
+            continue
+        if START.match(line) or END.match(line):
+            verify, item = bool(START.match(line)), False
+        elif not verify and TICKED_BOX.match(line):
+            criteria.append(TICKED_BOX.match(line).group(1))
+            item = True
+        elif item and line.strip() and not BULLET.match(line):
+            criteria[-1] += " " + line.strip()
+        else:
+            item = False
+    clauses = [c.lower() for items in steps.values() for c in clause_sentences(items)]
+
+    def copied(sentence):
+        return any(sentence in c or (len(c.split()) >= MIN_CLAUSE_WORDS and c in sentence) for c in clauses)
+    return [c for c in criteria if not any(copied(s.lower()) for s in split_sentences(c))]
+
+
 def parse(text):
     """Return {step text: [record item, ...]} for every Verify section."""
     steps, items = {}, None
@@ -382,10 +429,15 @@ def requirements(text, sources):
     return sentences, unread
 
 
+def clause_sentences(items):
+    """Every sentence the clauses of these record lines copy."""
+    return [c for m in map(CLAUSE.match, items) if m
+            for part in re.split(r'["”],\s*["“]', m.group("clause")) for c in split_sentences(part)]
+
+
 def cut_clauses(items, sentences):
     """Clauses that copy a sentence up to a conjunction, with the rest on no line of the step."""
-    clauses = [c for m in map(CLAUSE.match, items) if m
-               for part in re.split(r'["”],\s*["“]', m.group("clause")) for c in split_sentences(part)]
+    clauses = clause_sentences(items)
     lowered = sorted((c.lower() for c in clauses), key=len, reverse=True)
     for clause in dict.fromkeys(clauses):
         if len(clause.split()) < MIN_CLAUSE_WORDS or clause in sentences:
@@ -470,12 +522,24 @@ def main():
               % (len(boxes), "" if len(boxes) == 1 else "es"))
         for box in boxes:
             print("     - [ ] " + short(box))
+    failures = unrepaired(text, steps)
+    if failures:
+        print("FAIL repairs: a note tells of a failed run, and the ticket has no `## Repair history` and no step marked (base failure: ...):")
+        for note in failures:
+            print("     - " + short(note))
+        print("  Follow %s, or %s for a failure the base has too." % (REPAIRS, REPAIRS.with_name("BASE-FAILURE.md")))
+    gaps = unrecorded(text, steps)
+    if gaps:
+        print("FAIL criteria: the ticket is closed with %d ticked criteri%s no record copies. Under the step that "
+              "shows it, or the closest one, add a line that copies its sentence:" % (len(gaps), "on" if len(gaps) == 1 else "a"))
+        for gap in gaps:
+            print("     - [x] " + short(gap))
     if failed:
         print("%d of %d Verify steps have no complete record. Each clause takes one line beneath its step:"
               % (failed, len(steps)))
         print("  " + FORM)
         print("Rules: the Verify section of %s" % RULES)
-    if failed or boxes:
+    if failed or boxes or failures or gaps:
         sys.exit(1)
     print("Every recorded clause has a verdict. Check each judgment against the copied words before closure.")
 

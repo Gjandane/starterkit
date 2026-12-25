@@ -8,7 +8,7 @@ Take the first case that fits each finding:
 2. **The finding is essential.** Propose one ticket per run, for the most harmful finding. Findings with the same cause share it. Mark the report line of any other essential finding "also qualifies".
 3. **The user asks for a tidy-up ticket.** One ticket bundles the findings they name. It goes outside the effort unless they name a place. Their request is the yes.
 
-A proposal opens with `Follow-up:` and gives the finding, its harm, any new ticket's path and each `Blocked by` edit, then asks whether to go ahead. A `Blocked by` edit alone is a proposal too. It goes at the end of the report: in `builder` just above the retro offer, below the next step, in `builder-spec` just above the retro references, in a wave just above the next step. Write no ticket file until the user says yes. Without an answer the finding stays a report line.
+A proposal opens with `Follow-up:` and gives the finding, its harm, any new ticket's path and each `Blocked by` edit, then asks whether to go ahead. A `Blocked by` edit alone is a proposal too. It goes at the end of the report: in `builder` just above the retro line, below the next step, in `builder-spec` just above the retro line, in a wave just above the next step. Write no ticket file until the user says yes. Without an answer the finding stays a report line.
 
 **A rundown edited by hand.** A `rundown.md` that exists and that `rundown`'s guard skips counts as edited by hand. Leave it alone. The report with the proposal prints each new or changed step, ready to paste, and where it goes. That replaces the "Tickets changed. Run `/rundown`" line, which would lead to an overwrite. With no `rundown.md`, print that line as usual.
 

@@ -13,7 +13,7 @@
   - The section headings of `.scratch/<effort>/ideas.md`, to see whether it has a Picked section.
   - **The map**, `.scratch/<effort>/map.md` (on a real tracker, the `wayfinder:map` issue): its Destination, Notes, Decisions so far, Not yet specified and Out of scope sections.
   - **Other builds.** Run `python <rundown folder>/continuations.py <effort path>` ([script](continuations.py)). For any agreed [later build](../../productivity/interview/INTERVIEW-LOG.md#later-builds) in the log or map missing from the list, check the Spec index for delivery. Flag a missing handoff when neither record exists. A resolved Decision settles planning only.
-- **Retro marker and skip sources.** Read [the completion marker rules](../retro/COMPLETION-MARKER.md) to classify the effort's tickets, identify a decision-only effort and determine whether its marker is current.
+- **Retro marker and skip sources.** Read [the completion marker rules](../retro/COMPLETION-MARKER.md) to classify the effort's tickets and identify a decision-only effort. On a local tracker the marker is current when `python <retro folder>/sessions.py status <effort path>` ([script](../retro/sessions.py)) exits 0. On a real tracker, judge it by those rules.
 - **Verify skill.** Whether Workspace holds `.claude/skills/verify-*/SKILL.md`.
 - **Build follow-ups**, on a local tracker: the number, title and `Status` of each ticket in `.scratch/build-follow-ups/issues/`.
 - **Nothing else.** Skip the spec body and the code.
@@ -148,7 +148,7 @@ On a checked-out branch, open each wave with two or more unfinished tickets with
 
 With no build tickets, write the heading and one placeholder line: "No tickets yet. Run `/rundown` again after `to-tickets`." Never invent build steps. In a decision-only effort, the heading holds one skipped step instead, with no command: `- [x] **Separate build**.` and the skip note.
 
-**Retro.** One step, the `retro` skill with no argument: `exacting`, note "run before clearing the last build session". Below it, with no checkbox, the line "Or later, from a fresh chat, name one or several earlier builds by Claude session ID, Codex chat link or ID, title, or transcript path (`builder-spec` lists one per ticket):" and one code block with the `retro` skill and the placeholder `<reference> <reference>`. In a decision-only effort, the builds are the `wayfinder` sessions of its decision tickets: the note reads "run before clearing the last `wayfinder` session", and the parenthesis "(one `wayfinder` session per decision ticket)".
+**Retro.** One step, the `retro` skill with the effort path, or on a real tracker the reference from `Source:`: `exacting`, tagged "fresh session", note "reviews every session the tickets name". On a local tracker run `python <retro folder>/sessions.py list <effort path>`. When it prints `no session recorded` lines, add one indented bullet beneath the step: "No session recorded for <ticket numbers>: add their session IDs to the command." In a decision-only effort the command carries the placeholder `<reference> <reference>` instead of the path, and the note reads "name the `wayfinder` session of each decision ticket".
 
 **Ship.** One step, the `ship` skill with the effort path: `light`, tagged "fresh session". `[x]` when the spec's `Status:` is `shipped`. Outside a Git working tree, Ship follows **Outside Git**.
 

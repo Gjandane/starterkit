@@ -97,7 +97,7 @@ with tempfile.TemporaryDirectory() as tmp:
     big = Path(tmp) / "big.jsonl"
     write(big, CLAUDE * 20000)
     # A reader that stops after one line (`| head -1`) closes the pipe mid-write.
-    p = subprocess.Popen([sys.executable, "-I", str(SCRIPT), str(big)], cwd=WORK,
+    p = subprocess.Popen([sys.executable, "-I", str(SCRIPT), str(big), "--max", "0"], cwd=WORK,
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     p.stdout.readline()
     p.stdout.close()
@@ -105,6 +105,47 @@ with tempfile.TemporaryDirectory() as tmp:
     expect("closed pipe ends quietly", (p.wait(), err) == (0, ""))
     code, out, err = run(str(Path(tmp) / "missing.jsonl"))
     expect("missing record still fails", code != 0 and "missing.jsonl" in err)
+
+with tempfile.TemporaryDirectory() as tmp:
+    # A tool call shows about 30 KB, so a long record comes in pages that split no record line.
+    WORK = tmp
+    long = Path(tmp) / "long.jsonl"
+    say = lambda n: {"type": "assistant", "message": {"content": [
+        {"type": "text", "text": f"{n} " + "word " * 90}, {"type": "tool_use", "name": "Bash", "input": {"command": f"echo {n}"}}]}}
+    write(long, [say(n) for n in range(1, 201)])
+    pages, start = [], "1"
+    while start and len(pages) < 20:
+        done = subprocess.run([sys.executable, "-I", str(SCRIPT), str(long), "--from", start], cwd=WORK, capture_output=True)
+        rows = done.stdout.decode("utf-8").splitlines()
+        start = rows.pop().removeprefix("more: --from ") if rows[-1].startswith("more: ") else ""
+        pages.append((len(done.stdout), rows))
+    expect("each page is small enough to show", len(pages) > 2 and all(size < 29000 for size, _ in pages))
+    whole = run(str(long), "--max", "0")[1]
+    expect("the pages together are the whole record, and no limit prints it at once",
+           [row for _, rows in pages for row in rows] == whole and len(whole) == 400)
+    expect("an entry above the limit is printed whole, then the next page is named",
+           run(str(long), "--max", "50")[1][-1] == "more: --from 2" and len(run(str(long), "--max", "50")[1]) == 3)
+
+with tempfile.TemporaryDirectory() as tmp:
+    # The harness repeats some reminders every turn. The advisor's calls are blocks of their own kind.
+    WORK = tmp
+    record = Path(tmp) / "r.jsonl"
+    style = {"type": "attachment", "attachment": {"type": "output_style", "content": "Be concise"}}
+    write(record, [style, CLAUDE[1], style, {"type": "attachment", "attachment": {"type": "output_style", "content": "Be long"}}, style,
+                   {"type": "assistant", "message": {"content": [{"type": "server_tool_use", "name": "advisor", "input": {}}]}},
+                   {"type": "assistant", "message": {"content": [{"type": "advisor_tool_result", "content": {
+                       "type": "advisor_redacted_result", "encrypted_content": "EswrCjYI"}}]}},
+                   {"type": "assistant", "message": {"content": [{"type": "advisor_tool_result", "content": {
+                       "type": "advisor_result", "text": "Read the rules first"}}]}}])
+    tail = ["6 CALL advisor {}", "7 RESULT advisor_redacted_result", "8 RESULT advisor_result Read the rules first"]
+    expect("a repeated reminder is printed once and counted, and advisor calls show", run(str(record))[1] == [
+        "1 ATTACHMENT output_style Be concise", "2 USER hello café", "4 ATTACHMENT output_style Be long", *tail,
+        "left out: 2 repeats of output_style (first at line 1)"])
+    expect("the line that names the next page comes last", run(str(record), "--max", "70")[1] == [
+        "1 ATTACHMENT output_style Be concise", "2 USER hello café",
+        "left out: 1 repeat of output_style (first at line 1)", "more: --from 4"])
+    expect("a later page knows what an earlier one printed", run(str(record), "--from", "5")[1] == [
+        *tail, "left out: 1 repeat of output_style (first at line 1)"])
 
 with tempfile.TemporaryDirectory() as tmp:
     # One session, two records: it moved to another folder, so the second goes on.

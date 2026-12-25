@@ -12,6 +12,5 @@ For each session, once its hold turn ends: set the ticket's model (full id, e.g.
 ## Cleanup
 
 ```
-After the checks, list each ticket with its session link or ID. Ask me once: "Want to run /starterkit:retro in any of these sessions before cleanup? Run it in whichever sessions you choose, then reply here when done, or reply skip." Keep every session and worktree open until I reply skip or confirm my retros are finished.
-Then clean up each fully merged branch whose worktree is clean. Keep and report any session, worktree and branch with uncommitted files or unmerged commits so I can review the retro's changes. For the rest, archive the sessions first to release Windows folder locks, remove their worktrees with git worktree remove, run git worktree prune, then delete their branches with git branch -d.
+After the checks, list each ticket with its session link or ID. Then clean up each fully merged branch whose worktree is clean. A later retro reads the saved session records, so no session has to stay open for it. Keep and report any session, worktree and branch with uncommitted files or unmerged commits. For the rest, archive the sessions first to release Windows folder locks, remove their worktrees with git worktree remove, run git worktree prune, then delete their branches with git branch -d.
 ```

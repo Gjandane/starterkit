@@ -33,6 +33,8 @@ Any ticket not done: stop. List each open ticket as number, title and status, wr
 
 For an Interview log with a `Plan:` header, require a completed build ticket or the [decision-only delivery evidence](../retro/COMPLETION-MARKER.md#when-to-write). Otherwise stop and print the effort's Rundown command. Resolved Decision tickets alone prove only that the questions were answered.
 
+For a local effort with build tickets, run `python <retro folder>/sessions.py status <effort path>` ([script](../retro/sessions.py)). On exit 1, open the step 4 plan with "Retro pending", the reasons it prints and the command `/starterkit:retro <effort path>` (`$starterkit:` in Codex): this ship deletes the tickets and the sessions they name. The user may still approve the ship.
+
 For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#release), for an effort delivering audit files, verify the release record before closing the effort. Keep the evidence and signed versions outside disposable Scratch.
 
 ### 3. Read

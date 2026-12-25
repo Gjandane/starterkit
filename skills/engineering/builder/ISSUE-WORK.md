@@ -17,7 +17,7 @@ When Verify needs permission to send project data, name the recipient and the da
 
 For any Issue Verify failure, including a regression in an extra case outside the listed steps, follow [Repairs](REPAIRS.md) before replaying or fixing it. An unresolved regression keeps the Issue open and blocks merge even when every listed step passes.
 
-Run every Verify step in order on the final revision. A step passes only on evidence recorded for it in this run, taken after the last edit to what it tests: a later edit reruns the step. Record it beneath the step's Verify line on the ticket, in the commit that closes the ticket (a comment on a real tracker): a step with no evidence beneath it is unrun. Before running a step, list its clauses there, one line each: every result the step, the acceptance criteria it covers and the spec require of that case, each copied word for word as a whole sentence or list item. Split one only across lines that together keep all of it. Then complete each line:
+Run every Verify step in order on the final revision. A step passes only on evidence recorded for it in this run, taken after the last edit to what it tests: a later edit reruns the step. Record it beneath the step's Verify line on the ticket, in the commit that closes the ticket (a comment on a real tracker): a step with no evidence beneath it is unrun. Before running a step, list its clauses there, one line each: every result the step, the acceptance criteria it covers and the spec require of that case, each copied word for word as a whole sentence or list item. Split one only across lines that together keep all of it. An acceptance criterion that no step covers gets its line under the closest step. For example, a README sentence that no drive reaches still needs its own line. Then complete each line:
 
 `- "<clause>": "<words copied from the source>" (<the command, saved log path or file:line they came from>) [shown]`
 
@@ -45,7 +45,7 @@ For example, these records check the exact greeting and recompute the total:
 
 On a reopened ticket, replace the old Verify records. When output repeats, cite this run's log path or tested commit alongside the command.
 
-Before the commit that closes the ticket, run `scripts/check_verify.py` from this file's folder on the ticket (on a real tracker, on the file that holds your Verify comment), by absolute path and with the first of `python3` or `python` that runs. For a local ticket on an implementer branch add `--base <integration branch>` to catch inherited records. Fix each reported fault and run it again. Read the complete output and confirm each verdict before closure.
+Before the ticket closes, run `scripts/check_verify.py` from this file's folder on it, by absolute path and with the first of `python3` or `python` that runs. On a local tracker, set the Status to resolved first and commit after: the check for unticked boxes reads that Status. On a real tracker, run it on the file that holds your Verify comment. For a local ticket on an implementer branch add `--base <integration branch>` to catch inherited records. Fix each reported fault and run it again. Read the complete output and confirm each verdict before closure.
 
 A bare done report, cached output, a timestamp or "it compiles" is not proof. Save a full check's whole output to a file and record the command's own exit code: a filter such as `tail` can drop the failing test's name and return its own exit code.
 

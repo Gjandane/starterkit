@@ -4,11 +4,17 @@ line per message, tool call or tool result, each prefixed with its record line
 number. Writes nothing: output goes to stdout only.
 
 Usage: read-record.py RECORD [--from N] [--to N] [--find REGEX]
-                      [--text N] [--call N] [--result N]
+                      [--text N] [--call N] [--result N] [--max BYTES]
 --from/--to  keep only record lines N..M
 --find       keep only entries whose printed line matches REGEX
 --text/--call/--result  characters kept per message / tool call / tool result
              (defaults 600 / 400 / 250; 0 keeps everything)
+--max        bytes to print before stopping between two record lines
+             (default 28000, about what one tool call shows; 0 prints on)
+
+When the record goes on, the last line is `more: --from N`: run it again from
+there. An attachment printed before with the same text, such as a reminder the
+harness repeats every turn, is left out, and a line at the end counts those.
 
 A session that changes its working folder (a worktree, say) goes on in a second
 record under that folder's name. When a later copy exists, the first line names it.
@@ -54,6 +60,11 @@ def claude(d):
             yield "call", b.get("name", "") + " " + json.dumps(b.get("input"), ensure_ascii=False)
         elif k == "tool_result":
             yield "result", blocks_text(b.get("content"))
+        elif k == "server_tool_use":  # a tool the API runs itself, such as the advisor
+            yield "call", b.get("name", "") + " " + json.dumps(b.get("input"), ensure_ascii=False)
+        elif k and k.endswith("_tool_result"):
+            c = b.get("content")
+            yield "result", f"{c.get('type', k)} {c.get('text', '')}" if isinstance(c, dict) else f"{k} {blocks_text(c)}"
 
 
 def codex(d):
@@ -94,6 +105,7 @@ def main():
     a.add_argument("--text", type=int, default=600)
     a.add_argument("--call", type=int, default=400)
     a.add_argument("--result", type=int, default=250)
+    a.add_argument("--max", type=int, default=28000)
     o = a.parse_args()
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", line_buffering=True)
     rx = re.compile(o.find) if o.find else None
@@ -112,20 +124,40 @@ def main():
 
 
 def emit(o, out, rx, limit):
+    size, seen, repeats, more = 0, {}, {}, ""
     with open(o.record, encoding="utf-8", errors="replace") as f:
         for n, line in enumerate(f, 1):
-            if n < o.lo:
-                continue
             if n > o.hi:
                 break
+            if n < o.lo and '"attachment"' not in line:
+                continue
             try:
                 d = json.loads(line)
             except ValueError:
                 continue
+            rows, again = [], []
             for kind, text in (codex(d) if "payload" in d else claude(d)):
                 row = f"{n} {kind.upper()} {cut(text, limit.get(kind, o.text))}"
-                if rx is None or rx.search(row):
-                    out.write(row + "\n")
+                if rx is not None and not rx.search(row):
+                    continue
+                if kind == "attachment" and seen.setdefault(text, n) != n:
+                    again.append((text.split(" ", 1)[0], seen[text]))
+                else:
+                    rows.append(row + "\n")
+            if n < o.lo:
+                continue
+            add = sum(len(row.encode("utf-8", "replace")) for row in rows)
+            if o.max and size and size + add > o.max:
+                more = f"more: --from {n}\n"
+                break
+            size += add
+            out.writelines(rows)
+            for name, first in again:
+                count, start = repeats.get(name, (0, first))
+                repeats[name] = count + 1, min(start, first)
+    for name, (count, first) in repeats.items():
+        out.write(f"left out: {count} repeat{'s' * (count > 1)} of {name} (first at line {first})\n")
+    out.write(more)
 
 
 if __name__ == "__main__":

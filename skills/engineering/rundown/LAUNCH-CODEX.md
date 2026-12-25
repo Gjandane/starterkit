@@ -13,5 +13,5 @@ Spawn one subagent per ready ticket with its exact model and reasoning effort, u
 ## Cleanup
 
 ```
-List each ticket with its subagent thread ID for a later retro. Release finished agents before removing worktrees. For this wave only, check git status including untracked files and confirm the branch tip is an ancestor of <base>. Remove only clean, fully merged worktrees with git worktree remove, then their branches with git branch -d. Keep and report held, dirty, locked or unmerged worktrees and branches.
+For each merged local ticket whose Sessions line lacks its subagent's thread ID, run python <path to sessions.py> add <ticket> --session <thread ID> and commit the ticket by path. A later retro finds the build through that line. Release finished agents before removing worktrees. For this wave only, check git status including untracked files and confirm the branch tip is an ancestor of <base>. Remove only clean, fully merged worktrees with git worktree remove, then their branches with git branch -d. Keep and report held, dirty, locked or unmerged worktrees and branches.
 ```

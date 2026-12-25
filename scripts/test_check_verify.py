@@ -129,8 +129,38 @@ OPEN = ticket(STEP, GOOD).replace("- [x] A criterion", "**Status:** resolved\n\n
 check("resolved with an unticked box", OPEN, 1, "FAIL status", "- [ ] Clean result shown")
 check("plain Status line, done", OPEN.replace("**Status:** resolved", "Status: done"), 1, "FAIL status")
 check("open ticket with an unticked box", OPEN.replace("resolved", "ready-for-agent"), 0, "ok   step 1")
-check("resolved, every box ticked", OPEN.replace("- [ ]", "- [x]"), 0, "ok   step 1")
-check("unticked box inside a fence", OPEN.replace("- [ ] Clean result shown", "```\n- [ ] Clean result shown\n```"), 0)
+QUOTED = [GOOD, '  - "A criterion": "pass 6" (`node --test`) [shown]', '  - "Clean result shown.": "clean" (`node --test`) [shown]']
+check("resolved, every box ticked", OPEN.replace("- [ ]", "- [x]").replace(GOOD, "\n".join(QUOTED)), 0, "ok   step 1")
+check("unticked box inside a fence", OPEN.replace("- [ ] Clean result shown", "```\n- [ ] Clean result shown\n```").replace(
+      GOOD, "\n".join(QUOTED)), 0)
+
+# A closed ticket keeps no ticked criterion that no record copies: every step can pass while one was never looked at.
+WIDE = "The setup page and the help text name the new limit."
+def closed(*records, criterion=WIDE):
+    return ticket(STEP, QUOTED[0], QUOTED[1], *records).replace(
+        "- [x] A criterion", "**Status:** resolved\n\n- [x] A criterion\n- [x] " + criterion)
+
+
+check("ticked criterion with no record", closed(), 1, "FAIL criteria", "- [x] " + WIDE, "ok   step 1")
+check("open ticket with the same gap", closed().replace("resolved", "ready-for-agent"), 0, "ok   step 1")
+check("criterion copied by a record", closed('  - "%s": "limit: 5" (help.md:3) [shown]' % WIDE), 0)
+check("criterion split over two lines", closed('  - "The setup page and the help text": "limit" (a.md:1) [shown]',
+                                               '  - "name the new limit": "limit: 5" (a.md:2) [shown]'), 0)
+check("one sentence of a longer criterion", closed('  - "It keeps the old limit in old projects.": "limit: 3" (a.md:1) [shown]',
+                                                   criterion="It keeps the old limit in old projects. " + WIDE), 0)
+check("criterion copied only in a Build note", closed().replace("none", '- "%s": "limit: 5" (help.md:3)' % WIDE), 1, "FAIL criteria")
+check("ticked Verify step is no criterion", closed('  - "%s": "limit: 5" (help.md:3) [shown]' % WIDE).replace(STEP, "- [x]" + STEP[1:]), 0)
+
+# A closed ticket whose note tells of a failed run says how the failure was settled.
+VARIED = "  - Varied: `[uncommitted]` failed 2 checks in one full run before the last fix (uncommitted.log)."
+CLOSED = ticket(STEP, *QUOTED[:2], VARIED).replace("- [x] A criterion", "**Status:** resolved\n\n- [x] A criterion")
+check("failed run, no repair history", CLOSED, 1, "FAIL repairs", "Repair history", "failed 2 checks")
+check("intermittent test, no repair history", CLOSED.replace("failed 2 checks", "was intermittent"), 1, "FAIL repairs")
+check("failed run with its repair history", CLOSED + "\n## Repair history\n\n- `[uncommitted]`: fixed, 0 of 50 failed.\n", 0, "ok   step 1")
+check("failed run as a base failure", CLOSED.replace(STEP, STEP + " (base failure: ship.test)"), 0, "ok   step 1")
+check("failed run on an open ticket", CLOSED.replace("resolved", "ready-for-agent"), 0, "ok   step 1")
+check("a note that nothing failed", CLOSED.replace(VARIED, "  - 0 of 10 runs alone and 0 of 40 at once failed. None failed later."), 0, "ok   step 1")
+check("a record that quotes a failure", CLOSED.replace(VARIED, '  - "fails when ship changes": "1 test failed" (`node --test`, on the mutant) [shown]'), 0)
 
 # Nothing to check.
 check("no Verify label", "# 01\n\n- [x] done\n", 2, "no step found")

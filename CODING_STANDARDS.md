@@ -10,7 +10,11 @@ Review standards for this plugin: the judgement calls no script can make. Read a
 | Stakeholder audit reviews apply to the files in hand | `wayfinder/check_audit.py` checks file digests and review receipts | Verify the metric definitions, action lists, agent reviews and approval scope in the evidence. |
 | Verify records come from this run | `builder/scripts/check_verify.py --base` rejects unchanged records from the integration branch | Check that each run followed the last edit to what it tests. |
 | Each named Verify case has evidence | `builder/scripts/check_verify.py` requires a complete record for each ID in a step's `Cases:` list | Compare the list with the spec and check each result through its stopping point. |
+| Every acceptance criterion has a record | `builder/scripts/check_verify.py` fails a closed ticket with a ticked criterion that no record copies. The pre-commit hook runs it on each ticket a commit closes. | Check that the record proves every part of the criterion, beyond the sentence it copies. |
 | Every Verify clause has a verdict | `builder/scripts/check_verify.py` requires a trailing `[shown]` on each record and rejects unmet clauses and those cut short before a conjunction | Check that the copied words alone prove the clause, including every required mode or repetition, and that no clause drops part of its source sentence. |
+| A failed Verify run is settled by the repair rules | `builder/scripts/check_verify.py` fails a closed ticket whose note tells of a failed or varied run while it has no Repair history and no Base failure mark | Check that the entry's failure is the one in the note, and that a repaired intermittent test passed a fresh round. |
+| A ticket closes with its Verify record complete | `scripts/check-closed-tickets.py`, in the pre-commit hook, runs `check_verify.py` on each ticket the commit closes | Check that a ticket skipped as **Not run** really had no build. |
+| An effort's retro covers every build | `retro/sessions.py mark` refuses the marker while a recorded session is unreviewed | Check that each path that builds a ticket records its session, and that the marker's unrecorded tickets were looked for. |
 
 ## Names
 
