@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Tests for the relative-link rule in scripts/check.sh, through its command
-# line: a disposable plugin with a valid link, a broken prose link, and broken
-# looking links in inline code and a fenced block. Exit 1 on any failure.
+# Tests for the relative-link and heading-link rules in scripts/check.sh,
+# through its command line: a disposable plugin with valid links, broken prose
+# links, and broken looking links in inline code and fenced blocks. Exit 1 on
+# any failure.
 # Usage: scripts/test-check-links.sh
 # Covers: scripts/check.sh scripts/list-skills.sh
 set -uo pipefail
@@ -80,6 +81,59 @@ grep -qF "NOPE-IN-FENCE" <<<"$out" && fail long-fence "flags a link inside the f
 page 'Clean.' >/dev/null
 out="$(CHECK_FRESH=1 bash "$CHECK" "$P" 2>&1)"; rc=$?
 [ "$rc" -eq 0 ] || fail root-arg "exit $rc running $CHECK on $P: $(head -n 3 <<<"$out")"
+
+# Heading links: a link inside brainstorm, or from another skill into it, names
+# a heading that exists. Each case starts from the same passing pair of skills,
+# adds one line and prints its ID with what check.sh said.
+B="$P/skills/misc/brainstorm"
+mkdir -p "$B"
+printf '%s\n' '- [brainstorm](./brainstorm/SKILL.md)' >> "$P/skills/misc/README.md"
+
+heading_pages() {
+  printf '%s\n' '---' 'name: demo' 'description: Demo.' '---' '' '# Demo' '' '## Demo part' > "$S/SKILL.md"
+  printf '%s\n' '---' 'name: brainstorm' 'description: Demo.' '---' '' '# Brainstorm' '' '## A pick' '' \
+    '```md' '## Only in a fence' '```' '' '## Use `ideas.md`, then *stop*! ##' '' '## Twice' '' '## Twice' > "$B/SKILL.md"
+  printf '%s\r\n' '# Groups' '' '## Trials' > "$B/GROUPS.md"
+}
+
+# case_passes <id> <file> <line>: the pages stay clean with that line added.
+case_passes() {
+  heading_pages; printf '\n%s\n' "$3" >> "$2"
+  out="$(run)"; rc=$?
+  if [ "$rc" -eq 0 ]; then echo "[$1] ${3//$'\n'/ (newline) } -> exit 0: $out"; else fail "[$1]" "exit $rc for '$3': $out"; fi
+}
+
+# case_fails <id> <file> <line> <heading> <target file>: that line alone fails,
+# naming the file that holds it, the heading and the file that lacks it.
+case_fails() {
+  heading_pages; printf '\n%s\n' "$3" >> "$2"
+  out="$(run)"; rc=$?
+  local hit; hit="$(grep '^FAIL' <<<"$out")"
+  if [ "$rc" -ne 0 ] && [ "$(grep -c '^FAIL' <<<"$out")" = 1 ] && [[ $hit == "FAIL ${2#"$P/"}: "*"'#$4'"*"'$5'"* ]]; then
+    echo "[$1] $3 -> exit $rc: $hit"
+  else fail "[$1]" "exit $rc for '$3', expected one failure naming ${2#"$P/"}, #$4 and $5: $out"; fi
+}
+
+BS=skills/misc/brainstorm
+case_passes good-link "$B/SKILL.md" 'See [pick](#a-pick), [trials](GROUPS.md#trials "Trials"), [demo](../demo/SKILL.md#demo-part).'
+case_passes good-link "$B/GROUPS.md" 'See [code](SKILL.md#use-ideasmd-then-stop), [first](SKILL.md#twice), [second](./SKILL.md#twice-1).'
+case_passes good-link "$S/SKILL.md" 'See [pick](../brainstorm/SKILL.md#a-pick) and [`trials`](../brainstorm/GROUPS.md#trials).'
+case_fails same-file "$B/SKILL.md" 'See [gone](#gone).' gone "$BS/SKILL.md"
+case_fails same-file "$B/SKILL.md" 'See [example](#only-in-a-fence).' only-in-a-fence "$BS/SKILL.md"
+case_fails other-file "$B/SKILL.md" 'See [gone](GROUPS.md#gone).' gone "$BS/GROUPS.md"
+case_fails other-file "$B/GROUPS.md" 'See [gone](../demo/SKILL.md#gone).' gone skills/misc/demo/SKILL.md
+case_fails from-other-skill "$S/SKILL.md" 'See [gone](../brainstorm/GROUPS.md#gone).' gone "$BS/GROUPS.md"
+case_fails from-other-skill "$S/refs/DEEP.md" 'See [gone](../../brainstorm/SKILL.md#gone).' gone "$BS/SKILL.md"
+printf 'See [up](../SKILL.md).\n' > "$S/refs/DEEP.md"
+case_passes inside-code "$B/SKILL.md" 'Inline: `[x](#gone)` and ``[y](GROUPS.md#gone)``.'
+case_passes inside-code "$B/SKILL.md" $'```md\n[x](#gone) [y](GROUPS.md#gone)\n```'
+case_passes inside-code "$S/SKILL.md" $'Inline: `[x](../brainstorm/SKILL.md#gone)`.\n\n~~~\n[y](../brainstorm/SKILL.md#gone)\n~~~'
+
+# A link to a missing file is one failure, not a second one for its heading.
+heading_pages; printf '\nSee [lost](LOST.md#gone).\n' >> "$B/SKILL.md"
+out="$(run)"
+[ "$(grep -c '^FAIL' <<<"$out")" = 1 ] && grep -qF "broken relative link to 'LOST.md'" <<<"$out" || fail missing-file "expected one broken-link failure: $out"
+heading_pages
 
 if [ "$FAILS" -gt 0 ]; then echo "$FAILS test(s) failed"; exit 1; fi
 echo "all link tests passed"

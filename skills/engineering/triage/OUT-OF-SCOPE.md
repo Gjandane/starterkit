@@ -100,6 +100,6 @@ The flow:
 
 If the maintainer changes their mind about a previously rejected concept:
 
-- Delete the `.out-of-scope/` file
+- Delete the `.out-of-scope/` file, or update it when part of the decision still stands
 - The skill does not need to reopen old issues; they're historical records
 - The new issue that triggered the reconsideration proceeds through normal triage

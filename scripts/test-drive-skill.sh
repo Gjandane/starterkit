@@ -149,6 +149,8 @@ out="$(cd "$PLUGIN" && bash "$DRIVE" "$W" "hi" 2>&1)"; code=$?
 grep -qF "hello from fake" <<<"$out" || fail start "agent text not streamed: $out"
 [ "$(session "$out")" = s-1 ] || fail start "session id not printed: $out"
 clean start 1
+# A saved turn is evidence only with the words that were typed, on one line.
+[ "$(sed -n 's/^prompt: //p' <<<"$out" | tr -d '\r')" = hi ] || fail prompt "typed words not printed: $out"
 [ "$(flag 1 --model)" = fixture-claude ] || fail model "used '$(flag 1 --model)', want the configured standard model"
 [ "$(flag 1 --effort)" = medium ] || fail effort "used '$(flag 1 --effort)', want the configured standard effort"
 [ "$(text 1 SKILL.md)" = "edited skill" ] || fail start "loaded '$(text 1 SKILL.md)', want the working-tree text"
@@ -174,7 +176,9 @@ clean fresh 3
 [ "$(text 3 SKILL.md)" = "later skill" ] || fail fresh "loaded '$(text 3 SKILL.md)', want the edit"
 bash "$DRIVE" "$W" "hi" >/dev/null 2>&1
 [ "$(text 4 SKILL.md)" = "later skill" ] || fail second-session "loaded '$(text 4 SKILL.md)', want the edit"
-bash "$DRIVE" "$W" "go on" s-1 >/dev/null 2>&1
+out="$(bash "$DRIVE" "$W" $'go\nsession: on' s-1 2>&1)"
+[ "$(sed -n 's/^prompt: //p' <<<"$out" | tr -d '\r')" = "go session: on" ] || fail prompt "a later turn's typed words not on one line: $out"
+[ "$(session "$out")" = s-1 ] || fail prompt "the typed words hide the session id: $out"
 [ "$(text 5 SKILL.md)" = "edited skill" ] || fail second-session "the first session now loads '$(text 5 SKILL.md)'"
 
 # An id with no recorded copy is refused before the CLI runs, never run on newer text.

@@ -326,15 +326,17 @@ grep -qF "FAIL NO_GIT" <<<"$out" || fail nogit-repo "no refusal line: $out"
 grep -q 'args=exec' "$CALLS" && fail nogit-repo "ran the CLI in a Git fixture"
 
 # A second turn waits while another holds the machine-wide turn lock, then takes it.
-LOCKDIR="$DRIVE_HOMES/turn.lock"
-sleep 4 & HOLD=$!
+# The holder ends once the turn says it waits, so a slow start cannot outlast it
+# (10 minutes at most), and first notes whether the turn already ran the CLI.
+LOCKDIR="$DRIVE_HOMES/turn.lock"; LOCKOUT="$BASE/lock.out"; : >"$LOCKOUT"; : >"$CALLS"
+( for _ in $(seq 600); do grep -qF "waiting for" "$LOCKOUT" && break; sleep 1; done
+  sleep 1; cp "$CALLS" "$BASE/calls-held" ) & HOLD=$!
 mkdir -p "$LOCKDIR" && echo "$HOLD" >"$LOCKDIR/pid"
-start=$(date +%s)
-out="$(CODEX_CLI="$FAKE" bash "$DRIVE" "$W" "locked" 2>&1)"; code=$?
-waited=$(( $(date +%s) - start ))
+CODEX_CLI="$FAKE" bash "$DRIVE" "$W" "locked" >"$LOCKOUT" 2>&1; code=$?
+kill "$HOLD" 2>/dev/null; out="$(cat "$LOCKOUT")"
 [ $code = 0 ] || fail lock "exit $code: $out"
 grep -qF "waiting for another drive-codex turn" <<<"$out" || fail lock "no waiting line: $out"
-[ $waited -ge 3 ] || fail lock "ran after ${waited}s, before the holder finished"
+[ -e "$BASE/calls-held" ] && [ ! -s "$BASE/calls-held" ] || fail lock "ran before the holder finished"
 [ ! -e "$LOCKDIR" ] || fail lock "lock left behind"
 wait "$HOLD" 2>/dev/null
 

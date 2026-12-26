@@ -26,7 +26,9 @@ characters must appear in a file named by the next (source) group after it,
 read from --rev when given, else from disk, resolved from the ticket's folder.
 Dashes, curly quotes and whitespace are normalized on both sides, and "..."
 splits a quote into parts checked one by one. A source naming no readable file
-(a command, a note) is skipped, and so is standard input.
+(a command, a note) is skipped, and so is standard input. A source that is the
+path of a .log file, without spaces, must be readable: a missing log fails the
+step.
 
 A (capture: file) source binds a command to its next output line. A
 (calculation) source checks an integer sum of products. See ISSUE-WORK.md.
@@ -98,6 +100,7 @@ NONE_FAILED = re.compile(r"\b(?:0|no|none|nothing)\b(?:\s+\w+){0,4}\s+failed\b",
 SETTLED = re.compile(r"^#{1,6}\s+Repair history\b|\(base failure:", re.I | re.M)
 MIN_CLAUSE_WORDS = 4
 MIN_TAIL_WORDS = 3
+LOG_PATH = re.compile(r"[^\s`]+\.log")
 LINE_REF = re.compile(r":\d+(?:-\d+)?$")
 MIN_QUOTE = 8
 
@@ -196,7 +199,8 @@ def found(part, texts):
 
 
 def unsourced(item, sources):
-    """Quoted runs in a record line that the files of their (source) group do not contain.
+    """Quoted runs in a record line that the files of their (source) group do not contain,
+    and each cited log that cannot be read.
 
     A quote followed by a colon is a lead-in (`after "yes 2":`), not copied words."""
     m = CLAUSE.match(item)
@@ -210,7 +214,11 @@ def unsourced(item, sources):
             continue
         if t.group("group") is None:
             continue
-        texts = [sources.read(n) for n in re.split(r"[,;]| and ", t.group("group").replace(ESCAPED, '"'))]
+        names = [n.strip() for n in re.split(r"[,;]| and ", t.group("group").replace(ESCAPED, '"'))]
+        texts = [sources.read(n) for n in names]
+        for name, text in zip(names, texts):
+            if text is None and LOG_PATH.fullmatch(LINE_REF.sub("", name.strip("`"))):
+                missing.append("cannot read the log " + name)
         texts = [norm(x) for x in texts if x is not None]
         if texts:
             for quote in pending:
@@ -353,7 +361,7 @@ def fault(item):
     """What a record line lacks, None when it is complete, "" when it is a note."""
     m = CLAUSE.match(item)
     if not m:
-        return "no clause before the copied words" if item[0] in '"“' else ""
+        return "no clause before the copied words" if item.startswith(('"', '“')) else ""
     if item.endswith(VERDICT):
         return "duplicate verdict"
     rest = m.group("rest").strip()

@@ -24,7 +24,8 @@ due     After a build, prints the retro the user owes, or nothing. Two things
 mark    Writes the effort's retro-done.md when every build ticket is done and
         the review covers every recorded session. --unavailable names a session
         whose record is gone. A done ticket that names no session blocks the
-        marker until its session is added or --accept-unrecorded is passed.
+        marker until its session is added or --accept-unrecorded is passed,
+        unless it is `wontfix`, a Prerequisite, or closed as Not run.
         --decision-only is for an effort with no build ticket, once
         COMPLETION-MARKER.md's two skip sources hold.
 status  Exit 0 when that marker is current.
@@ -51,6 +52,9 @@ STATUS = re.compile(r"^\**Status\**\s*:\s*\**\s*([\w-]+)", re.I)
 TYPE = re.compile(r"^\**Type\**\s*:", re.I)
 PREREQUISITE = re.compile(r"^\*\*Prerequisite:\*\*\s*yes\b", re.I)
 NOT_RUN = re.compile(r"^\*\*Not run\.?\*\*", re.I)
+NO_REPAIR = re.compile(r"(?:none|no repairs?)(?: yet)?|", re.I)
+COMMENT = re.compile(r"<!--.*?-->")
+BUILT = re.compile(r"^\s*[-*] \[x\] |\[shown\]\s*$", re.I)
 HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 DROPPED = "wontfix"  # closed without a build, as a real tracker closes it
 DONE = ("resolved", "done", "closed", DROPPED)
@@ -136,7 +140,7 @@ class Ticket:
         self.text = read_text(self.path)
         self.title, self.status, self.sessions = self.path.stem, "", []
         self.decision = self.exempt = self.repaired = False
-        section, depth = None, 0
+        section, depth, not_run, built = None, 0, False, False
         for _, line in unfenced(self.text):
             heading = HEADING.match(line)
             in_repairs = bool(section) and section.startswith("repair history")
@@ -148,22 +152,25 @@ class Ticket:
                     self.title = heading.group(2)
                 depth, section = len(heading.group(1)), "" if TITLE.match(line) else heading.group(2).lower()
                 continue
-            if in_repairs and line.strip(" .*").lower() not in ("", "none"):
+            if in_repairs and not NO_REPAIR.fullmatch(COMMENT.sub("", line).strip(" .*_-")):
                 self.repaired = True
-            if NOT_RUN.match(line):
-                self.exempt = True
+            not_run = not_run or bool(NOT_RUN.match(line))
+            built = built or bool(BUILT.search(line))
             if section:  # the fields sit above the first section
                 continue
             if STATUS.match(line) and not self.status:
                 self.status = STATUS.match(line).group(1).lower()
-            elif LINE.match(line) and not self.sessions:
-                self.sessions = split_refs(LINE.match(line).group(1))
+            elif LINE.match(line):  # a merge that kept both sides leaves two
+                self.sessions += [r for r in dict.fromkeys(split_refs(LINE.match(line).group(1)))
+                                  if r not in self.sessions]
             elif TYPE.match(line):
                 self.decision = True
             elif PREREQUISITE.match(line):
                 self.exempt = True
         self.done = self.status in DONE
         # A step only the user does, or a ticket closed unbuilt, has no session to name.
+        # A Not run note on a ticket with built work covers one step, not the ticket.
+        self.exempt = self.exempt or not_run and not built
         self.unrecorded = self.done and not self.sessions and not self.exempt and self.status != DROPPED
 
     @property
@@ -261,17 +268,18 @@ def cmd_add(args):
     lines = ticket.text.splitlines(keepends=True)
     newline = "\r\n" if lines and lines[0].endswith("\r\n") else "\n"
     record = "**Sessions:** %s%s" % (", ".join(ticket.sessions + new), newline)
-    at = title = None
+    title, found = None, []
     for index, line in unfenced(ticket.text):
         if TITLE.match(line) and title is None:
             title = index
         elif HEADING.match(line):
             break
         elif LINE.match(line):
-            at = index
-            break
-    if at is not None:
-        lines[at] = record
+            found.append(index)
+    if found:
+        lines[found[0]] = record
+        for index in reversed(found[1:]):
+            del lines[index]
     elif title is not None:
         # Under the title, away from Status: a held branch that changes Status still merges.
         if not lines[title].endswith(("\n", "\r")):
@@ -310,7 +318,7 @@ def cmd_due(args):
         if effort and effort.is_effort and not effort.open:
             if not effort.faults():
                 continue
-            line = "Retro due: every ticket of %s is done. In a fresh chat, before `ship`, run %s." % (
+            line = "Retro due: every build ticket of %s is done. In a fresh chat, before `ship`, run %s." % (
                 effort.folder.name, retro_command(effort.folder))
             if effort.unrecorded:
                 line += " It cannot find the sessions of %s: add their IDs to the command." % numbers(effort.unrecorded)

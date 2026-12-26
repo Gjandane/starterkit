@@ -38,6 +38,22 @@ Do you clear the desk?
 
 Saved to""")
 
+FIRST = """- Trial: pending. You have not opened the demo.
+- Uncertain: door width; who seats the late pair
+
+❓ **Q1** - **Door width**
+Saved to `.scratch/door/interview-log.md`. Safe to continue in a new session.
+
+❓ **Q8** - **Morning routine**
+"""
+SECOND = """❓ **Q2** - **Who seats the late pair**
+
+❓ **Q3** - **Trial verdict**
+Saved to `.scratch/door/interview-log.md`. Safe to continue in a new session.
+
+❓ **Q9** - **Evening routine**
+"""
+
 
 def run(*args):
     done = subprocess.run([sys.executable, "-I", str(SCRIPT), *args],
@@ -116,9 +132,50 @@ with tempfile.TemporaryDirectory() as tmp:
     code, out, err = run(reply("noq.out", ON_AGENDA.split("---")[0]))
     expect("no round 1 question is an error", code == 2 and "question" in err)
 
+    # One opening spread over several replies. Each case ID is one of ticket 01's.
+    first = reply("spread-1.out", FIRST)
+    second = reply("spread-2.out", SECOND)
+    code, out, _ = run(first, second)
+    expect("[spread-passes] titles in every reply match the first reply's lines, one count",
+           (code, out) == (0, "Q1 Door width -> door width\n"
+                              "Q2 Who seats the late pair -> who seats the late pair\n"
+                              "Q3 Trial verdict -> Trial: pending\n"
+                              "3 questions, 0 flagged\n"))
+
+    # Its own Uncertain line names the stray title, which must not count.
+    stray = reply("spread-stray.out", "- Uncertain: evening routine\n" + SECOND.replace(
+        "**Trial verdict**", "**Evening routine**"))
+    code, out, _ = run(first, stray)
+    expect("[stray-in-later-reply] a title off the first reply's line is flagged",
+           code == 1 and "Q3 Evening routine -> NOT ON UNCERTAIN LINE" in out
+           and out.endswith("3 questions, 1 flagged\n"))
+
+    resumed = reply("spread-resumed.out", "❓ **Q1** - **Door width**\n\n" + SECOND)
+    code, out, _ = run(first, resumed)
+    expect("[repeat-after-resume] a repeated question has its own line and counts again",
+           code == 0 and out.count("Q1 Door width -> door width\n") == 2
+           and out.endswith("4 questions, 0 flagged\n"))
+
+    code, out, err = run(second, first)
+    expect("[no-uncertain-in-first] an Uncertain line in a later reply does not count",
+           (code, out) == (2, "") and "spread-2.out: no Opening Uncertain line" in err)
+
+    lines_only = reply("spread-lines.out", FIRST.split("\n\n")[0] + "\n")
+    after_saved = reply("spread-after.out", "Saved to `log.md`.\n" + SECOND)
+    code, out, err = run(lines_only, after_saved)
+    expect("[no-question-in-any] no opening question in any reply is an error",
+           (code, out) == (2, "") and "no round 1 question" in err)
+    expect("a first reply without a question passes when a later one has it",
+           run(lines_only, second)[0] == 0)
+
+    code, out, err = run(first)
+    expect("[one-reply] one reply gives its lines and count",
+           (code, out, err) == (0, "Q1 Door width -> door width\n1 questions, 0 flagged\n", ""))
+
 for flag in ("--help", "-h"):
     code, out, err = run(flag)
-    expect(f"{flag} prints the usage", code == 0 and "Usage: python scripts/check-round1.py <reply file>" in out)
+    expect(f"{flag} prints the usage", code == 0 and
+           "Usage: python scripts/check-round1.py <reply file> [<reply file> ...]\n" in out)
 
 if FAILURES:
     print(f"{len(FAILURES)} test(s) failed")

@@ -13,18 +13,18 @@ fail() { echo "FAIL $1: $2"; FAILS=$((FAILS + 1)); }
 
 EMDASH=$(printf '\xe2\x80\x94')
 
-# Frontmatter value of a key in a SKILL.md, empty if absent.
-fm() { awk -v k="$2" 'NR==1&&$0!="---"{exit} NR>1&&$0=="---"{exit} index($0,k":")==1{sub(k": *","");print;exit}' "$1"; }
-
 # Every file the checks read, minus .git and node_modules. In a git checkout:
 # tracked plus untracked-not-ignored, so session worktrees under
-# .claude/worktrees/ stay out. Outside git: every file.
+# .claude/worktrees/ stay out. Outside git: every file. Git names the deleted
+# files in one call: a [ -f ] test per file took seconds on thousands of files.
 all_files() {
   if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    git ls-files -co --exclude-standard -- . ':(exclude).claude/worktrees'
+    # Dropped too: nested repos (end in /) and names git quotes, which no rule can open.
+    awk 'FILENAME == ARGV[1] { gone[$0]; next } !($0 in gone) && !/\/$/ && !/^"/' \
+      <(git ls-files -d) <(git ls-files -co --exclude-standard -- . ':(exclude).claude/worktrees')
   else
     find . -type f -not -path './.git/*' | sed 's|^\./||'
-  fi | grep -Ev '(^|/)node_modules/' | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done | sort
+  fi | grep -Ev '(^|/)node_modules/' | sort
 }
 
 # Pass stamp: a run that passed records a fingerprint of every file it read
@@ -33,16 +33,16 @@ all_files() {
 # the pre-commit hook's run instant. Any edit, new or deleted file breaks the
 # match. Only in a git checkout. CHECK_FRESH=1 forces a full run.
 STAMP=""; PRINT=""
+mapfile -t FILES < <(all_files)
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   STAMP="$(git rev-parse --path-format=absolute --git-path starterkit-check-pass 2>/dev/null)"
-  mapfile -t STAMP_FILES < <(all_files)
   # --stdin-paths reads each path from the repo top, not the current folder.
   PREFIX="$(git rev-parse --show-prefix)"
-  mapfile -t STAMP_HASHES < <(printf '%s\n' "${STAMP_FILES[@]}" | sed "s|^|$PREFIX|" | git hash-object --no-filters --stdin-paths 2>/dev/null)
+  mapfile -t STAMP_HASHES < <(printf '%s\n' "${FILES[@]}" | sed "s|^|$PREFIX|" | git hash-object --no-filters --stdin-paths 2>/dev/null)
   # A file that failed to hash leaves the counts unequal: no fingerprint, full run.
-  if [ "${#STAMP_FILES[@]}" -gt 0 ] && [ "${#STAMP_HASHES[@]}" -eq "${#STAMP_FILES[@]}" ]; then
+  if [ "${#FILES[@]}" -gt 0 ] && [ "${#STAMP_HASHES[@]}" -eq "${#FILES[@]}" ]; then
     PRINT="$({ printf '%s\n' "$ROOT"; cat "$HERE/check.sh" "$HERE/list-skills.sh";
-      paste <(printf '%s\n' "${STAMP_FILES[@]}") <(printf '%s\n' "${STAMP_HASHES[@]}"); } | git hash-object --stdin)"
+      paste <(printf '%s\n' "${FILES[@]}") <(printf '%s\n' "${STAMP_HASHES[@]}"); } | git hash-object --stdin)"
   fi
   if [ "${CHECK_FRESH:-0}" != 1 ] && [ -n "$PRINT" ] && [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$PRINT" ]; then
     echo "all checks passed (no file changed since the last passing run; CHECK_FRESH=1 to re-run)"
@@ -61,6 +61,19 @@ declare -A BUCKET_README # bucket -> its README.md text
 
 mapfile -t SKILLS < <(bash "$HERE/list-skills.sh" "$ROOT" 2>/dev/null | grep -E '^skills/' || true)
 [ "${#SKILLS[@]}" -gt 0 ] || { fail "skills/" "no SKILL.md found"; }
+
+# Each harness's user-invoked flag, read from every skill in one process.
+declare -A FM_USER YAML_USER # SKILL.md or openai.yaml path -> 1
+YAMLS=()
+for f in "${SKILLS[@]}"; do [ -f "${f%/*}/agents/openai.yaml" ] && YAMLS+=("${f%/*}/agents/openai.yaml"); done
+if [ "${#SKILLS[@]}" -gt 0 ]; then
+  while IFS= read -r f; do FM_USER[$f]=1; done < <(awk 'FNR == 1 { on = ($0 == "---"); next }
+    on && $0 == "---" { on = 0 }
+    on && index($0, "disable-model-invocation:") == 1 { on = 0; sub(/^[^:]*: */, ""); if ($0 == "true") print FILENAME }' "${SKILLS[@]}")
+fi
+if [ "${#YAMLS[@]}" -gt 0 ]; then
+  while IFS= read -r f; do YAML_USER[$f]=1; done < <(grep -lE '^[[:space:]]*allow_implicit_invocation:[[:space:]]*false' -- "${YAMLS[@]}")
+fi
 
 for f in "${SKILLS[@]}"; do
   dir="${f%/*}"; name="${dir##*/}"; bucket="${dir%/*}"; bucket="${bucket##*/}"
@@ -82,8 +95,7 @@ for f in "${SKILLS[@]}"; do
 
   # Rule: invocation flags in both harnesses agree
   yaml="$dir/agents/openai.yaml"
-  has_fm=0; [ "$(fm "$f" disable-model-invocation)" = true ] && has_fm=1
-  has_yaml=0; [ -f "$yaml" ] && grep -Eq '^[[:space:]]*allow_implicit_invocation:[[:space:]]*false' "$yaml" && has_yaml=1
+  has_fm="${FM_USER[$f]:-0}"; has_yaml="${YAML_USER[$yaml]:-0}"
   if [ "$has_fm" = 1 ] || [ "$has_yaml" = 1 ]; then
     INVOKED[$name]=user
     [ "$has_fm" = 1 ] || fail "$f" "user-invoked skill lacks 'disable-model-invocation: true' (set in openai.yaml only)"
@@ -110,7 +122,7 @@ split_hit() {
 # Text files to scan, minus licence text. Every rule after the em-dash skips
 # this script (it holds the patterns). README.md, .scratch/ and docs/specs/
 # drop out of the rules that name them below.
-mapfile -t TEXT < <(all_files | grep -E '\.(md|sh|yaml|json)$' | grep -Ev '(^|/)LICENSE$')
+mapfile -t TEXT < <(printf '%s\n' "${FILES[@]}" | grep -E '\.(md|sh|yaml|json)$' | grep -Ev '(^|/)LICENSE$')
 RULED=(); SKILL_TEXT=(); GUIDE_TEXT=(); SHIPPED=(); RENAMED=(); LIVE_MD=()
 for f in "${TEXT[@]}"; do
   [ "$f" = scripts/check.sh ] && continue
@@ -206,10 +218,10 @@ fi
 # top README.md as a whole (credits), .scratch/ (records quote source names) and
 # docs/specs/ (specs record provenance and credit, e.g. 0007's pstack lines).
 ORIGIN_FILES=()
-while IFS= read -r f; do
+for f in "${FILES[@]}"; do
   case "$f" in LICENSE|README.md|scripts/check.sh|.scratch/*|docs/specs/*) continue ;; esac
   ORIGIN_FILES+=("$f")
-done < <(all_files)
+done
 declare -A SRC=() # file -> its first origin name
 while IFS= read -r hit; do
   split_hit "$hit"; [ -n "${SRC[$HIT_FILE]+x}" ] || SRC[$HIT_FILE]="$HIT_TEXT"
@@ -220,15 +232,17 @@ done
 
 # Rule: a relative Markdown link in a skill document resolves, from the folder
 # of the document that holds it. Fenced blocks and inline code are skipped, so
-# they may show broken-looking examples. URLs, mailto: and #anchors are not
-# files; a #fragment or "title" after the path is dropped; a target in <angle
-# brackets> is a template placeholder and is skipped.
-SKILL_MD=()
-for f in "${SKILL_TEXT[@]}"; do [[ $f == *.md ]] && SKILL_MD+=("$f"); done
-if [ "${#SKILL_MD[@]}" -gt 0 ]; then
-  while IFS=$'\t' read -r src target; do
+# they may show broken-looking examples. URLs and mailto: are not files; a
+# "title" after the path is dropped; a target in <angle brackets> is a template
+# placeholder and is skipped.
+# Rule: a #heading in a link inside brainstorm, or from another skill into it,
+# names a heading of the linked file, by its GitHub anchor. A heading in a
+# fenced block is an example and does not count.
+if [ "${#LIVE_MD[@]}" -gt 0 ]; then
+  while IFS=$'\t' read -r src target file line heading; do
     [ -n "$src" ] || continue
-    [ -e "${src%/*}/$target" ] || fail "$src" "broken relative link to '$target'"
+    if [ ! -e "${src%/*}/$target" ]; then fail "$src" "broken relative link to '$target'"
+    elif [ -n "$heading" ]; then fail "$src" "line $line links to '#$heading', which is no heading in '$file'"; fi
   done < <(awk '
     # Drop inline code: a backtick run closes at the next run of the same length.
     function strip(s,   out, i, j, k, m, n, L) {
@@ -247,6 +261,23 @@ if [ "${#SKILL_MD[@]}" -gt 0 ]; then
       }
       return out
     }
+    # GitHub anchor of a heading line: lowercase text, no punctuation but - and _.
+    function anchor(s) {
+      sub(/^ *#+[ \t]*/, "", s); sub(/[ \t\r]*$/, "", s); sub(/[ \t]+#+$/, "", s)
+      gsub(/\]\([^)]*\)/, "", s); s = tolower(s)
+      gsub(/[!-,.\/:-@\[-^`{-~]/, "", s); gsub(/[ \t]/, "-", s)
+      return s
+    }
+    # Path from the plugin root of target t, linked from file src.
+    function resolve(src, t,   part, n, i, top, out) {
+      sub(/[^\/]*$/, "", src); n = split(src t, part, "/"); top = 0
+      for (i = 1; i <= n; i++) {
+        if (part[i] == "" || part[i] == ".") continue
+        if (part[i] == ".." && top > 0 && part[top] != "..") top--; else part[++top] = part[i]
+      }
+      out = part[1]; for (i = 2; i <= top; i++) out = out "/" part[i]
+      return out
+    }
     FNR == 1 { fence = 0 }
     # A fence closes only on its own character, at least as long as it opened,
     # with nothing after it; any other fence-looking line inside is code.
@@ -256,12 +287,23 @@ if [ "${#SKILL_MD[@]}" -gt 0 ]; then
     /^[ \t]*(```|~~~)/ { t = $0; sub(/^[ \t]*/, "", t); fch = substr(t, 1, 1)
       match(t, /^(`+|~+)/); flen = RLENGTH
       if (fch == "~" || substr(t, flen + 1) !~ /`/) { fence = 1; next } }
+    /^ ? ? ?#+[ \t]/ { a = anchor($0); n = SEEN[FILENAME, a]++
+      HEADING[FILENAME, (n ? a "-" n : a)] = 1 }
+    FILENAME !~ /^skills\// { next }
     { line = $0; if (index(line, "`")) line = strip(line)
       while (match(line, /\]\([^)]*\)/)) {
         t = substr(line, RSTART + 2, RLENGTH - 3); line = substr(line, RSTART + RLENGTH)
-        if (t ~ /^</) continue; sub(/[ \t].*$/, "", t); sub(/#.*$/, "", t)
+        if (t ~ /^</) continue; sub(/[ \t].*$/, "", t)
         if (t == "" || t ~ /^[a-zA-Z][a-zA-Z0-9+.-]*:/) continue
-        print FILENAME "\t" t } }' "${SKILL_MD[@]}")
+        h = ""; if (match(t, /#.*$/)) { h = substr(t, RSTART + 1); t = substr(t, 1, RSTART - 1) }
+        # A same-file link reads as a link to the file by its own name.
+        if (t == "") { t = FILENAME; sub(/^.*\//, "", t) }
+        SRC[++links] = FILENAME; TARGET[links] = t; WANT[links] = h; LINE[links] = FNR } }
+    # A link can precede the file it points to, so headings are compared last.
+    END { for (i = 1; i <= links; i++) {
+        file = resolve(SRC[i], TARGET[i]); h = WANT[i]
+        if (file !~ /\.md$/ || (SRC[i] file) !~ /skills\/[^\/]+\/brainstorm\// || (file, h) in HEADING) h = ""
+        print SRC[i] "\t" TARGET[i] "\t" file "\t" LINE[i] "\t" h } }' "${LIVE_MD[@]}")
 fi
 
 # Rule: every test script names, on a "Covers:" line, the files whose staged

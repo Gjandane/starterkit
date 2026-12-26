@@ -100,6 +100,12 @@ with tempfile.TemporaryDirectory() as tmp:
     check("one harness inside the other", run("add", p.path("01"), codex=B), 2, A, B, "--session")
     check("named session settles it", run("add", p.path("01"), "--session", C, codex=B), 0, C)
 
+    # A merge that keeps both sides leaves two lines: each counts, and the next add joins them.
+    p.put("06", ticket("06: Merged", sessions=A).replace("**Sessions:** " + A, "**Sessions:** %s\n**Sessions:** %s, %s" % (A, B, A)))
+    check("both lines count", run("list", p.path("06")), 0, A + "\t06", B + "\t06")
+    check("joined by the next add", run("add", p.path("06"), "--session", C), 0, C)
+    same("one line again", p.read("06"), ticket("06: Merged", sessions=", ".join((A, B, C))))
+
     # References: an ID, a sub-agent, a transcript path and a Codex link.
     for given, wanted in (
             (r"C:\Users\x\.claude\projects\p" + "\\" + A + ".jsonl", A),
@@ -124,6 +130,12 @@ with tempfile.TemporaryDirectory() as tmp:
     check("one ticket's sessions", run("list", p.path("02")), 0, B + "\t02", A + "\t02", absent=("01", "03"))
     check("no such effort", run("list", Path(tmp) / "nowhere"), 2, "cannot read")
 
+    built = "\n**Not run.** The optional live drive.\n"
+    p.put("08", ticket("08: Built", "resolved", end=built).replace("- [ ] A", "- [x] A"))
+    p.put("09", ticket("09: Proven", "resolved", end='  - "a": "b" (`c`) [shown]\n' + built))
+    check("a built ticket with a Not run note", run("list", p.effort), 0,
+          "no session recorded: 08: Built", "no session recorded: 09: Proven", absent=("06",))
+
     # due: quiet mid-effort, early after a repair, the whole effort after its last ticket.
     p = project("due", t01=ticket("01: One", "resolved", A), t02=ticket("02: Two", sessions=B))
     same("quiet mid-effort", run("due", p.path("01")), (0, ""))
@@ -132,6 +144,9 @@ with tempfile.TemporaryDirectory() as tmp:
           "`/starterkit:retro .scratch/ship-it/issues/01-work.md`", absent=("Codex",))
     p.put("01", ticket("01: One", "resolved", A, end="\n## Repair history\n\nnone\n\n## Comments\n\nhi\n"))
     same("an empty history is no repair", run("due", p.path("01")), (0, ""))
+    for empty in ("- none", "_none_", "None yet.", "No repairs.", "<!-- none -->"):
+        p.put("01", ticket("01: One", "resolved", A, end="\n## Repair history\n\n%s\n" % empty))
+        same("no repair: " + empty, run("due", p.path("01")), (0, ""))
     p.put("01", ticket("01: One", "resolved", A, end="\n## Repair history\n\n### \"adds up\"\n"))
     check("a history in subsections", run("due", p.path("01")), 0, "01 needed repairs")
     p.put("01", ticket("01: One", end=REPAIR))
@@ -140,7 +155,7 @@ with tempfile.TemporaryDirectory() as tmp:
     p.put("02", ticket("02: Two", "resolved", B))
     (p.effort / "issues" / "README.md").write_text("# Notes\n", encoding="utf-8")
     status, out = run("due", p.path("01"), p.path("02"), claude=None, codex=B)
-    check("the effort's retro stands alone", (status, out), 0, "every ticket of ship-it is done",
+    check("the effort's retro stands alone", (status, out), 0, "every build ticket of ship-it is done",
           "`$starterkit:retro .scratch/ship-it`", absent=("needed repairs", "cannot find"))
     same("printed once", out.count("Retro due"), 1)
     p.put("02", ticket("02: Two", "resolved"))
@@ -157,12 +172,12 @@ with tempfile.TemporaryDirectory() as tmp:
                 t03=ticket("03: Three", sessions=B))
     same("a clean ticket prints nothing", run("due", p.path("01")), (0, ""))
     p.put("01", ticket("01: One", "resolved", A, end=REPAIR))
-    check("a repair still fires early", run("due", p.path("01")), 0, "01 needed repairs", absent=("every ticket",))
+    check("a repair still fires early", run("due", p.path("01")), 0, "01 needed repairs", absent=("every build ticket",))
     p.put("03", ticket("03: Three", "resolved", B))
     check("a dropped ticket leaves the effort's retro due", run("due", p.path("03")), 0,
-          "every ticket of ship-it is done", absent=("needed repairs", "cannot find"))
+          "every build ticket of ship-it is done", absent=("needed repairs", "cannot find"))
     p.put("03", ticket("03: Three", "wontfix", B))
-    check("dropping the last ticket makes it due too", run("due", p.path("03")), 0, "every ticket of ship-it is done")
+    check("dropping the last ticket makes it due too", run("due", p.path("03")), 0, "every build ticket of ship-it is done")
     check("a dropped ticket's session is still read", run("mark", p.effort, "--session", A), 1,
           "not reviewed: %s (03)" % B, absent=("open:", "no session recorded"))
     time.sleep(0.02)

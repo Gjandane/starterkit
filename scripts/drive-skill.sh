@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Drive one turn of a headless Claude Code session with this plugin loaded, for
-# Verify steps that need a real skill run. Streams text and tool calls as they
-# happen, then prints the session id to pass to the next turn.
+# Verify steps that need a real skill run. Prints the prompt on one line, streams
+# text and tool calls as they happen, then prints the session id to pass to the
+# next turn.
 # Usage: scripts/drive-skill.sh <workdir> <prompt> [--ref <git-ref>]   first turn
 #        scripts/drive-skill.sh <workdir> <prompt> <session-id>        later turns
 #   workdir     scratch folder outside this repo, as /c/... or C:/...; made if missing
@@ -48,7 +49,7 @@ case "$MAIN" in */.git) MAIN="$(cd "${MAIN%/.git}" 2>/dev/null && pwd)" && [ "$M
 . "$HERE/fixture-git.sh"
 . "$HERE/tier.sh"
 
-usage() { sed -n '5,10p' "$0"; exit 2; }
+usage() { sed -n '6,11p' "$0"; exit 2; }
 SID=""; REF=""
 case "$#:${3:-}" in
   2:|3:) ;;
@@ -106,6 +107,8 @@ ARGS+=(--plugin-dir "$COPY" --add-dir "$COPY" --setting-sources project,local -p
 
 mkdir -p "$WORK/.drive"
 LOG="$WORK/.drive/turn-$(date +%Y%m%d-%H%M%S).jsonl"
+# A saved output shows what the user typed as well as the reply.
+TYPED="${PROMPT//$'\r'/}"; printf 'prompt: %s\n' "${TYPED//$'\n'/ }"
 
 (cd "$WORK" && env -u OLDPWD -u GIT_CEILING_DIRECTORIES claude "${ARGS[@]}" </dev/null) | tee "$LOG" | "$PY" -u -c '
 import json, sys

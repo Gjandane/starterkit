@@ -45,7 +45,7 @@ List each affected scenario and required starting state before running more chec
 3. For remaining cases, reuse an earlier repair's diagnostic pass only if existing records prove the check is deterministic and all six conditions match: operation and options, inputs actually consumed, dependencies used, fixture starting state, execution environment and checker version. A structural pass alone cannot prove another suite's environment. Archived responses can feed deterministic scorers. Run the model afresh whenever a response is required, even for identical prompts.
 4. Run each uncovered case separately. If any condition changed or lacks proof, rerun the affected checks and reassess scope. Complete each cleared clause from a fresh run or trace on the final revision.
 
-Honor independent replay requirements even for covered cases, including the Rank problems owner's full replay after brainstorm edits. Keep repository hooks and structural pass records intact. Check each claim against the actual evidence even when the checker passes. For any new regression, including one in an extra case, keep the Issue open under [Verify](ISSUE-WORK.md#verify) and return to Diagnose for that requirement and symptom.
+Honor independent replay requirements even for covered cases. Keep repository hooks and structural pass records intact. Check each claim against the actual evidence even when the checker passes. For any new regression, including one in an extra case, keep the Issue open under [Verify](ISSUE-WORK.md#verify) and return to Diagnose for that requirement and symptom.
 
 ## Reset
 

@@ -273,6 +273,24 @@ with tempfile.TemporaryDirectory() as tmp:
     expect("source names no file", words('  - "passes": "pass 7, fail 0" (`node --test`, seed run) [shown]'),
            0, "ok   step 1")
 
+    # A cited log that is not there proves nothing. A command that writes one is still a command.
+    GONE = '  - "passes": "pass 6, fail 0" (../evidence/gone.log:3) [shown]'
+    expect("cited log missing", words(GONE), 1, "cannot read the log ../evidence/gone.log")
+    expect("second cited log missing", words(GONE.replace("(..", "(`node --test`, ..")), 1, "cannot read the log")
+    expect("command that names a log", words(GONE.replace("(../evidence/gone.log:3)", "(`node --test > gone.log`)")),
+           0, "ok   step 1")
+    git("add", "-A")
+    git("commit", "-qm", "quotes")
+    log.with_name("gone.log").write_text("pass 6, fail 0\n", encoding="utf-8")
+    expect("cited log on disk", run(str(quoted)), 0, "ok   step 1")
+    words(GONE)
+    git("add", "my app/issues/02.md")
+    git("commit", "-qm", "close without its log")
+    expect("cited log left out of the commit", run(str(quoted), "--rev", "main"), 1, "cannot read the log")
+    git("add", "-A")
+    git("commit", "-qm", "add the log")
+    expect("cited log in the commit", run(str(quoted), "--rev", "main"), 0, "ok   step 1")
+
     # A result belongs to the exact input that produced it, even in a shared log.
     capture = log.with_name("greeting.log")
     capture.write_text("$ node greet.js Ada --upper\nHELLO, ADA!\n"
@@ -281,6 +299,7 @@ with tempfile.TemporaryDirectory() as tmp:
     expect("other input", words(pair), 1, "input/output mismatch")
     expect("missing capture", words(pair.replace("greeting.log", "missing.log")), 1, "missing.log")
     expect("right input", words(pair.replace("ADA!", "ADA 7!")), 0, "ok   step")
+    expect("empty bullet", words(pair.replace("ADA!", "ADA 7!"), "  - "), 0, "ok   step")
     expect("wrong total", words('  - "total": "2 x 1250 + 1 x 500 = 2500" (calculation) [shown]'), 1, "3000")
     expect("right total", words('  - "total": "2 x 1250 + 500 = 3000" (calculation) [shown]'), 0, "ok   step")
     expect("bad formula", words('  - "total": "price = 12" (calculation) [shown]'), 1, "calculation")

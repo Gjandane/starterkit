@@ -1,6 +1,7 @@
 """Tests for the inking skill's command line, through a real headless browser.
 Usage: python scripts/test_inking.py   (needs Chrome or Edge; the assemble
-tests are skipped without pypdf and pymupdf)
+tests are skipped without pypdf and pymupdf). Name tests to run them alone,
+such as Inking.test_a_label_clear_of_ink_passes
 Covers: skills/productivity/inking/scripts/ skills/productivity/inking/fonts/
 """
 import importlib.util
@@ -13,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent.parent / "skills" / "productivity" / "inking"
@@ -429,5 +431,28 @@ class Inking(unittest.TestCase):
         self.assertFalse((self.dir / "set.pdf").exists())
 
 
+def run_one(test):
+    result = unittest.TestResult()
+    test.run(result)
+    return test, result
+
+
+def run_all():
+    """Each test waits on browsers of its own, so four run at once."""
+    tests = list(unittest.defaultTestLoader.loadTestsFromTestCase(Inking))
+    passed = bool(tests)
+    with ThreadPoolExecutor(4) as pool:
+        for test, result in pool.map(run_one, tests):
+            passed = passed and result.wasSuccessful()
+            skipped = "".join(f" (skipped: {why})" for _, why in result.skipped)
+            print(f"{'ok' if result.wasSuccessful() else 'FAIL'} {test._testMethodName}{skipped}", flush=True)
+            for case, trace in result.failures + result.errors:
+                print(f"{case}\n{trace}", flush=True)
+    print(f"Ran {len(tests)} tests: {'OK' if passed else 'FAILED'}")
+    return passed
+
+
 if __name__ == "__main__":
-    unittest.main(verbosity=2)
+    if sys.argv[1:]:
+        unittest.main(verbosity=2)
+    sys.exit(0 if run_all() else 1)

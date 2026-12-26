@@ -44,7 +44,7 @@ List the saved House styles, then take the first row that fits. Names match with
 | Neither, and at least one saved House style | Ask. |
 | Neither, and no saved House style | **Fresh design**. |
 
-Ask means one question, first in the interview's round 1: every saved name and a fresh design, each as a lettered option, even when there are only two. When a requested name was not found, say so in its context line. The answer sets the path.
+Ask means one question, in round 1 of step 3: every saved name and a fresh design, each as its own choice. When a requested name was not found, say so in its context line. The answer sets the path.
 
 As soon as the path is reuse, by the table or by the answer, read the whole House style file and say in one line which style the set uses. A reference image on the fresh path supplies the whole Look: read [REFERENCE-LOOK.md](REFERENCE-LOOK.md) now. It changes steps 6 and 7.
 
@@ -52,7 +52,7 @@ Done when the path is known, or its question is written for round 1.
 
 ### 3. Interview
 
-Load the `interview` skill. Skip its Orient step and write no Context docs. Its Done step runs in step 9. Keep its Interview log: create `.scratch/<effort>/interview-log.md` at the start of round 1. The log's Concern names the input: the topic, or the file paths.
+Load the `interview` skill. Skip its Orient step and write no Context docs. Its Done step runs in step 9. Keep its Interview log: create `.scratch/<effort>/interview-log.md` at the start of round 1, under the folder name you propose. When step 2 asks for a style, that choice comes first and the folder name second. The log's Concern names the input: the topic, or the file paths.
 
 The design tree has these branches, each with a recommended answer drawn from the input (the topic's usual scope, or what the files cover):
 
@@ -67,7 +67,7 @@ The design tree has these branches, each with a recommended answer drawn from th
 - **Colour roles:** asked in step 5 on the reuse path, in step 6 on a fresh design.
 - **Visual design:** sample passage and fixed choices, asked in step 6, on a fresh design only.
 - **Reference palette:** asked in step 6, on a fresh design with a reference image.
-- **Sample approval:** asked in step 7.
+- **Sample approval:** asked in step 7, with choices: it is a decision, never an open verdict.
 
 Record the design path, the study goal, the prior knowledge, each must-see detail, the density and the paper size with its margins as Settled decisions.
 
@@ -113,7 +113,7 @@ Must-see details: <the learner's details this objective shows, or none>
 - Assign every must-see detail that a source passage states to at least one objective. Every gap, including a must-see detail no source passage states, goes to Open gaps and nowhere else.
 - With no gap, the Open gaps section reads "None."
 
-Show the whole outline file in chat, then ask the Outline approval question. On the reuse path, ask the Colour roles question in the same round, for the House style's cues. When the learner asks for changes, revise the file and ask again, with the colour roles the change affects. Record the approval as a Settled decision that lists the Learning objectives and links `outline.md`.
+Show the whole outline file in chat, then ask the Outline approval question. On the reuse path, the Colour roles question follows as a separate question, for the House style's cues. When the learner asks for changes, revise the file and ask for approval again. Then ask again any settled colour roles the change affects, also as a separate question. Record the approval as a Settled decision that lists the Learning objectives and links `outline.md`.
 
 A **colour role** is what one colour cue means for this subject, with a symbol so that it reads without colour. Recommend a role only where the outline has a use for it. On the reuse path each role takes one of the House style's cues; on a fresh design the roles settle by meaning and symbol alone, and each proposal gives them its own colours in step 7. In every palette, the greys of the cues in use (0.299 R + 0.587 G + 0.114 B, from 0 to 255) sit at least 30 apart. Record each role as a Settled decision.
 
@@ -121,15 +121,15 @@ Done when the learner approves the outline and, on the reuse path, the colour ro
 
 ### 6. Set the visual design
 
-Fresh design only: the reuse path goes to step 7. Ask these in one round, each with a recommended answer:
+Fresh design only: the reuse path goes to step 7. Ask these at the interview's pace, each with a recommended answer:
 
 - **Sample passage:** the hardest passage in the outline to draw, named by objective number and source passage. Recommend the one with the most parts or steps.
 - **Fixed choices:** "What must stay fixed?", asked once. A fixed choice is any part of the Look, its main colour alone, or coloured paper. Recommend nothing fixed, so that the three proposals differ in everything. Whatever is not fixed varies. A reference image already fixes the whole Look, so with one this question goes unasked.
 - **Colour roles:** one per meaning, each with its symbol and no colour yet, as step 5 defines them.
 
-Choose portrait or landscape yourself, to suit the passage (a long sequence runs portrait, a wide comparison landscape). State the choice and one reason in the round; the learner may overrule it.
+Choose portrait or landscape yourself, to suit the passage (a long sequence runs portrait, a wide comparison landscape). State the choice and one reason with the Sample passage question, for the passage you recommend. When the learner picks another passage, state them for that one in your next message. When that message asks nothing else, ask the orientation as its question, so that step 7 waits for the answer, also in a new session. The learner may overrule the choice.
 
-Record each answer and the orientation as Settled decisions. With a reference image, record its Look as the fixed choice, then settle the palette as [REFERENCE-LOOK.md](REFERENCE-LOOK.md) says.
+Record each answer and the orientation as Settled decisions. An orientation you asked about settles with the answer. With a reference image, record its Look as the fixed choice, then settle the palette as [REFERENCE-LOOK.md](REFERENCE-LOOK.md) says.
 
 Done when the sample passage, the fixed choices, the colour roles and the orientation are all in the log, and with a reference image the approved palette too.
 
@@ -183,7 +183,7 @@ Write `compare.html` in the round folder: the three PNGs side by side with their
 - **Three new Looks**, with anything the learner wants changed.
 - **Keep one Look** and try three structures: the learner names the sample whose Look stays.
 
-Ask for whatever a choice leaves unnamed. Letters run on across rounds (`d`, `e`, `f` in round 2), so each names one sample. After a combine or another round, ask this question again: **Pick** stays open to every sample shown in this design session.
+Ask for whatever a choice leaves unnamed. Sample letters and the numbers of revised samples run on across rounds (`d`, `e`, `f` in round 2, `revised-2` after `revised`), so each names one sample. In chat and in `compare.html`, write `sample b`, so that a letter alone always means a choice. Name the sample in the recommended choice, and show that form in the line on how to answer: `a, sample b`. After a combine or another round, ask this question again: **Pick** stays open to every sample shown in this design session.
 
 ##### Combine
 
@@ -230,7 +230,13 @@ Done when the image opens from its new path, the three rules files and `approved
 
 ### 9. Finish
 
-Run the interview's Done step: confirm the shared understanding, then set the log's `Status:` to `done`. On a fresh design, the same round asks one more question: whether to save these drawing rules as a House style, and under what name. On a yes, follow the Save section of [HOUSE-STYLE.md](HOUSE-STYLE.md), then write its name on the `House style:` line of `approved-sample.md`. On the reuse path, the round is the confirmation alone.
+Run the interview's Done step, which confirms the shared understanding and closes the log with `confirm.py`. On the reuse path, its round is the confirmation alone.
+
+On a fresh design, the confirmation's message asks one more question: whether to save these drawing rules as a House style, and under what name. Then, in this order:
+
+1. Record the House style answer as a Settled decision and remove its question from Open questions. While that question has no answer, or its name is taken, ask it again before you go on.
+2. Once the learner has confirmed, run `confirm.py`. It closes the log only when the confirmation is the sole open question.
+3. On a yes, follow the Save section of [HOUSE-STYLE.md](HOUSE-STYLE.md), then write the style's name on the `House style:` line of `approved-sample.md`.
 
 Done when the log reads `Status: done` and a House style the learner chose to save exists under its name.
 

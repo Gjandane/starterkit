@@ -6,7 +6,7 @@ Step one of the interview, inside a repo. Skip it outside a repo. It reports and
 
 An ideas file or a named Feature group selects an interview through the [discovery map](../brainstorm/FEATURE-GROUPS.md). Use the requested group, or the map's active group. A `Shipped:` group is finished: say so and offer the next unshipped group instead. When its effort has a log, resume it. Otherwise start at step 2 with all that group's picks. A log path selects that log directly.
 
-Without an argument, look for open or waiting interviews and discovery maps with unfinished groups in `.scratch/*/`. Offer the active group for each map and any standalone open logs. Ask which effort when several match. On "no", run fresh from step 2.
+Without an argument, look for open or waiting interviews and discovery maps with unfinished groups in `.scratch/*/`. When any match, ask one question in the [Question format](SKILL.md#question-format): the active group of each map and each standalone open log is a choice, and the last choice is a fresh start, which runs from step 2.
 
 On resume, run **light**: read the log, the glossary and the Architecture doc, trust Facts found, and reread a source only when a question needs it. Follow [Resuming](INTERVIEW-LOG.md#resuming) and skip steps 2 to 5.
 
@@ -38,6 +38,6 @@ Skip when no Module matches, except in a code-only run. Otherwise dispatch one r
 
 1. Print the bootstrap line and "no existing module matches" first, when they apply. Then print "what I found": at most 10 lines, each a path plus a finding, mismatches included. These lines are the Facts found.
 2. Create the Interview log as [INTERVIEW-LOG.md](./INTERVIEW-LOG.md) describes, with Concern, those Facts found, and the concern's open questions, including round 1. For a Feature group, write it as [Group log](INTERVIEW-LOG.md#group-log) says.
-3. Follow the log's [Saving](INTERVIEW-LOG.md#saving) step for round 1, including its update to the discovery map. Then ask the saved round in the same message, after the group's [Opening](INTERVIEW-LOG.md#group-log) when there is one: for a group, exactly the questions saved as pending, never a held one.
+3. Follow the log's [Saving](INTERVIEW-LOG.md#saving) step for round 1, including its update to the discovery map. For new work, round 1 is the folder name alone ([Location](INTERVIEW-LOG.md#location)). Then ask the saved round in the same message, after the group's [Opening](INTERVIEW-LOG.md#group-log) when there is one: for a group, only the opening questions saved as `pending`.
 
 Done when the summary is printed, the log exists and round 1 is asked.

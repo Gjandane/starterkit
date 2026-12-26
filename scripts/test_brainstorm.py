@@ -2,6 +2,7 @@
 To replay a denied run, drive a fresh shipped fixture with TOOLS="Read Glob Grep Write Edit".
 From the fixture, run the checker on ideas.md with --directions --reply <saved reply.txt>.
 Compare the final turn with that file and confirm the ideas write preceded the probe.
+The Report class covers --report, which lists the claim problems and prints no reply.
 Covers: skills/productivity/brainstorm/ scripts/fixtures/app/src/billing/numbering.js
 """
 import re
@@ -223,6 +224,127 @@ class Walkthrough(unittest.TestCase):
         preference = NOTES.replace("Evidence: " + OBS2,
                                    'Evidence: Preference. User said "Predicted at scale is a confusing phrase".')
         self.check(preference + predicted(DIRECTIONS), 0)
+
+
+IDEAS = f"""{NOTES}
+## Door
+- [raw] Text the late pair: Evidence: Predicted. Source: `{SOURCE}:2`. Settle: ask a host. Blocked by: no host here.
+- [raw] Seat part of a party: they might not mind waiting.
+- [picked] Check in at the door: Evidence: Observed. Run: createInvoice(ORD-1, 500). Result: INV-0001.
+
+## Money
+- [raw] Number each invoice once: today they come from `{SOURCE}:3`.
+- [rejected] Round the amount: Evidence: Preference. "never round".
+"""
+
+
+class Report(unittest.TestCase):
+    """The report lists every claim problem, so it exits 1 when it finds one and still prints the rest."""
+
+    setUp = Walkthrough.setUp
+
+    def report(self, notes, *problems):
+        """Run the report and compare its claim problems, given as (owner, part of the reason)."""
+        path = self.root / "ideas.md"
+        path.write_text(notes, encoding="utf-8")
+        before = path.read_bytes()
+        result = subprocess.run([sys.executable, str(CHECK), "ideas.md", "--report"],
+                                cwd=self.root, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(result.returncode, 1 if problems else 0, result.stdout)
+        self.assertEqual(path.read_bytes(), before)
+        self.assertIn(f"Claim problems: {len(problems)}\n", result.stdout)
+        found = [line for line in result.stdout.splitlines() if line.startswith("- ")]
+        self.assertEqual(len(found), len(problems), result.stdout)
+        for line, (owner, reason) in zip(found, problems):
+            self.assertIn(owner, line)
+            self.assertIn(reason, line)
+        return result.stdout
+
+    def test_one_bad_citation_in_six_ideas(self):
+        out = self.report(IDEAS.replace(SOURCE + ":3", SOURCE + ":99"),
+                          ('idea "Number each invoice once"', SOURCE + ":99"))
+        self.assertIn("Ideas: 6\n", out)
+
+    def test_two_bad_citations(self):
+        # One in an idea and one in a step, then two on one line.
+        self.report(IDEAS.replace(SOURCE + ":3", SOURCE + ":99").replace(SOURCE + ":2-3", "gone.js:1"),
+                    ("step 2", "gone.js:1"), ('idea "Number each invoice once"', SOURCE + ":99"))
+        self.report(IDEAS.replace("`" + SOURCE + ":3`", "`gone.js:1` and `" + SOURCE + ":98,99`"),
+                    ("Number each invoice once", "gone.js:1"), ("Number each invoice once", SOURCE + ":98,99"))
+
+    def test_clean_file(self):
+        self.report(IDEAS)
+
+    def test_guesses_groups_and_older_records_are_no_problem(self):
+        # Group entries point at evidence, and a problem taken to interview may keep its label only.
+        picked = ("## Picked\n\nActive group: Seat a party\n\n### Seat a party\n- Picks: [Late pair](#door)\n"
+                  "- Evidence: [Walkthrough step 2](#walkthrough), Observed\n\n")
+        problem = "- [picked] Late pairs wait: Who: host. Evidence: Observed. Approach: open\n"
+        demo = "- [raw] Try the demo: open `http://localhost:3000` or 127.0.0.1:8080.\n"
+        self.report(picked + IDEAS + problem + demo + "- [raw] One more\n" * 9)
+        # A file with ideas only makes no coverage claim.
+        self.report("## Door\n- [picked] Text the late pair: they wait.\n")
+
+    def test_web_address_is_no_citation(self):
+        for address in ("npm run dev, http://127.0.0.1:5173/.", "`npm run dev, http://localhost:3000`",
+                        "https://staging.example.com:8443"):
+            self.report(IDEAS + "- [raw] Try the demo: Prototype: " + address + "\n")
+        self.report(IDEAS + "- [raw] Try the demo: `npm run dev, gone.js:3000`\n", ("Try the demo", "gone.js:3000"))
+
+    def test_note_after_a_blank_line_is_not_blamed_on_the_item_above(self):
+        note = "\nHeavy case: 10,000 invoices, the limit in `" + SOURCE + ":99`.\n"
+        out = self.report(IDEAS + note, ("Money", SOURCE + ":99"))
+        self.assertNotIn("Round the amount", out)
+        out = self.report(IDEAS.replace("Checked: ordinary", note + "Checked: ordinary"), ("Walkthrough", SOURCE + ":99"))
+        self.assertNotIn("step 2", out)
+        self.report(IDEAS + "\n  Wrapped, see `gone.js:1`.\n", ("Round the amount", "gone.js:1"))
+
+    def test_every_evidence_record_on_a_line(self):
+        second = OBS1 + " Stall: repeats. Evidence: Observed. Seen in the page."
+        self.report(IDEAS.replace(OBS1, second, 1), ("step 1", "Run:"), ("step 1", "Result"))
+
+    def test_problems_of_every_kind_in_one_run(self):
+        notes = (IDEAS.replace(OBS1, "Observed. Run: read src/pages.js.", 1)
+                 .replace("Settle: ask a host. Blocked by: no host here.", "")
+                 .replace("Run: createInvoice(ORD-1, 500). Result: INV-0001.\n\n## Money",
+                          "Run: curl /void. Result: 204.\n\n## Money")
+                 .replace('"never round"', "never round")
+                 .replace("Not checked: a live store\n", ""))
+        self.report(notes, ("step 1", "source read"), ("step 1", "Result"),
+                    ("Text the late pair", "Settle:"), ("Text the late pair", "Blocked by:"),
+                    ("Check in at the door", "Walkthrough step"), ("Round the amount", "quote"),
+                    ("Walkthrough", "Not checked:"))
+
+    def test_stall_and_coverage_fields(self):
+        stall = NOTES.replace("Evidence: " + OBS1, "Stall: waits.").replace("a live store", "all. Minor: width")
+        self.report(stall, ("step 1", "Evidence:"), ("Walkthrough", "Not checked:"))
+        self.report("## Walkthrough\nChecked:\n", ("Walkthrough", "Checked:"), ("Walkthrough", "Not checked:"),
+                    ("Walkthrough", "step"))
+
+    def test_pending_measurement(self):
+        questions = ("Assumptions: wall to wall.\nCan change: Which routine?\nMeasurement: How high is the desk?\n")
+        fit = ("## Room\n- [raw] Lower the bed: Evidence: Predicted. Source: 20 cm overlap. Settle: measure. "
+               "Blocked by: no access.\n- [raw] Move the desk: Evidence: " + OBS1 + "\n")
+        self.report(IDEAS + fit)
+        self.report(IDEAS.replace("Outcome:", "Assumptions: a small shop.\nOutcome:") + fit + questions,
+                    ("Move the desk", "must be Predicted"))
+        self.report(IDEAS + fit + questions, ("Move the desk", "must be Predicted"))
+        fit = fit.replace(OBS1, "Predicted. Source: plan. Settle: measure. Blocked by: no access.")
+        self.report(IDEAS + fit + questions)
+        self.report(IDEAS + fit + questions.replace("Measurement: How high is the desk?\n", ""),
+                    ('ideas "Lower the bed", "Move the desk"', "Measurement:"))
+
+    def test_unsupported_claim_is_left_to_the_reader(self):
+        # The regression example for an unsupported claim: line 2 is real and says nothing about email.
+        claim = "- [raw] Drop the email: the app emails each customer (`" + SOURCE + ":2`).\n"
+        out = self.report(IDEAS + claim)
+        self.assertIn("Whether a source supports its claim: not checked", out)
+
+    def test_report_prints_no_reply(self):
+        out = self.report(IDEAS + DIRECTIONS)
+        for part in ("Choose a direction", "would you want", "broaden the search", "Why first"):
+            self.assertNotIn(part, out)
 
 
 if __name__ == "__main__":

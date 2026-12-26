@@ -150,6 +150,47 @@ class Planning(unittest.TestCase):
         log.write_text(done.replace("None.", "- Q12 (interview): Another?"), encoding="utf-8")
         self.check(CONFIRM, log, error="Open questions")
 
+    def refuses_confirmation(self, text):
+        log = self.root / "interview-log.md"
+        log.write_text(text, encoding="utf-8")
+        self.check(CONFIRM, log, "--confirm", "Q11", error="Q11")
+        self.assertEqual(log.read_text(encoding="utf-8"), text)
+
+    def test_confirm_refuses_an_open_question_beside_the_confirmation(self):
+        confirmation = "- Q11 (interview, confirmation pending): Agreed?\n"
+        other = "- Q7 (interview, pending): Which format? a) CSV. b) PDF. Recommended: a, it opens anywhere.\n"
+        for questions in (confirmation + other, other + confirmation):
+            self.refuses_confirmation(f"Status: open\nPace: 3\n\n## Open questions\n{questions}")
+
+    def test_confirm_refuses_after_a_correction_cleared_the_confirmation(self):
+        reopened = "- Q12 (interview, pending): Which format, now that PDF is out?\n"
+        for questions in (reopened, "None.\n"):
+            self.refuses_confirmation(f"Status: open\n\n## Open questions\n{questions}")
+
+    def test_confirm_closes_a_log_with_a_saved_pace(self):
+        log = self.root / "interview-log.md"
+        for pace in ("Pace: 3", "Pace: all ready"):
+            log.write_text(f"Status: open\n{pace}\nPlan: export 1 Rows\n\n## Open questions\n"
+                           "- Q11 (interview, confirmation pending): Agreed?\n", encoding="utf-8")
+            self.check(CONFIRM, log, "--confirm", "Q11")
+            self.check(CONFIRM, log)
+            self.assertEqual(log.read_text(encoding="utf-8"),
+                             f"Status: done\nFinal confirmation: Q11\n{pace}\nPlan: export 1 Rows\n\n"
+                             "## Open questions\nNone.\n")
+
+    def test_later_builds_are_the_same_with_a_saved_pace(self):
+        expected = ["Filter rows: interview-with-docs z/interview-log.md", "Share a link: rundown a"]
+        builds = (("base", "open", "1 Export rows"), ("z", "open", "2 Filter rows"),
+                  ("a", "waiting", "3 Share a link"))
+        for header in ("{plan}", "Pace: 3\n{plan}", "{plan}\nPace: all ready"):
+            for name, status, build in builds:
+                (self.root / name).mkdir(exist_ok=True)
+                lines = header.format(plan=f"Plan: export {build}")
+                (self.root / name / "interview-log.md").write_text(
+                    f"Status: {status}\n{lines}\n\n## Concern\nRows.\n", encoding="utf-8")
+            with self.subTest(header=header):
+                self.assertEqual(self.check(CONTINUATIONS, "base").splitlines(), expected)
+
     def test_rebuild_is_behind_the_guard(self):
         entry = (RUNDOWN / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("](REBUILD.md)", entry)

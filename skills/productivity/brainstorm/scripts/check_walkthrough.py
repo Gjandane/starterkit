@@ -1,4 +1,8 @@
-"""Read the saved Walkthrough from the project and print the reply or closing question."""
+"""Check the saved ideas file from the project folder.
+
+--report lists every claim problem with its idea or walkthrough step.
+--directions and --clean print the reply or closing question, or stop at the first problem.
+"""
 import argparse
 import re
 import sys
@@ -13,73 +17,102 @@ REFERENCE = re.compile(rf"`(?!\d+:)([^`\n]+?):({SPANS})`|(?<![\w./])([\w./-]+\.\
 SOURCE_READ = re.compile(r"\W*(?:read|reads|reading|reviewed?|source|sources|inspect\w*|code|markup|"
                          r"trace[sd]?|tracing|looked|viewed|cat|grep|sed|head|glob)\b", re.I)
 
+COVERAGE = ("Checked:", "Not checked:")
+FINDING = re.compile(r"\b(?:Minor|Lesser(?: observations)?|Findings):", re.I)
+STALL = re.compile(r"\bStall:\s*(?!none\b)\S", re.I)
+# The two questions and the assumptions that go with a pending physical measurement.
+QUESTIONS = ("Assumptions:", "Can change:", "Measurement:")
+# A web address with a port looks like a citation.
+ADDRESS = re.compile(r"(?:^|:)//|(?:^|\s)(?:localhost|\d+(?:\.\d+){3})$")
+# A problem picked for interview may carry its evidence label without the record.
+LABEL_ONLY = re.compile(r"\bEvidence:\s*(?:Observed|Predicted|Preference)\.?\s+Approach: open\b")
+
 
 def fail(reason):
     sys.exit("Walkthrough: " + reason)
 
 
-def field(lines, label):
+def last_value(lines, label):
     values = [line[len(label):].strip() for line in lines if line.startswith(label)]
-    if not values or not values[-1]:
+    return values[-1] if values else ""
+
+
+def field(lines, label):
+    value = last_value(lines, label)
+    if not value:
         fail("missing " + label)
-    return values[-1]
+    return value
 
 
 def check_source(match):
+    for reason in source_problems(match):
+        fail(reason)
+
+
+def source_problems(match):
+    """Yield at most one reason per citation, however many of its spans are wrong."""
     path, spans = match.groups()[:2] if match[1] else match.groups()[2:]
     try:
         if not Path(path).is_file():
-            fail(f"{match[0]}: missing source file")
+            yield f"{match[0]}: missing source file"
+            return
         with Path(path).open(encoding="utf-8", errors="replace") as source:
             count = sum(1 for _ in source)
     except OSError as error:
-        fail(f"{match[0]}: {error}")
+        yield f"{match[0]}: {error}"
+        return
     for span in spans.split(","):
         first, _, last = span.partition("-")
         if not 1 <= int(first) <= int(last or first) <= count:
-            fail(f"{match[0]} outside file ({count} lines)")
+            yield f"{match[0]} outside file ({count} lines)"
+            return
 
 
 def check_evidence(line, physical=False, steps=None):
-    """Validate one Evidence record. With steps, an Observed Run: must appear in a walkthrough step."""
-    runs = []
-    check_record(line, physical, runs)
-    for run in runs:
-        if steps is not None and run not in steps:
-            fail("Observed Run: is in no Walkthrough step; copy the step's run: " + line)
-
-
-def check_record(line, physical, runs):
     for ref in REFERENCE.finditer(line):
         check_source(ref)
+    for reason, joiner in evidence_problems(line, physical, steps):
+        fail(reason + joiner + line)
+
+
+def evidence_problems(line, physical=False, steps=None):
+    """Validate one Evidence record. With steps, an Observed Run: must appear in a walkthrough step.
+
+    Yield each reason with the text that joins it to the quoted line.
+    """
     match = re.search(r"\bEvidence:\s*(Observed|Predicted|Preference)\b(.*)", line)
     if not match:
-        fail("missing Evidence: Observed, Predicted or Preference in " + line)
+        yield "missing Evidence: Observed, Predicted or Preference", " in "
+        return
     label, detail = match.groups()
     if label == "Preference":
         if not re.search(r'["“][^"”\n]*\S[^"”\n]*["”]', detail):
-            fail("Preference needs a user quote: " + line)
+            yield "Preference needs a user quote", ": "
         return
     if physical and label == "Observed":
-        fail("physical fit pending measurement must be Predicted: " + line)
+        yield "physical fit pending measurement must be Predicted", ": "
     # An inline prediction cannot borrow fields from an earlier observation.
     parts = re.split(r"\bPredicted\b", detail)
+    run = None
     if label == "Observed":
         observed = parts.pop(0)
         run = re.search(r"\bRun:\s*(.+?)\s*(?=\bResult:|$)", observed)
         if not run or not re.search(r"\w", run[1]):
-            fail("Observed needs Run: the command, call, calculation or user report made in this run: " + line)
-        if SOURCE_READ.match(run[1]) or not re.sub(REFERENCE, "", run[1]).strip(" .,;`"):
-            fail("Observed Run: names a source read. Run that call, or label the fact Predicted "
-                 "with Source, Settle and Blocked by: " + line)
+            run = None
+            yield "Observed needs Run: the command, call, calculation or user report made in this run", ": "
+        elif SOURCE_READ.match(run[1]) or not re.sub(REFERENCE, "", run[1]).strip(" .,;`"):
+            run = None
+            yield ("Observed Run: names a source read. Run that call, or label the fact Predicted "
+                   "with Source, Settle and Blocked by"), ": "
         if not re.search(r"\bResult:\s*\S", observed):
-            fail("Observed needs this run's Result: " + line)
-        runs.append(run[1].strip(" ."))
+            yield "Observed needs this run's Result", ": "
     for prediction in parts:
         for key in ("Source:", "Settle:", "Blocked by:"):
             value = re.search(r"\b" + key + r"\s*(.+?)(?=\b(?:Source|Settle|Blocked by):|$)", prediction)
             if not value or re.match(r"\s*(?:none\b|n/a\b|$|Source:|Settle:|Blocked by:)", value[1], re.I):
-                fail("Predicted needs " + key + " Run any available offline check. " + line)
+                yield f"Predicted needs {key} Run any available offline check.", " "
+    if run and steps is not None and run[1].strip(" .") not in steps:
+        yield "Observed Run: is in no Walkthrough step; copy the step's run", ": "
 
 
 def ranked_reply(text, outcome, steps):
@@ -92,8 +125,7 @@ def ranked_reply(text, outcome, steps):
         fail("Directions needs one to three ranked raw choices")
     if sum(line.startswith("Why first:") for line in lines) != 1:
         fail("Directions needs exactly one Why first: for the current batch")
-    questions = ("Assumptions:", "Can change:", "Measurement:")
-    physical = any(line.startswith(questions) for line in lines)
+    physical = any(line.startswith(QUESTIONS) for line in lines)
     reply = []
     for number, choice in enumerate(choices, 1):
         parts = re.fullmatch(r"- \[raw\] (.+?): Who: (.+?) When: (.+?) Consequence: (.+?) Evidence: "
@@ -106,7 +138,7 @@ def ranked_reply(text, outcome, steps):
                      f"   Consequence: {consequence}\n   Evidence: {evidence}{detail}")
     reply.append("Why first: " + field(lines, "Why first:"))
     if physical:
-        for label in questions:
+        for label in QUESTIONS:
             reply.append(label + " " + field(lines, label))
     reply.append("Choose a direction, More, or Pass.")
     reply.append(outcome + " Even if it were easy to use, would you want this result?")
@@ -118,6 +150,88 @@ def reply_words(reply):
     return re.sub(r"\.(?=\s+(?:When|Consequence|Evidence):)", "", reply).split()
 
 
+def read_rows(text):
+    """Return every line as (section, kind, owner, line), with the ideas of each section.
+
+    A section starts at a ## heading. The kind is idea, step or None, and the owner says where a
+    problem on that line belongs. A wrapped line keeps the owner of the idea or step above it, until a
+    blank line with unindented text after it.
+    """
+    rows, ideas = [], {}
+    section, kind, owner, blank = "", None, "opening lines", False
+    for number, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        idea = re.match(r"- \[\w+\]\s+(.+?)(?::\s|:?$)", line)
+        step = re.match(r"(\d+)[.)]\s+", line) if section.endswith("## Walkthrough") else None
+        if line.startswith("#"):
+            if line.startswith("## "):
+                section = f"{number} {line}"
+            kind, owner = None, line.strip("# ")
+        elif idea:
+            kind, owner = "idea", f'idea "{idea[1]}" (line {number})'
+            ideas.setdefault(section, []).append(idea[1])
+        elif step:
+            kind, owner = "step", f"walkthrough step {step[1]} (line {number})"
+        elif line.startswith(("Checked:", "Not checked:", "Outcome:")):
+            kind, owner = None, "Walkthrough"
+        elif section in ideas and line.startswith(("Why first:", *QUESTIONS)):
+            kind, owner = None, batch(ideas[section])
+        elif raw.startswith("- ") or blank and line and line[0] == raw[0]:
+            kind, owner = None, section.partition("## ")[2] or "opening lines"
+        blank = not line
+        rows.append((section, kind, owner, line))
+    return rows, ideas
+
+
+def batch(titles):
+    return "ideas " + ", ".join(f'"{title}"' for title in titles)
+
+
+def claim_problems(rows, ideas):
+    """Return every claim problem as (owner, reason): line by line, then the missing fields."""
+    problems = []
+    walkthrough = [(kind, line) for section, kind, _, line in rows if section.endswith("## Walkthrough")]
+    steps = "\n".join(line for kind, line in walkthrough if kind == "step") if walkthrough else None
+    asked = {}
+    for section, _, _, line in rows:
+        if section in ideas and line.startswith(QUESTIONS):
+            asked.setdefault(section, []).append(line)
+    for section, kind, owner, line in rows:
+        reasons = [reason for ref in REFERENCE.finditer(line) if not ADDRESS.search(ref[1] or ref[3])
+                   for reason in source_problems(ref)]
+        records = re.split(r"(?=\bEvidence:)", line)[1:] if kind else []
+        if not records and kind == "step" and STALL.search(line):
+            records = [line]
+        for record in records:
+            if not LABEL_ONLY.match(record):
+                reasons += [reason for reason, _ in
+                            evidence_problems(record, kind == "idea" and section in asked,
+                                              steps if kind == "idea" else None)]
+        if owner == "Walkthrough" and line.startswith(COVERAGE) and FINDING.search(line):
+            reasons.append(f"{line.split(':')[0]}: holds finding fields; move them into saved notes")
+        problems += [(owner, reason) for reason in reasons]
+    if walkthrough:
+        lines = [line for _, line in walkthrough]
+        problems += [("Walkthrough", "missing " + label) for label in COVERAGE if not last_value(lines, label)]
+        if not steps:
+            problems.append(("Walkthrough", "missing numbered walkthrough step"))
+    for section, lines in asked.items():
+        problems += [(batch(ideas[section]), "pending measurement is missing " + label)
+                     for label in QUESTIONS if not last_value(lines, label)]
+    return problems
+
+
+def print_report(text):
+    rows, ideas = read_rows(text)
+    problems = claim_problems(rows, ideas)
+    print(f"Ideas: {sum(map(len, ideas.values()))}\n\nClaim problems: {len(problems)}")
+    for owner, reason in problems:
+        print(f"- {owner}: {reason}")
+    print("\nResume problems: not checked"
+          "\nWhether a source supports its claim: not checked. Read the cited lines to judge it.")
+    return 1 if problems else 0
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
@@ -126,11 +240,16 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--clean", action="store_true")
     mode.add_argument("--directions", action="store_true")
+    mode.add_argument("--report", action="store_true", help="list every claim problem and exit 1 if there is one")
     args = parser.parse_args()
+    if args.report and args.reply:
+        parser.error("--reply compares a reply, and --report prints none")
     try:
         text = args.ideas.read_text(encoding="utf-8-sig")
     except OSError as error:
         fail(str(error))
+    if args.report:
+        sys.exit(print_report(text))
     section = re.search(r"^## Walkthrough[ \t]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
     if not section:
         fail("missing ## Walkthrough")
@@ -138,14 +257,14 @@ def main():
     checked = field(lines, "Checked:")
     unrun = field(lines, "Not checked:")
     for coverage in (checked, unrun):
-        if re.search(r"\b(?:Minor|Lesser(?: observations)?|Findings):", coverage, re.I):
+        if FINDING.search(coverage):
             fail("move finding fields out of Checked: and Not checked: into saved notes")
     if not any(re.match(r"\d+[.)]\s+\S", line) for line in lines):
         fail("missing numbered walkthrough step")
     for line in lines:
         if re.match(r"\d+[.)]\s+", line):
             # Evidence marks a stall. A trace step without one carries its citations only.
-            if "Evidence:" in line or re.search(r"\bStall:\s*(?!none\b)\S", line, re.I):
+            if "Evidence:" in line or STALL.search(line):
                 check_evidence(line)
             else:
                 for ref in REFERENCE.finditer(line):
