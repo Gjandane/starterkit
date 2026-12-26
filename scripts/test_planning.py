@@ -1,7 +1,8 @@
 """Regression tests for decision handoffs.
-Covers: skills/engineering/wayfinder/check_links.py skills/engineering/wayfinder/SKILL.md skills/productivity/interview/confirm.py skills/productivity/interview/SKILL.md skills/productivity/interview/INTERVIEW-LOG.md skills/engineering/rundown/SKILL.md skills/engineering/rundown/REBUILD.md skills/engineering/rundown/continuations.py skills/engineering/ship/SKILL.md
+Covers: skills/engineering/wayfinder/check_links.py skills/engineering/wayfinder/SKILL.md skills/productivity/interview/confirm.py skills/productivity/interview/SKILL.md skills/productivity/interview/INTERVIEW-LOG.md skills/engineering/rundown/SKILL.md skills/engineering/rundown/REBUILD.md skills/engineering/rundown/continuations.py skills/engineering/ship/SKILL.md skills/engineering/ship/scripts/find_ideas.py scripts/fixtures/ship-ideas/
 """
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,8 @@ LINKS = SKILLS / "engineering/wayfinder/check_links.py"
 CONFIRM = SKILLS / "productivity/interview/confirm.py"
 RUNDOWN = SKILLS / "engineering/rundown"
 CONTINUATIONS = RUNDOWN / "continuations.py"
+IDEAS = SKILLS / "engineering/ship/scripts/find_ideas.py"
+IDEAS_CASES = Path(__file__).resolve().parent / "fixtures/ship-ideas"
 # Hook variables must never redirect the fixture's Git commands to the user's index.
 ENV = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
 
@@ -155,6 +158,165 @@ class Planning(unittest.TestCase):
         for step in ("### 2. Read", "### 3. Resolve", "### 4. Write", "### 5. Print"):
             self.assertNotIn(step, entry)
             self.assertIn(step, rebuild)
+
+    def ideas_case(self, name):
+        shutil.copytree(IDEAS_CASES / name, self.root, dirs_exist_ok=True)
+
+    def test_ship_one_ideas_file(self):
+        self.ideas_case("one-file")
+        self.assertEqual(self.check(IDEAS, ".scratch/door").splitlines(), [
+            "Shared file: .scratch/door/ideas.md",
+            "Shipping group: Seat a party",
+            "Shared file stays: yes",
+            "Remaining group: Reconcile attendance",
+            "Ungrouped pick: Show the wait: guests see how long a table takes. Trial: skipped",
+            "Pending trial: [Text the late pair](#door): do guests answer a text at the door? "
+            "[demo](./prototype-text.html)",
+            "  Linked file to keep: .scratch/door/prototype-text.html",
+            "Unexplored idea: Text the late pair: tell them where to go. Trial: pending. "
+            "Prototype: [demo](./prototype-text.html)",
+            "  Linked file to keep: .scratch/door/prototype-text.html"])
+
+    def test_ship_no_ideas_file(self):
+        (self.root / ".scratch/door").mkdir(parents=True)
+        self.assertEqual(self.check(IDEAS, ".scratch/door").strip(), "Shared file: none")
+
+    def test_ship_shared_file_with_local_note(self):
+        self.ideas_case("shared-and-local")
+        self.assertEqual(self.check(IDEAS, ".scratch/attendance").splitlines(), [
+            "Shared file: .scratch/door/ideas.md",
+            "Shipping group: Reconcile attendance",
+            "Shared file stays: yes",
+            "Remaining group: Seat a party",
+            "Unexplored idea: Late arrivals chart: see which hours slip.",
+            "Local file: .scratch/attendance/ideas.md",
+            "Local file stays: no",
+            "Parked idea: Compare weekends: show two weekends side by side, "
+            "as in [the sketch](./weekend-sketch.md).",
+            "  Linked file to keep: .scratch/attendance/weekend-sketch.md"])
+
+    def test_ship_open_research_keeps_the_file(self):
+        self.ideas_case("open-research")
+        idea = ("Text the late pair: tell them where to go. "
+                "Research: open [What does a text cost?](../text-cost/issues/01-text-cost.md)")
+        self.assertEqual(self.check(IDEAS, ".scratch/door").splitlines()[1:], [
+            "Shipping group: Seat a party", "Shared file stays: yes",
+            f"Open research: {idea}", f"Unexplored idea: {idea}"])
+        ideas = self.root / ".scratch/door/ideas.md"
+        ideas.write_text(ideas.read_text(encoding="utf-8").replace("Research: open", "Research: done"),
+                         encoding="utf-8")
+        self.assertIn("Shared file stays: no", self.check(IDEAS, ".scratch/door"))
+
+    def test_ship_only_raw_ideas_left(self):
+        self.ideas_case("only-raw")
+        self.assertEqual(self.check(IDEAS, ".scratch/door").splitlines()[1:], [
+            "Shipping group: Seat a party", "Shared file stays: no",
+            "Unexplored idea: Text the late pair: tell them where to go.",
+            "Unexplored idea: Show the wait: guests see how long a table takes."])
+
+    def refuses(self, effort, *files):
+        """Ambiguous ownership names every file involved and exits 1."""
+        result = subprocess.run([sys.executable, "-I", str(IDEAS), effort],
+                                cwd=self.root, capture_output=True, text=True, env=ENV)
+        self.assertEqual((result.returncode, result.stdout), (1, ""), result.stderr)
+        for file in files:
+            self.assertIn(file, result.stderr)
+
+    def test_ship_refuses_ambiguous_ownership(self):
+        shared, local = ".scratch/door/ideas.md", ".scratch/attendance/ideas.md"
+        self.ideas_case("ambiguous")
+        self.refuses(".scratch/attendance", shared, local)
+        # The linked file no longer points back, so neither file owns the group.
+        self.ideas_case("shared-and-local")
+        path = self.root / shared
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text.replace("(../attendance/)", "(../elsewhere/)"), encoding="utf-8")
+        self.refuses(".scratch/attendance", shared, local)
+        # The linked file is gone: the local one is no stand-in for it.
+        path.unlink()
+        self.refuses(".scratch/attendance", shared, local)
+        # The log links only the local file, while the other claims the group.
+        path.write_text(text, encoding="utf-8")
+        log = self.root / ".scratch/attendance/interview-log.md"
+        log.write_text(log.read_text(encoding="utf-8").replace("../door/", "./"), encoding="utf-8")
+        self.refuses(".scratch/attendance", shared, local)
+        # Two groups in one file point at the same folder.
+        path.write_text(text.replace("[door](./)", "[attendance](../attendance/)"), encoding="utf-8")
+        log.write_text(log.read_text(encoding="utf-8").replace("./ideas", "../door/ideas"), encoding="utf-8")
+        self.refuses(".scratch/attendance", shared)
+
+    def test_ship_follows_the_log_to_a_map_outside_the_efforts(self):
+        self.ideas_case("map-elsewhere")
+        self.assertEqual(self.check(IDEAS, ".scratch/attendance").splitlines(), [
+            "Shared file: docs/maps/ideas.md", "Shipping group: Reconcile attendance",
+            "Shared file stays: no"])
+
+    def test_ship_refuses_a_linked_map_that_does_not_point_back(self):
+        self.ideas_case("no-back-link")
+        self.refuses(".scratch/attendance", ".scratch/door/ideas.md")
+
+    def test_ship_refuses_groups_that_only_location_ties_to_the_effort(self):
+        self.ideas_case("location-only")
+        self.refuses(".scratch/attendance", ".scratch/attendance/ideas.md")
+
+    def test_ship_older_ideas_file_without_groups(self):
+        self.ideas_case("only-raw")
+        ideas = self.root / ".scratch/door/ideas.md"
+        ideas.write_text("## Picked\n\n- [picked] Check in: one by one\n\n## Door\n\n"
+                         "- [picked, interviewed] Check in: one by one\n"
+                         "- [picked] Check: a longer title must not hide this one\n"
+                         "- [parked] Caf\u00e9 \u2192 bar: later\n  Start: a full room\n", encoding="utf-8")
+        output = self.check(IDEAS, ".scratch/door")
+        self.assertIn("Shipping group: none\nShared file stays: yes\n"
+                      "Ungrouped pick: Check: a longer title must not hide this one\n", output)
+        self.assertIn("\n  Start: a full room\n", output)
+
+    def test_ship_lists_ideas_without_a_tag(self):
+        self.ideas_case("only-raw")
+        ideas = self.root / ".scratch/door/ideas.md"
+        ideas.write_text(ideas.read_text(encoding="utf-8").replace("- [raw] Text", "- Text").replace(
+            "- [raw] Show", "1. **[later]** Show") + "   Seen twice.\n\n## Walkthrough\n\n- A step, not an idea\n",
+            encoding="utf-8")
+        self.assertEqual(self.check(IDEAS, ".scratch/door").splitlines()[1:], [
+            "Shipping group: Seat a party", "Shared file stays: no",
+            "Untagged idea: Text the late pair: tell them where to go.",
+            "Untagged idea: **[later]** Show the wait: guests see how long a table takes.",
+            "  Seen twice."])
+
+    def test_ship_keeps_a_pick_whose_bucket_line_has_no_tag(self):
+        self.ideas_case("only-raw")
+        ideas = self.root / ".scratch/door/ideas.md"
+        ideas.write_text("## Picked\n\n- [picked] Show the wait: how long\n\n"
+                         "## Door\n\n- Show the wait: guests see it\n", encoding="utf-8")
+        self.assertIn("Shared file stays: yes\nUngrouped pick: Show the wait: how long\n",
+                      self.check(IDEAS, ".scratch/door"))
+
+    def test_ship_lists_ideas_with_two_tags(self):
+        self.ideas_case("only-raw")
+        ideas = self.root / ".scratch/door/ideas.md"
+        text = ideas.read_text(encoding="utf-8").replace("[raw] Text", "[raw, parked] Text")
+        ideas.write_text(text, encoding="utf-8")
+        output = self.check(IDEAS, ".scratch/door")
+        self.assertIn("Parked idea: Text the late pair", output)
+        ideas.write_text(text.replace("[raw, parked]", "[picked, parked]"), encoding="utf-8")
+        self.assertIn("Shared file stays: yes\nUngrouped pick: Text the late pair", self.check(IDEAS, ".scratch/door"))
+
+    def test_ship_linked_older_file_without_groups(self):
+        self.ideas_case("shared-and-local")
+        (self.root / ".scratch/attendance/ideas.md").unlink()
+        (self.root / ".scratch/door/ideas.md").write_text(
+            "## Picked\n\n- [picked] Check in: one by one\n", encoding="utf-8")
+        self.assertEqual(self.check(IDEAS, ".scratch/attendance").splitlines(), [
+            "Shared file: .scratch/door/ideas.md", "Shipping group: none", "Shared file stays: yes",
+            "Ungrouped pick: Check in: one by one"])
+
+    def test_ship_keeps_a_pick_that_shares_a_grouped_title(self):
+        self.ideas_case("only-raw")
+        ideas = self.root / ".scratch/door/ideas.md"
+        with ideas.open("a", encoding="utf-8") as file:
+            file.write("\n## Late Tables\n\n- [picked] Check in party members: by table\n")
+        self.assertIn("Shared file stays: yes\nUngrouped pick: Check in party members: by table\n",
+                      self.check(IDEAS, ".scratch/door"))
 
 
 if __name__ == "__main__":
