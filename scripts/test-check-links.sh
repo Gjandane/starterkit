@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Tests for the relative-link and heading-link rules in scripts/check.sh,
-# through its command line: a disposable plugin with valid links, broken prose
-# links, and broken looking links in inline code and fenced blocks. Exit 1 on
-# any failure.
+# Tests for the relative-link, heading-link and word-limit rules in
+# scripts/check.sh, through its command line: a disposable plugin with valid
+# links, broken prose links, and broken looking links in inline code and fenced
+# blocks, then a copy of this plugin at the word limits. Exit 1 on any failure.
 # Usage: scripts/test-check-links.sh
-# Covers: scripts/check.sh scripts/list-skills.sh
+# Covers: scripts/check.sh scripts/list-skills.sh scripts/count-words.py
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -135,5 +135,39 @@ out="$(run)"
 [ "$(grep -c '^FAIL' <<<"$out")" = 1 ] && grep -qF "broken relative link to 'LOST.md'" <<<"$out" || fail missing-file "expected one broken-link failure: $out"
 heading_pages
 
+# Word limits of brainstorm: 1,200 in its main file, 4,133 in all its Markdown.
+# Each case is a copy of the whole plugin. Its brainstorm keeps only the
+# frontmatter and the headings that links need, so the real text can grow to the
+# limits, and is padded to the counts of the case. Windows line ends, a
+# non-breaking space and a file in a subfolder check that check.sh counts as
+# count-words.py does, in every folder.
+C="$BASE/copy"; W="$C/skills/productivity/brainstorm"; EXTRA="$W/notes/EXTRA.md"
+mkdir "$C"; cp -R "$HERE/../.claude-plugin" "$HERE/../skills" "$HERE/../README.md" "$C/"; mkdir "$W/notes"
+while IFS= read -r f; do
+  awk 'NR == 1 && /^---/ { front = 1; print; next } front { print; if (/^---/) front = 0; next }
+    /^```/ { fence = !fence } !fence && /^#/ { print $0 "\r" }' "$f" > "$BASE/bare.md" && cp "$BASE/bare.md" "$f"
+done < <(find "$W" -name '*.md')
+cp "$W/SKILL.md" "$BASE/main.md"
+PY=python; command -v python >/dev/null 2>&1 || PY=python3
+main_words() { "$PY" "$HERE/count-words.py" "$W/SKILL.md" | tr -d '\r'; }
+all_words() { find "$W" -name '*.md' -exec cat {} + > "$BASE/all.md"; "$PY" "$HERE/count-words.py" "$BASE/all.md" | tr -d '\r'; }
+# pad <file> <count>: add that many words in a paragraph of their own, the last
+# two parted by a non-breaking space.
+pad() { { echo; for ((i = 2; i < $2; i++)); do printf 'word '; done; printf 'last\302\240words\n'; } >> "$1"; }
+# limit_case <id> <main> <all> <failure>: with these counts check.sh fails with
+# that line alone, or passes when it is empty.
+limit_case() {
+  local m a out rc
+  cp "$BASE/main.md" "$W/SKILL.md"; rm -f "$EXTRA"
+  pad "$W/SKILL.md" $(($2 - $(main_words))); pad "$EXTRA" $(($3 - $(all_words)))
+  m="$(main_words)"; a="$(all_words)"; out="$(CHECK_FRESH=1 bash "$CHECK" "$C" 2>&1)"; rc=$?
+  if [ "$m $a" = "$2 $3" ] && [ "$((rc != 0))" = "$((${#4} > 0))" ] && [ "$(grep '^FAIL' <<<"$out")" = "$4" ]; then
+    echo "[$1] main file $m, all Markdown $a -> exit $rc: ${out%%$'\n'*}"
+  else fail "[$1]" "exit $rc with main file $m of $2, all Markdown $a of $3: $out"; fi
+}
+limit_case at-limits 1200 4133 ""
+limit_case main-over 1201 4133 "FAIL skills/productivity/brainstorm/SKILL.md: 1201 words, over its limit of 1200"
+limit_case total-over 1200 4134 "FAIL skills/productivity/brainstorm/: 4134 words in all its Markdown, over the limit of 4133"
+
 if [ "$FAILS" -gt 0 ]; then echo "$FAILS test(s) failed"; exit 1; fi
-echo "all link tests passed"
+echo "all link and word-limit tests passed"

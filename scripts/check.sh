@@ -306,6 +306,19 @@ if [ "${#LIVE_MD[@]}" -gt 0 ]; then
         print SRC[i] "\t" TARGET[i] "\t" file "\t" LINE[i] "\t" h } }' "${LIVE_MD[@]}")
 fi
 
+# Rule: brainstorm keeps to two word limits (spec 0020): one for its main file
+# and one for all its Markdown together, that file included. Words are counted
+# as count-words.py counts them, rare Unicode spaces aside. Its code has no limit.
+PAGES=()
+for f in "${FILES[@]}"; do case "$f" in skills/*/brainstorm/*.md) PAGES+=("$f") ;; esac; done
+if [ "${#PAGES[@]}" -gt 0 ]; then
+  while IFS=$'\t' read -r f problem; do fail "$f" "$problem"; done < <(awk -v main=1200 -v all=4133 '
+    { gsub(/[\r\f\v]|\302\240/, " "); total += NF }
+    FILENAME ~ /\/brainstorm\/SKILL\.md$/ { file = FILENAME; count += NF }
+    END { if (count > main) print file "\t" count " words, over its limit of " main
+      if (total > all) { sub(/[^\/]*$/, "", file); print file "\t" total " words in all its Markdown, over the limit of " all } }' "${PAGES[@]}")
+fi
+
 # Rule: every test script names, on a "Covers:" line, the files whose staged
 # change makes the pre-commit hook run it, and each named path exists (a
 # trailing / names a folder). A test nothing runs goes stale unnoticed.

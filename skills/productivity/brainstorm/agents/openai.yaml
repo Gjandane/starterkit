@@ -1,5 +1,5 @@
 interface:
   display_name: "Brainstorm"
-  short_description: "Walk through real use, pitch overlooked needs, recommend a first build"
+  short_description: "Question a goal, see every idea by topic, pick several at once"
 policy:
   allow_implicit_invocation: false

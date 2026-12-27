@@ -98,7 +98,7 @@ Wait for one approval. The user approves, corrects (apply the correction, show t
 2. An active group resumes with `/starterkit:interview-with-docs <map path> "<active group>"`.
 3. Only ungrouped picks or open research remain. Print `/starterkit:brainstorm <folder containing ideas.md>` to group the picks or continue the research.
 
-**`Shared file stays: no`** closes the map. Collect every completed trial from its bucket lines for the ship commit, including rejected pitches. For each, keep the pitch title, trial question and user's verdict. Then ask the **carry question**: list every `Unexplored idea`, `Parked idea` and `Untagged idea`, numbered, and ask which to carry forward (shorthand like "1 3" or "none"). With none listed, skip the question.
+**`Shared file stays: no`** closes the map. Collect every completed trial from its bucket lines for the ship commit, including rejected ideas. For each, keep the idea title, trial question and user's verdict. Then ask the **carry question**: list every `Unexplored idea`, `Parked idea` and `Untagged idea`, numbered, and ask which to carry forward (shorthand like "1 3" or "none"). With none listed, skip the question.
 
 **Local notes** are the `Local file`'s unexplored, parked and untagged ideas. An idea with a pending trial or open research is unfinished work, not a note.
 
@@ -139,7 +139,7 @@ Exclude the paths step 5 keeps (a kept map or local file, and the files that sur
 
 One commit on the current branch, the branch the tickets were built on, before its PR merges. Stage only the files steps 6 and 7 wrote or deleted, including each new local Issue file and a discovery map in another folder that step 6 edited or step 7 removed, plus each link corrected in step 3, each surviving `Linked file to keep` that Git does not track yet, and each retro follow-up from step 3, so the ship commit holds each accepted finding that Scratch's deletion would otherwise leave uncommitted. Message: `ship: <NNNN Title>`, or `ship: <short hash or range>` in the commit form.
 
-When this ship ends the ideas file, include the trials collected in step 5 in the commit body, one line per pitch with its question and verdict.
+When this ship ends the ideas file, include the trials collected in step 5 in the commit body, one line per idea with its question and verdict.
 
 ### 9. Report
 

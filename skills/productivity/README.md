@@ -7,7 +7,7 @@ General workflow tools, not code-specific.
 Reachable only when you type them (Claude Code: `disable-model-invocation: true`; Codex: `policy.allow_implicit_invocation: false` in `agents/openai.yaml`).
 
 - **[awesome-readme](./awesome-readme/SKILL.md)**. Write the root README for first-time visitors, with an optional GitHub-style preview and real screenshots or GIFs.
-- **[brainstorm](./brainstorm/SKILL.md)**: Walk through an idea, app or skill as its user, pitch up to three overlooked needs per turn and recommend a first build, kept in a resumable ideas file. Ends with a Picked section and a pointer to the interview.
+- **[brainstorm](./brainstorm/SKILL.md)**: Explore ideas by topic, pick several or dig into one, and resume any time. Compare all saved ideas and review the recommended route for each goal before sending your picks to interview.
 - **[interview-me](./interview-me/SKILL.md)**: Get relentlessly interviewed about a plan or design until every branch of the design tree is resolved.
 - **[handoff](./handoff/SKILL.md)**: Compact the current conversation into a handoff document so another agent can continue the work.
 - **[larper](./larper/SKILL.md)**. Draft a LinkedIn post in chat about a repo or personal milestone, with an optional reused or newly captured visual.

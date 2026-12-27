@@ -1,0 +1,9 @@
+# Settling
+
+Settle one thing for one idea and go on with the others in the same reply. An offer is one line and starts nothing. After a no, the idea stays as it was.
+
+- **Contradicted assumption**: say the fact back and ask, with options, what it leaves open. Once settled, save it under `Corrections:`, add `Corrected: <fact>` to each pick that rests on it and make new ideas from it. If it defines a project term, show the glossary entry before and after, and ask. A one-off limit or preference stays in `ideas.md`.
+- **Unmeasured cost**: after the ideas, offer to find the cause or measure one change. Only when asked, load the `diagnosing-bugs` skill, stop at that answer and leave the project unchanged. Save it, or what is still uncertain, on the idea's line as `Measured:`.
+- **Outside fact** that could change a choice, in neither the docs nor existing research: offer one research ticket. On a yes, use the tracker's Wayfinding operations without a map, in a new sibling effort. Without a tracker, write `.scratch/<new effort>/issues/01-<slug>.md`. Record `Type: research`, `Model tier: standard` (`heavy` for wide-open questions, `exacting` for many constraints), the effort's `**Scratch:**` path and the missing fact under `## Question`. Save `Research: open [<title>](<link>)` on the idea's line and load the `research` skill to answer it there in the background.
+- **`Research: open`, in any session**: once the finding exists, link it in the ticket's `## Answer`, resolve the ticket, set `Research: done` with both links, update what it changes and say so. With no finding and no agent on it, restart the research.
+- **Linked decisions**: offer `/starterkit:wayfinder <title>` (Codex: `$starterkit:wayfinder`) for that idea alone, in its own sibling effort. Link an accepted map on its line as `Map:`.

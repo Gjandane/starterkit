@@ -1,43 +1,42 @@
 # Pre-spec pass
 
-One discovery pass on a finished interview before its spec. It runs one of two ways:
+The [finished interview](../interview/SKILL.md#done) decides whether to offer a pass before `to-spec`. With a log path:
 
-- **Need**: aimed at one **unexplored need**, the one the user gave, else the log's `Discovery pass:` line.
-- **Audit**: no need named, and the user asks how the settled decisions work together ("what might we regret", "review the decisions").
+- **Audit** when asked to review how the decisions work together, even with a saved need.
+- **Need** otherwise: the one the user names, else the log's `Discovery pass:` line.
 
-The log is read-only here. Only a related pick writes it ([A pick](#a-pick)); an audit, a pass and a distinct pick leave it byte for byte as it was.
+The log is read-only here: only a related [pick](#a-pick) writes it.
 
 ## Start
 
-1. Read the Interview log in full.
-2. The ideas file is `ideas.md` in the log's folder, or the one the Concern links. Read it in full; create it when absent. When the Concern names a Feature group, that is the **current group**; otherwise the log's concern is.
-3. In a repo, read `GLOSSARY.md` and `ARCHITECTURE.md` in full.
+1. Read in full the Interview log and, in a repo, the glossary and the Architecture doc.
+2. Read in full the [ideas file](IDEAS-FILE.md) the Concern links, else `ideas.md` in the log's folder. Create it when absent. The **current group** is the Feature group the Concern names, else the log's concern.
 
-Skip the discovery map's resume and switch offer: this pass stays on the current group.
+This pass stays on the current group, with no resume or switch offer.
 
 ## Walkthrough
 
-- **Need**: replay only the moment where the need arises, with every Settled decision in place. Append its steps and stall points to `## Walkthrough`. Then give pitches at once, as in Direct request, every pitch serving this need, with the same four answers. **More** extends the list from this moment only.
-- **Audit**: follow the audit row of [INSPECTION.md](INSPECTION.md). Open `## Walkthrough` with `Audit of <log path>` and the scenario in one line, then write each step with the `D<n>` it replays, each stall point with its `Evidence:`, and close with `Checked:` and `Not checked:`. Then continue as [Directions](SKILL.md#directions) says, Desirability question included. A chosen direction gets pitches and the four answers.
+- **Need**: replay only the moment where the need arises, with every Settled decision in place, and append its steps and stall points to `## Walkthrough`. Then show [a round](SKILL.md#the-round) of ideas for this need. **More** stays with this moment.
+- **Audit**: open `## Walkthrough` with `Audit of <log path>` and one concrete scenario in one line. Replay the Settled decisions together in it, in ordinary and heavy use, and cite each decision's `D<n>` at the step it governs. A problem they leave is a stall point with a Predicted [record](INSPECTION.md#evidence): `D<n>` is its Source, and Blocked by names why nothing can be observed here, such as nothing built yet. Close with `Checked:` and `Not checked:`. Then show [a round](SKILL.md#the-round): every problem found, with its `D<n>` and the ideas for it.
+
+The log settles the goal, so neither round questions it. The user [answers](SKILL.md#answers) as in any round.
 
 ## A pick
 
-Sort each pick before recording it. The current outcome is the one its Settled decisions serve; a pick that changes or completes one of them is related. When a pick could read either way, ask one question naming both outcomes and record nothing until the answer.
+Sort picks by goal. If unclear, offer both readings and await the answer. Without a map, create `## Picked` with the current concern first, linked to the log's folder.
 
-- **Related**: it serves the current group's outcome. Tag it `picked` and add it to the group's Picks in the map. Then merge it into the log, once: before each addition, look for the pick's title in that section and add only what is missing, so a repeated pass or a resumed session never adds it twice.
+- **Related**: same goal. Tag it `picked`, add it to the group's Picks and [check](FEATURE-GROUPS.md#check) before writing its log. Merge only missing entries under the pick's title:
   - Concern: the pick in the member list.
   - Facts found: its Walkthrough `Evidence:` line and its trial state (`skipped`, `pending` with its link, or `run` with its Result), each opening with the pick's title.
   - Settled decisions: each Correction the user made in a trial, as its own `D` tagged `(agreed, untested)`, unless it contradicts a decision.
-  - Open questions: each question the pick raises, tagged `brainstorm`; a pending verdict as `(brainstorm, verdict pending)`; and for each Settled decision the pick or a Correction changes, one question citing `D<n>`, as the conflict rule in [Shape](../interview/INTERVIEW-LOG.md#shape) says. `D<n>` stays settled until the user answers. Every other decision stays as it is.
-  - Status: add `Discovery pass: <need, or audit>` under `Status:` when absent, set `Status:` to `open` and point the map's `Open questions:` at the first new question, as in [Saving](../interview/INTERVIEW-LOG.md#saving).
-- **Distinct**: it serves another outcome. Record it as a new group by the Select rule in [Feature groups](FEATURE-GROUPS.md), with its own unused sibling effort, never the log's folder, and any dependency on the current group. Its interview creates that group's own log there.
-
-Without a discovery map yet, create `## Picked` with the current concern as the first group, linked to the log's folder, so a distinct pick has a map to join.
+  - Open questions: new `brainstorm` questions (combine small picks as in [Select](FEATURE-GROUPS.md)), pending verdicts `(brainstorm, verdict pending)` and one question citing `D<n>` per decision the pick or correction affects. Leave all decisions settled [until answered](../interview/INTERVIEW-LOG.md#shape).
+  - Set `Status: open` and remove `Final confirmation:`. Only during a pre-spec pass, add `Discovery pass: <need, or audit>` if absent. [Link](../interview/INTERVIEW-LOG.md#saving) the map's `Open questions:` to the first new question.
+- **Distinct**: another goal. Follow [Final advice](FEATURE-GROUPS.md#final-advice) through agreement and Select, preserving the current group's folder and recording dependencies.
 
 ## Ending
 
-The pass ends once the user has answered every pitch or direction and asks for no more. Save `ideas.md`, then give the commands in the user's harness syntax:
+When satisfied or stopping, [check](FEATURE-GROUPS.md#check) and give only ready commands in the user's syntax (Codex `$starterkit:`):
 
-- **Questions reopened** (a related pick): `/starterkit:interview-with-docs <log path>`. The interview asks only the reopened questions, and its Done step goes straight to spec.
-- **Nothing reopened** (every pitch or direction passed, or only distinct picks): the log stays `done` and ready. Give `/starterkit:to-spec <log path>`.
-- **Each distinct group**: `/starterkit:interview-with-docs <ideas file path> "<group name>"`, for when the user is ready to switch.
+- **Questions reopened** (a related pick): `/starterkit:interview-with-docs <log path>`.
+- **Nothing reopened** (no pick, or only distinct ones): the log stays `done`. Give `/starterkit:to-spec <log path>`.
+- **Distinct groups**: use [Handoff](FEATURE-GROUPS.md#handoff).

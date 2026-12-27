@@ -1,12 +1,14 @@
-"""Check the saved ideas file from the project folder.
+"""List claim and resume problems separately in a saved ideas file.
 
---report lists every claim problem with its idea or walkthrough step.
---directions and --clean print the reply or closing question, or stop at the first problem.
+Run it from the project folder, which cited paths start from.
+Exit 0: no problems. Exit 1: at least one problem, or the file cannot be read.
 """
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 # A quoted path can contain spaces. A bare citation needs a filename extension.
 SPANS = r"\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*"
@@ -18,6 +20,8 @@ SOURCE_READ = re.compile(r"\W*(?:read|reads|reading|reviewed?|source|sources|ins
                          r"trace[sd]?|tracing|looked|viewed|cat|grep|sed|head|glob)\b", re.I)
 
 COVERAGE = ("Checked:", "Not checked:")
+# Lines that files of 0.1.28 still hold: one about the whole Walkthrough, one about a batch of ideas.
+OUTCOME, FIRST = "Outcome:", "Why first:"
 FINDING = re.compile(r"\b(?:Minor|Lesser(?: observations)?|Findings):", re.I)
 STALL = re.compile(r"\bStall:\s*(?!none\b)\S", re.I)
 # The two questions and the assumptions that go with a pending physical measurement.
@@ -26,27 +30,13 @@ QUESTIONS = ("Assumptions:", "Can change:", "Measurement:")
 ADDRESS = re.compile(r"(?:^|:)//|(?:^|\s)(?:localhost|\d+(?:\.\d+){3})$")
 # A problem picked for interview may carry its evidence label without the record.
 LABEL_ONLY = re.compile(r"\bEvidence:\s*(?:Observed|Predicted|Preference)\.?\s+Approach: open\b")
-
-
-def fail(reason):
-    sys.exit("Walkthrough: " + reason)
+IDEA = re.compile(r"- \[(\w+|picked, *interviewed)\]\s+(.+)")
+LINK = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
 
 
 def last_value(lines, label):
     values = [line[len(label):].strip() for line in lines if line.startswith(label)]
     return values[-1] if values else ""
-
-
-def field(lines, label):
-    value = last_value(lines, label)
-    if not value:
-        fail("missing " + label)
-    return value
-
-
-def check_source(match):
-    for reason in source_problems(match):
-        fail(reason)
 
 
 def source_problems(match):
@@ -68,29 +58,19 @@ def source_problems(match):
             return
 
 
-def check_evidence(line, physical=False, steps=None):
-    for ref in REFERENCE.finditer(line):
-        check_source(ref)
-    for reason, joiner in evidence_problems(line, physical, steps):
-        fail(reason + joiner + line)
-
-
 def evidence_problems(line, physical=False, steps=None):
-    """Validate one Evidence record. With steps, an Observed Run: must appear in a walkthrough step.
-
-    Yield each reason with the text that joins it to the quoted line.
-    """
+    """Validate one Evidence record. With steps, an Observed Run: must appear in a walkthrough step."""
     match = re.search(r"\bEvidence:\s*(Observed|Predicted|Preference)\b(.*)", line)
     if not match:
-        yield "missing Evidence: Observed, Predicted or Preference", " in "
+        yield "missing Evidence: Observed, Predicted or Preference"
         return
     label, detail = match.groups()
     if label == "Preference":
         if not re.search(r'["“][^"”\n]*\S[^"”\n]*["”]', detail):
-            yield "Preference needs a user quote", ": "
+            yield "Preference needs a user quote"
         return
     if physical and label == "Observed":
-        yield "physical fit pending measurement must be Predicted", ": "
+        yield "physical fit pending measurement must be Predicted"
     # An inline prediction cannot borrow fields from an earlier observation.
     parts = re.split(r"\bPredicted\b", detail)
     run = None
@@ -99,55 +79,25 @@ def evidence_problems(line, physical=False, steps=None):
         run = re.search(r"\bRun:\s*(.+?)\s*(?=\bResult:|$)", observed)
         if not run or not re.search(r"\w", run[1]):
             run = None
-            yield "Observed needs Run: the command, call, calculation or user report made in this run", ": "
+            yield "Observed needs Run: the command, call, calculation or user report made in this run"
         elif SOURCE_READ.match(run[1]) or not re.sub(REFERENCE, "", run[1]).strip(" .,;`"):
             run = None
             yield ("Observed Run: names a source read. Run that call, or label the fact Predicted "
-                   "with Source, Settle and Blocked by"), ": "
+                   "with Source, Settle and Blocked by")
         if not re.search(r"\bResult:\s*\S", observed):
-            yield "Observed needs this run's Result", ": "
+            yield "Observed needs this run's Result"
     for prediction in parts:
         for key in ("Source:", "Settle:", "Blocked by:"):
             value = re.search(r"\b" + key + r"\s*(.+?)(?=\b(?:Source|Settle|Blocked by):|$)", prediction)
             if not value or re.match(r"\s*(?:none\b|n/a\b|$|Source:|Settle:|Blocked by:)", value[1], re.I):
-                yield f"Predicted needs {key} Run any available offline check.", " "
+                yield f"Predicted needs {key} Run any available offline check."
     if run and steps is not None and run[1].strip(" .") not in steps:
-        yield "Observed Run: is in no Walkthrough step; copy the step's run", ": "
+        yield "Observed Run: is in no Walkthrough step; copy the step's run"
 
 
-def ranked_reply(text, outcome, steps):
-    section = re.search(r"^## Directions[ \t]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
-    if not section:
-        fail("missing ## Directions")
-    lines = [line.strip() for line in section[1].splitlines()]
-    choices = [line for line in lines if line.startswith("- [raw] ")]
-    if not 1 <= len(choices) <= 3:
-        fail("Directions needs one to three ranked raw choices")
-    if sum(line.startswith("Why first:") for line in lines) != 1:
-        fail("Directions needs exactly one Why first: for the current batch")
-    physical = any(line.startswith(QUESTIONS) for line in lines)
-    reply = []
-    for number, choice in enumerate(choices, 1):
-        parts = re.fullmatch(r"- \[raw\] (.+?): Who: (.+?) When: (.+?) Consequence: (.+?) Evidence: "
-                             r"(Observed|Predicted|Preference)\b(.*)", choice)
-        if not parts:
-            fail("direction needs title, Who:, When:, Consequence: and Evidence: " + choice)
-        check_evidence(choice, physical, steps)
-        title, who, when, consequence, evidence, detail = parts.groups()
-        reply.append(f"{number}. {title}\n   Who: {who}\n   When: {when}\n"
-                     f"   Consequence: {consequence}\n   Evidence: {evidence}{detail}")
-    reply.append("Why first: " + field(lines, "Why first:"))
-    if physical:
-        for label in QUESTIONS:
-            reply.append(label + " " + field(lines, label))
-    reply.append("Choose a direction, More, or Pass.")
-    reply.append(outcome + " Even if it were easy to use, would you want this result?")
-    return "\n\n".join(reply)
-
-
-def reply_words(reply):
-    # A period separating two fields in a saved line is optional at a line break.
-    return re.sub(r"\.(?=\s+(?:When|Consequence|Evidence):)", "", reply).split()
+def idea_title(body):
+    """Ref marks the end of a modern title, which can itself contain a colon."""
+    return body.split(": Ref:", 1)[0] if ": Ref:" in body else body.split(": ", 1)[0].rstrip(":")
 
 
 def read_rows(text):
@@ -161,20 +111,21 @@ def read_rows(text):
     section, kind, owner, blank = "", None, "opening lines", False
     for number, raw in enumerate(text.splitlines(), 1):
         line = raw.strip()
-        idea = re.match(r"- \[\w+\]\s+(.+?)(?::\s|:?$)", line)
+        idea = IDEA.match(line)
         step = re.match(r"(\d+)[.)]\s+", line) if section.endswith("## Walkthrough") else None
         if line.startswith("#"):
             if line.startswith("## "):
                 section = f"{number} {line}"
             kind, owner = None, line.strip("# ")
         elif idea:
-            kind, owner = "idea", f'idea "{idea[1]}" (line {number})'
-            ideas.setdefault(section, []).append(idea[1])
+            title = idea_title(idea[2])
+            kind, owner = "idea", f'idea "{title}" (line {number})'
+            ideas.setdefault(section, []).append(title)
         elif step:
             kind, owner = "step", f"walkthrough step {step[1]} (line {number})"
-        elif line.startswith(("Checked:", "Not checked:", "Outcome:")):
+        elif line.startswith((*COVERAGE, OUTCOME)):
             kind, owner = None, "Walkthrough"
-        elif section in ideas and line.startswith(("Why first:", *QUESTIONS)):
+        elif section in ideas and line.startswith((FIRST, *QUESTIONS)):
             kind, owner = None, batch(ideas[section])
         elif raw.startswith("- ") or blank and line and line[0] == raw[0]:
             kind, owner = None, section.partition("## ")[2] or "opening lines"
@@ -204,9 +155,8 @@ def claim_problems(rows, ideas):
             records = [line]
         for record in records:
             if not LABEL_ONLY.match(record):
-                reasons += [reason for reason, _ in
-                            evidence_problems(record, kind == "idea" and section in asked,
-                                              steps if kind == "idea" else None)]
+                reasons += evidence_problems(record, kind == "idea" and section in asked,
+                                             steps if kind == "idea" else None)
         if owner == "Walkthrough" and line.startswith(COVERAGE) and FINDING.search(line):
             reasons.append(f"{line.split(':')[0]}: holds finding fields; move them into saved notes")
         problems += [(owner, reason) for reason in reasons]
@@ -221,75 +171,136 @@ def claim_problems(rows, ideas):
     return problems
 
 
-def print_report(text):
+def anchor(heading):
+    return re.sub(r"[^\w -]", "", heading.casefold()).replace(" ", "-")
+
+
+def pick_key(link, path):
+    target, _, fragment = link[2].strip("<>").partition("#")
+    if target and Path(os.path.abspath(path.parent / unquote(target))) != Path(os.path.abspath(path)):
+        fragment = ""
+    title = re.sub(r" \(approach open\)$", "", link[1], flags=re.I)
+    return unquote(fragment), title
+
+
+def log_problem(folder, group, link, groups):
+    """Only an explicit group name in the header or Concern identifies a different group."""
+    target = unquote(link[2].strip("<>").partition("#")[0])
+    if not target or re.match(r"[a-z][\w+.-]+:|[/\\]{2}", target, re.I):
+        return f"Interview effort: {link[0]} check by hand"
+    path = folder / target
+    if path.name != "interview-log.md":
+        path /= "interview-log.md"
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except FileNotFoundError:
+        return  # The first interview creates the log.
+    except (OSError, UnicodeError, ValueError) as error:
+        return f"Interview effort: {link[0]} could not check log: {error}"
+    for line in text.splitlines():
+        if line.startswith("## ") and line != "## Concern":
+            break
+        match = re.search(r"(?:^|[.!?]\s+)(?:- )?(?:Feature )?Group:\s*(.+)", LINK.sub(r"\1", line), re.I)
+        if match:
+            name = match[1].strip(' "\u201c\u201d')
+            if not re.match(re.escape(group) + r'["”]?(?:\.(?:\s|$)|$)', name, re.I):
+                return f"Interview effort: {link[0]} log names {name}"
+        for ref in LINK.finditer(line):
+            target, _, fragment = ref[2].partition("#")
+            if Path(target).name == "ideas.md" and fragment != "picked":
+                name = groups.get(unquote(fragment))
+                if name and name != group and ref[1].casefold() in (
+                        "discovery map", "group", "feature group", name.casefold()):
+                    return f"Interview effort: {link[0]} log links to {name}"
+
+
+def resume_report(rows, path):
+    """Match a map link by both topic and title, even when the map precedes the topics."""
+    topics = set()
+    picked_ideas = []
+    trials = {}
+    pending = []
+    group_links = []
+    groups = {}
+    efforts = []
+    problems = []
+    group = None
+    for section, kind, owner, line in rows:
+        heading = section.partition("## ")[2]
+        if heading == "Picked":
+            if line.startswith("### "):
+                group = line[4:]
+                groups[anchor(group)] = group
+            elif not group and line.startswith(("Pending trial:", "- Pending trial:")):
+                value = line.partition(":")[2].strip()
+                if value and value.casefold().rstrip(".") != "none":
+                    pending.append(value)
+            elif group and line.startswith("- Picks:"):
+                group_links.extend((group, link) for link in LINK.finditer(line))
+            elif group and line.startswith("- Interview effort:"):
+                efforts.extend((group, link) for link in LINK.finditer(line))
+        elif kind == "idea":
+            if idea := IDEA.match(line):
+                key = (anchor(heading), idea_title(idea[2]))
+                topics.add(key)
+                if idea[1] == "picked":
+                    picked_ideas.append((key, owner, "Goal:" in line))
+            if re.search(r"\bTrial:\s*pending\b", line):
+                trials[key] = owner
+    members = set()
+    for name, link in group_links:
+        key = pick_key(link, path)
+        if key not in topics:
+            problems.append((name, f"Picks: {link[0]} has no matching idea"))
+        else:
+            members.add(key)
+    for name, link in efforts:
+        if reason := log_problem(path.parent, name, link, groups):
+            problems.append((name, reason))
+    unmatched = []
+    for value in pending:
+        if link := LINK.match(value):
+            key = pick_key(link, path)
+        else:
+            # An unlinked title identifies a trial only when the topic is unambiguous.
+            matches = [key for key in topics if key[1] == value]
+            key = matches[0] if len(matches) == 1 else None
+        if not trials.pop(key, None):
+            unmatched.append((value, "no matching Trial: pending"))
+    problems.extend((owner, "missing Pending trial: link") for owner in trials.values())
+    problems.extend(unmatched)
+    # One older pick without a Goal field is its own group.
+    if not groups and len(picked_ideas) == 1 and not picked_ideas[0][2]:
+        members.add(picked_ideas[0][0])
+    return problems, [owner for key, owner, _ in picked_ideas if key not in members]
+
+
+def print_report(text, path):
     rows, ideas = read_rows(text)
     problems = claim_problems(rows, ideas)
-    print(f"Ideas: {sum(map(len, ideas.values()))}\n\nClaim problems: {len(problems)}")
-    for owner, reason in problems:
-        print(f"- {owner}: {reason}")
-    print("\nResume problems: not checked"
-          "\nWhether a source supports its claim: not checked. Read the cited lines to judge it.")
-    return 1 if problems else 0
+    resume, reminders = resume_report(rows, path)
+    print(f"Ideas: {sum(map(len, ideas.values()))}")
+    for label, items in (("Claim problems", problems), ("Resume problems", resume)):
+        print(f"\n{label}: {len(items)}")
+        for owner, reason in items:
+            print(f"- {owner}: {reason}")
+    print(f"\nUngrouped picks: {len(reminders)}")
+    for owner in reminders:
+        print(f"- {owner}")
+    print("\nWhether a source supports its claim: not checked. Read the cited lines to judge it.")
+    return 1 if problems or resume else 0
 
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("ideas", type=Path)
-    parser.add_argument("--reply", type=Path, help="compare a saved reply with the rendered result")
-    mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--clean", action="store_true")
-    mode.add_argument("--directions", action="store_true")
-    mode.add_argument("--report", action="store_true", help="list every claim problem and exit 1 if there is one")
-    args = parser.parse_args()
-    if args.report and args.reply:
-        parser.error("--reply compares a reply, and --report prints none")
+    path = parser.parse_args().ideas
     try:
-        text = args.ideas.read_text(encoding="utf-8-sig")
-    except OSError as error:
-        fail(str(error))
-    if args.report:
-        sys.exit(print_report(text))
-    section = re.search(r"^## Walkthrough[ \t]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
-    if not section:
-        fail("missing ## Walkthrough")
-    lines = [line.strip() for line in section[1].splitlines()]
-    checked = field(lines, "Checked:")
-    unrun = field(lines, "Not checked:")
-    for coverage in (checked, unrun):
-        if FINDING.search(coverage):
-            fail("move finding fields out of Checked: and Not checked: into saved notes")
-    if not any(re.match(r"\d+[.)]\s+\S", line) for line in lines):
-        fail("missing numbered walkthrough step")
-    for line in lines:
-        if re.match(r"\d+[.)]\s+", line):
-            # Evidence marks a stall. A trace step without one carries its citations only.
-            if "Evidence:" in line or STALL.search(line):
-                check_evidence(line)
-            else:
-                for ref in REFERENCE.finditer(line):
-                    check_source(ref)
-        else:
-            for ref in REFERENCE.finditer(line):
-                check_source(ref)
-    # A citation in any bucket must lie inside its file, not only those in the reply.
-    for line in text.splitlines():
-        for ref in REFERENCE.finditer(line):
-            check_source(ref)
-    if args.clean:
-        reply = (f"Nothing important surfaced.\n\nChecked: {checked}\nNot checked: {unrun}\n\n"
-                 "Would you like to broaden the search or stop here?")
-    else:
-        steps = "\n".join(line for line in lines if re.match(r"\d+[.)]\s+", line))
-        reply = ranked_reply(text, field(lines, "Outcome:"), steps)
-    if args.reply:
-        try:
-            saved = args.reply.read_text(encoding="utf-8-sig")
-        except OSError as error:
-            fail(str(error))
-        if reply_words(saved) != reply_words(reply):
-            fail(f"{args.reply}: reply differs from the saved selection")
-    print(reply)
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError) as error:
+        sys.exit(f"{path}: {error}")
+    sys.exit(print_report(text, path))
 
 
 if __name__ == "__main__":

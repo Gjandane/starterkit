@@ -1,6 +1,6 @@
 # Feature groups
 
-Keep the discovery map under `## Picked` at the top of the brainstorm's `ideas.md`. A Feature group holds the picks the user wants to plan together for one user outcome. Keep the pitch fields and status tags on their original bucket lines. Refer to each pick by its title in the map.
+Keep the discovery map under `## Picked` in `ideas.md`. Link each pick by title to its topic. Its fields and tag stay there.
 
 ```md
 ## Picked
@@ -8,68 +8,73 @@ Keep the discovery map under `## Picked` at the top of the brainstorm's `ideas.m
 Active group: Seat a party
 
 ### Seat a party
-- Picks: [Find a booking](#door), [Check in party members](#door)
+- Picks: [Check in party members](#door), [Late guests wait (approach open)](#door)
+- Interview scope: Ask about these picks only. Keep unpicked ideas out of questions and options.
 - Evidence: [Walkthrough step 3](#walkthrough), Observed
-- Example: [Check in party members](#door) (its Check, Start, Action and Expected fields)
+- Example: [Check in party members](#door) (its Start, Action and Expected fields)
 - Interview effort: [door](./)
-- Dependencies: none
-- Open questions: Can part of a party check in first?
-
-### Reconcile attendance
-- Picks: [Attendance summary (approach open)](#unsorted)
-- Evidence: [Walkthrough step 5](#walkthrough), Predicted
-- Example: Walkthrough step 5, heavy case
-- Interview effort: [attendance](../attendance/)
-- Dependencies: Seat a party decides what counts as an arrival.
-- Open questions: Who receives the summary? Which arrivals count?
+- Dependencies: Take bookings decides who counts as a member.
+- Open questions: Can part of a party check in first? Who seats late guests?
 ```
 
-**Select.** Group picks by outcome as the user selects them. Keep each selected pitch as a separate member, even when two serve the same outcome. Ask only when the grouping or which group goes first is unclear; otherwise the group holding the recommended or first-named pick goes first. Record each selected group's entry as above, writing `none` for an empty list:
+**Select.** Save each agreed group as above, including the `Interview scope:` line (`none` for empty lists). Link the labelled stall and shared example even after a skipped trial. Substitute the Walkthrough step for a missing example. The first interview may use this folder. Give each other group an unused sibling effort. Keep existing assignments.
 
-- **Picks**: each linked to its bucket heading, so the user can follow it to the pick's fields and trial.
-- **Evidence**: the Walkthrough step where its people stall, with its label.
-- **Example**: a link to the pick whose check holds the shared example (starting state, action, expected result), even when the check was skipped. A pick with no check, a problem taken to interview included, uses the Walkthrough step it came from, ordinary or heavy case.
+Under `Open questions:` save the agreed route ("Amend 0005, as agreed?") and outstanding questions. Combine all small picks into one `Small picks` entry with a proposed default per pick. Bigger picks get separate questions and full rounds.
 
-The first group to enter interview can use the brainstorm folder. Reserve a distinct, unused sibling effort for each other group. Keep these assignments on later visits.
+**Resume.** Read the active group's linked `interview-log.md`. It governs decisions and questions. Show its last unanswered round with options. Without a log, show the first open question or offer to start. Name the next available unfinished group in map order, or say none.
 
-**Resume.** Read the active group's linked `interview-log.md` if it exists. Its decisions and open questions take precedence over the map. Show the unanswered question the interview last asked, with its options if any. Before a group's first round, show its first open question or offer to start it. Name the next unfinished group in map order that can start or continue an interview, or say there is none. A dependency defers only the questions that need its answer.
+**Dependent groups.** Interview now, holding only questions needing another group's decision as [waiting questions](../interview/INTERVIEW-LOG.md#shape). Its spec can be drafted meanwhile.
 
-**Dependent groups.** A group can start its interview while a group it depends on is still deciding. Its interview asks every question it can answer now and holds each question that needs an upstream answer as a waiting question (see [Interview log](../interview/INTERVIEW-LOG.md#shape)). Its spec drafts before the upstream decision settles and finalizes after. Its build Issues block only on the upstream Issues delivering the behaviour they use.
+**Switch.** Save progress, activate the chosen group and follow its effort link to start or resume.
 
-**Switch.** When the user chooses another group, save the outgoing group's progress, set the map's active group to the choice, then follow its effort link. Resume its existing log or start its first interview there. Returning to a group follows the same link.
+**Ship.** A group with a `Shipped:` spec link is finished. Skip it on resume, switch and "next group". Ungrouped picks beside it go through [Final advice](#final-advice).
 
-**Ship.** A group with a `Shipped:` spec link is finished. Skip it on resume, switch and "next group". If the map has only shipped groups and ungrouped `[picked]` bucket lines, use Select on those picks. Give each new group an unused interview effort.
+**Older files** have picks without a `Goal:`. One pick and no group entries there make one group, saved on the next write. Keep its wording, questions, effort and log. Read the pick from the old Picked summary or its `[picked]` line, counting it once. State the goal you take from the log's Concern or the records the pick links, with its source. When none says it (the payoff only repeats the pick's name), ask one question that offers the two readings and save the answer before anything else. With several ungrouped picks, establish their outcomes with the user and keep any interviews already underway.
 
-**Older files.** With one pick and no group entries, treat the pick as one group. Use its original wording and questions, and reuse its effort and existing log. Read the pick from the old Picked summary or its bucket's `[picked]` line, counting the same pick once. State the goal you take from the log's Concern or the records the pick links, with its source. When no record says what the user wants from the pick (its payoff only repeats its name), ask one focused question that offers the two readings, wait for the answer and save it before anything else. Save the group in the map on the next write. With several ungrouped picks, establish their outcomes with the user and keep any interviews already underway.
+## Final advice
+
+Compare every saved idea, including unpicked ones. Respect passes and parks. A recommendation never picks an idea. Explain why each route fits.
+
+- Group the user's picks across topics by goal. Propose one Feature group and one logged interview per goal, first-named pick's group first by default. For an interview on one pick now, propose that alone and leave everything else saved.
+- Check existing specs. After interview, amend the spec covering that goal or write a new one if none does. Even "spec it now" starts with the logged interview.
+- Recommend research for unknown facts. Only choices needing the answer wait. Take unsettled preferences to interview as questions.
+
+Without picks, end after advice. Otherwise ask the user to confirm or change groups and routes. Wait for agreement. Follow Select for new groups. For late picks serving an interviewed goal, [merge only those picks](PRE-SPEC-PASS.md#a-pick) into its log. Then proceed to [Handoff](#handoff).
+
+## Check
+
+[Save and run the checker](SKILL.md#the-round). Verify each effort link against the log's Concern if present. Read back each group's picks and trial verdicts against the user's words. For a missing pick, wrong link, lost pending verdict or choice never made, explain why and pause only that group's log changes and handoff until corrected. Ungrouped picks are reminders unless agreed for that group.
+
+## Handoff
+
+1. [Check](#check) every group. Explain each wait. For decisions too big for one interview, name `wayfinder` without a command. If none can start, stop.
+2. Recap the first ready group in four lines. **Problem** (who struggles, when), **Outcome** (consequence undone), **Approach** (picks or "open"), **Trial** (result and verdict, pending line, skipped or none). Pending trials stay for interview.
+3. Print `/starterkit:interview-with-docs <ideas file path> "<group name>"` for **every agreed group ready now**, recommended first. Use only this harness's syntax (Codex `$starterkit:interview-with-docs`), ready to paste.
 
 ## Trials
 
-A trial lets the user try one pitch on a realistic example before or after choosing it. It is optional and needs no group and no Issue.
+One optional trial per idea, before or after picking, without needing a group or Issue. Update the idea's line in place.
 
-The checked pitch's own bucket line (`[raw]` or `[picked]`) is the trial record: one line, its fields in the order the [Ideas file](SKILL.md#ideas-file) template gives, each written `Field: value`. `Trial:` is the only field that says where the trial stands, and it reads `skipped`, `pending` or `run`. The recommendation lives in each pitch's `First build` field. Each step below rewrites that one line in place, so it always reads as one current record.
-
-**Offer.** With the recommendation, or after a pick when none was offered, offer one cheap check in one short block, appended to the checked pitch's own line as `Check`, `Start`, `Action` and `Expected`:
+**Offer.** Save one cheap trial on the idea's line, in place of its earlier example, and show it in one short block:
 
 - **Check**: the uncertainty it settles, the one most likely to change the choice.
-- **Start**: the starting state, concrete (who, what they hold, what is on screen or in the room).
-- **Action**: what the user does. For a fit in a space, it measures each clearance the fit depends on (depth, height, width) and the size that must pass through it.
-- **Expected**: what should happen if the pitch works.
-- **See it**: always the offer's last line: offer an image or an HTML page of the example (a room's floor plan or side view, a page, a form, a sample output), optional. This line stays in the reply only.
+- **Start**: the concrete starting state (who, what they hold, what is on screen or in the room).
+- **Action**: what the user does. For a fit in a space, they measure each clearance it depends on and the size that must pass through it.
+- **Expected**: what should happen if the idea works.
+- **See it**, in the reply only: an optional image or HTML page of the example.
 
-Pick the cheapest form that settles it: a **walkthrough** (you narrate the example step by step with the change in place), a **physical rehearsal** (the user acts it out with tape, boxes or the real objects and reports back) or a **demo** (a throwaway prototype). The user may try it, skip it or pick.
+Pick the cheapest form that settles it: a **walkthrough** (you narrate the example with the change in place), a **physical rehearsal** (the user acts it out and reports back) or a **demo** (a throwaway prototype).
 
-**Run.** On acceptance, set `Trial: pending` on the line and keep one line at the top of `## Picked`, above any active group, until the verdict:
+**Run.** On acceptance, set `Trial: pending` and keep one line at the top of `## Picked`, above any active group, until the verdict:
 
 ```md
-## Picked
-
 Pending trial: [Check in party members](#door): can a host seat a party of six when two arrive late? [demo](./prototype-check-in.html)
 ```
 
-For a demo, load the `prototype` skill, keep the prototype in this effort folder and save the link that opens it on both lines: a file path, or the command and URL for a UI prototype. Run a walkthrough in the reply. For a rehearsal, give the steps and wait. Then ask what the user could do and what they would change. The user may end the session here: the pending line resumes it.
+For a demo, load the `prototype` skill, keep the prototype in this effort folder and save what opens it on both lines (`Prototype:` on the idea's): a file path, or the command and URL. Run a walkthrough in the reply. For a rehearsal, give the steps and wait. Then ask what the user could do and would change.
 
-**Judge.** Compare what the user reports with `Expected`. When the gap comes from a misunderstanding (the user read the example differently, or the demo got a detail wrong), fix it and retry the same case once. Once the user gives a verdict, rewrite the bucket line with `Trial: run` and fill `Prototype`, `Result` (what happened, against Expected), `Verdict` (the user's words), `Corrections` (each change the user asked for, kept apart from what the demo did) and `Uncertain` (what the trial left open), then remove the pending line. Keep every field through each tag change.
+**Judge.** Compare the user's report with `Expected`. When the gap comes from a misunderstanding (they read the example differently, or the demo got a detail wrong), fix it and retry the same case once. Keep each field apart, through every tag change: `Result` (what happened), `Verdict` (the user's words), `Corrections` (each change they asked for; the idea stays as tried) and `Uncertain` (what is still open). A report without a verdict is saved and stays pending. On the verdict, set `Trial: run` and remove the pending line.
 
-**Skip.** When the user skips the check, or picks instead of answering an offer already shown, set `Trial: skipped` and keep `Check`, `Start`, `Action` and `Expected`: the interview starts from them.
+**Skip.** If they decline the offer or pick instead of accepting, set `Trial: skipped`. Keep the offer's fields for interview.
 
-**Resume.** Before any group, show each pending trial as its saved `Pending trial:` line, one line with its link and nothing added, and ask what the user found. The user may answer, switch or pick. Use the four [pitch answers](SKILL.md#pitches). Explore, More and switches continue while a trial is pending, and a pick leaves it pending. On Pick, leave the question the trial settled out of the group's open questions. On Pass, keep the verdict on the rejected line and use it as the reason unless the user gives another.
+**Come back.** Before any group, show each saved `Pending trial:` line as it is and ask what the user found. They may answer, switch, pick or explore meanwhile, and a pick leaves it pending. Leave a question the trial settled out of the group's open questions. On a pass, keep the verdict on the rejected line and use it as the reason unless the user gives another.
