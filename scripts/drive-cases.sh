@@ -14,6 +14,8 @@
 #               so "round-T" is the same folder as "round-t".
 #   case        run only the named cases
 # FAIL_FAST=1 runs sequentially and stops scheduling after the first failed case.
+# At a quota rejection or 99% usage, finish active cases and report queued names
+# as paused. Run those names with a new output folder when capacity returns.
 # Env: HARNESS (claude, the default, or codex), JOBS (default 7) Claude cases at
 #   once, and the driver's own: MODEL, EFFORT and TOOLS in drive-skill.sh, MODEL, EFFORT and
 #   SANDBOX in drive-codex.sh, whose header says which skills need a wider one.
@@ -64,18 +66,29 @@ OUT="$(unix "$OUT")"
 mkdir -p "$(dirname "$OUT")" && mkdir "$OUT" 2>/dev/null \
   || { echo "FAIL $OUT already exists, perhaps in another letter case, or cannot be made: name a new folder"; exit 1; }
 OUT="$(cd "$OUT" && pwd)"
+export DRIVE_CASES=1
+
+paused() {
+  local marker
+  for marker in "$OUT"/shop-*/.drive/quota; do
+    [ -f "$marker" ] && return 0
+  done
+  return 1
+}
 
 # run_case <index>: writes the case's .out file, and its verdict as the last step.
 run_case() {
   local i="$1" name="${NAMES[$1]}" work="$OUT/shop-$(($1 + 1))" live log id copy why=""
   live="$work.live"
   verdict() { printf '%s\n' "$1" >"$work.verdict"; }
+  if paused; then verdict "paused before startup: quota limit"; return; fi
   bash "$HERE/seed-fixture.sh" "${VARIANTS[$i]}" "$work" >"$live" 2>&1 \
     || { verdict "never started, seeding failed: $(tail -n 1 "$live")"; return; }
   if [ -n "${SETUP[$i]}" ]; then
     (cd "$ROOT" && bash "$SETUPS/${SETUP[$i]}" "$work" "$name") >"$live" 2>&1 \
       || { verdict "never started, setup failed: $(tail -n 1 "$live")"; return; }
   fi
+  if paused; then verdict "paused after setup: quota limit"; return; fi
   if bash "$DRIVER" "$work" "${PROMPTS[$i]}" >"$live" 2>&1; then
     :
   else

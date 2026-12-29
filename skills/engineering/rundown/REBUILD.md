@@ -20,6 +20,8 @@
 
 Per ticket take: number, title, `Blocked by`, `Status`, `Type:`, `**Spec:**` link, Model tier, Where, Constraints, the `Prerequisite` field, and the objective number and set folder of a sketchnote content Issue (a ticket with an `## Approved rules` section). A field the ticket lacks prints as `not set`.
 
+Before listing a desktop ticket, check its steps by [Browser or Desktop?](../NEEDS-REVIEW.md#judge). For a browser-only check use `cli` throughout the checklist, leaving the Issue itself unchanged.
+
 Check for the `Standalone interview ticket` marker first. Read its `Origin:` link. List it once under **Questions** before Spec steps, outside build waves and Wayfinder, with its title and the `brainstorm` command on the originating ideas folder. Tick on resolution only. For an effort containing only these Issues, write just the header, Rules, Order and Questions. Print the first open question's command or report all settled or transferred. A Decision ticket marked `Transfer from` stays off the checklist until the source links to it.
 
 Before listing a local transferred child as available, run `python <wayfinder folder>/transfer.py <child>`. On failure keep it off the frontier.
@@ -57,7 +59,7 @@ Sections in this order, which is the order the user runs them: each under a `##`
 ````
 
 - An empty `Blocked by` or `Blocks` prints `nothing`.
-- The note appears only for a ticket with Constraints (state them in a clause), an open upstream blocker, a step only a human can do, a Where of `desktop` (say the plugin must be installed in the desktop app, see the README Install section), or a sketchnote content Issue ("Objective <N>, rules in `<set folder>`; cut a fresh worktree from `<base>` and merge its branch back before assembly", with the Base branch; when `git cat-file -e <base>:<set folder>/style.json` fails, the note ends "rules not committed on `<base>`" instead). A step with none of these has no note.
+- The note appears only for a ticket with Constraints (state them in a clause), an open upstream blocker, a step only a human can do, a Where of `desktop` (name the in-app action), or a sketchnote content Issue ("Objective <N>, rules in `<set folder>`; cut a fresh worktree from `<base>` and merge its branch back before assembly", with the Base branch; when `git cat-file -e <base>:<set folder>/style.json` fails, the note ends "rules not committed on `<base>`" instead). A step with none of these has no note.
 - The command goes in its own code block, one command per block.
 - A done step is `[x]`.
 - A step with a ticket ticks from its status, Retro while the Retro marker is current, and every other step as its own section says.

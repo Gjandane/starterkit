@@ -168,41 +168,16 @@ def settle(path, said, why, stands, own):
     return {"status": READY if ready else OPEN, "hash": whole(needs.read(path)), "why": why, "by": by, "claims": claims, "against": against, "questions": [] if ready else questions, "brief": brief, "items": items}, wrong
 
 
-NONE = re.compile(r"(?:none|nothing|no|n/?a|-+)[\s.]*(?:\([^()]*\)[\s.]*)?", re.I)
-ITEM = re.compile(r"[ \t]*(?:[-*+]|\d+[.)])[ \t]+")
-FIELD = re.compile(r"[ \t]*(?:[-*+][ \t]+)?(?:\*\*[^*\n]+(?::\*\*|\*\*[ \t]*:)|(?:Status|Type|Blocked by|Model tier|Where|Scratch|Spec|Follow-up of|Prerequisite)[ \t]*:)|#", re.I)
-
-
-def asks_of(text, end, first):
-    """What a person wrote in a `Needs you` field in a form of their own, as (one text for each thing asked, where it ends): the paragraph, and a list below it with or without blank lines."""
-    asks, at, pos, gap = [first] if first else [], end, end, False
-    for n, line in enumerate(text[end:len(head_of(text))].splitlines(keepends=True)):
-        pos += len(line)
-        if not line.strip():
-            gap = n > 0  # the first is the end of the field's own line
-            continue
-        item = ITEM.match(line)
-        if FIELD.match(line) or gap and not item and line[0] not in " \t":
-            break
-        if item or not asks:
-            asks.append(line[item.end() if item else 0:])
-        else:
-            asks[-1] += " " + line
-        at, gap = pos, False
-    asks = [flat(one) for one in asks]
-    return (asks[1:] if len(asks) > 1 and asks[0].endswith(":") else asks), at
-
-
-JUDGES = re.compile(r"(?<!\bno )(?<!\bwithout )\b(?:verdict|judge|judge?ment|opinion|your own (?:view|pick|choice))\b", re.I)
+JUDGES = re.compile(r"(?<!\bno )(?<!\bwithout )(?<!\bno independent )(?<!\bwithout independent )\b(?:verdict|judge|judge?ment|opinion|your own (?:view|pick|choice))\b", re.I)
 
 
 def with_kinds(text):
     """The Issue with what a person wrote in its `Needs you` field in the form of NEEDS-YOU.md, so that none of it is lost."""
     found = needs.find_field(text)
-    if not found or found[3] or MODEL in found[2] or NONE.fullmatch(found[2]):
+    if not found or found[3] or MODEL in found[2] or needs.NONE.fullmatch(found[2]):
         return text
     start, end, first, _ = found
-    asks, at = asks_of(text, end, first)
+    asks, at = needs.asks_of(text, end, first)
     if not asks:
         return text
     items = [f"- **{'Verdict' if JUDGES.search(ask) else needs.KINDS[-1]}**, when the work gets there: {ask.rstrip('.')}. Independent judgment: {'yes' if JUDGES.search(ask) else 'no'}." for ask in asks]

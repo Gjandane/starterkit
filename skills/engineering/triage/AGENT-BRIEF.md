@@ -38,6 +38,8 @@ State what is out of scope. This prevents the agent from gold-plating or making 
 
 ### What it needs from the user
 
+For UI checks apply [Browser or Desktop?](../NEEDS-REVIEW.md#judge) to Where, Verify and the manual action.
+
 Once the criteria are final, write the Issue's one `Needs you` field by [NEEDS-YOU.md](../NEEDS-YOU.md), whose last section says whether it goes in the Issue or in the brief. The good examples below answer a reporter's issue on GitHub, so their brief holds it.
 
 ## Template

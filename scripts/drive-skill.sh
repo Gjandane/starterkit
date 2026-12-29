@@ -6,6 +6,7 @@
 # Usage: scripts/drive-skill.sh <workdir> <prompt> [--ref <git-ref>]   first turn
 #        scripts/drive-skill.sh <workdir> <prompt> <session-id>        later turns
 #   workdir     scratch folder outside this repo, as /c/... or C:/...; made if missing
+#               For a fresh replay use scripts/seed-fixture.sh --from <fixture> <branch> <workdir>.
 #   --ref       load the plugin as of that commit, branch or tag; without it, the
 #               working tree as it is on disk, uncommitted edits included
 #   session-id  resume that session (the "session:" line of the previous turn)
@@ -112,7 +113,7 @@ LOG="$WORK/.drive/turn-$(date +%Y%m%d-%H%M%S).jsonl"
 TYPED="${PROMPT//$'\r'/}"; printf 'prompt: %s\n' "${TYPED//$'\n'/ }"
 
 (cd "$WORK" && env -u OLDPWD -u GIT_CEILING_DIRECTORIES claude "${ARGS[@]}" </dev/null) | tee "$LOG" | "$PY" -u -c '
-import json, sys
+import json, os, re, sys
 code, kept = 0, None
 review = sys.argv[3] == "1"
 initialized = completed = False
@@ -121,6 +122,14 @@ for line in sys.stdin:
         ev = json.loads(line)
     except ValueError:
         continue
+    if os.getenv("DRIVE_CASES") == "1":
+        info = ev.get("rate_limit_info") or {}
+        windows = [info, *(info.get("unifiedWindows") or {}).values()]
+        limited = ev.get("type") == "rate_limit_event" and any(
+            w.get("status") == "rejected" or (w.get("utilization") or 0) >= 0.99
+            for w in windows if isinstance(w, dict))
+        if limited or (ev.get("is_error") and re.search(r"(usage|spend|rate) limit|quota exceeded", str(ev.get("result")), re.I)):
+            open(os.path.join(os.path.dirname(sys.argv[1]), "quota"), "a").close()
     if review and ev.get("type") == "system" and ev.get("subtype") == "init":
         initialized = True
         if ev.get("tools") != ["Read"] or ev.get("mcp_servers") != []:

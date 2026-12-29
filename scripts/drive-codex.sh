@@ -6,6 +6,7 @@
 # Usage: scripts/drive-codex.sh <workdir> <prompt> [--ref <git-ref>]   first turn
 #        scripts/drive-codex.sh <workdir> <prompt> <chat-id>           later turns
 #   workdir  scratch folder outside this repo, as /c/... or C:/...; made if missing
+#            For a fresh replay use scripts/seed-fixture.sh --from <fixture> <branch> <workdir>.
 #   --ref    load the plugin as of that commit, branch or tag; without it, the
 #            working tree as it is on disk, uncommitted edits included
 #   chat-id  resume that chat (the last line of the previous turn)
@@ -182,7 +183,7 @@ if [ -n "$CHAT" ]; then ARGS=(exec resume "${ARGS[@]}" "$CHAT" "$PROMPT")
 else ARGS=(exec "${ARGS[@]}" -C "$(native "$WORK")" "$PROMPT"); fi
 
 (cd "$WORK" && env -u OLDPWD -u GIT_CEILING_DIRECTORIES "$CLI" "${ARGS[@]}" </dev/null 2>"$ERR") | tee "$LOG" | "$PY" -u -c '
-import json, sys
+import json, os, re, sys
 chat, done, reason, unstarted, ran = sys.argv[2] or None, False, None, None, False
 def say(s):
     print(s, flush=True)
@@ -224,6 +225,8 @@ for line in sys.stdin:
         reason = reason or str(ev.get("message"))
 if reason and (not done or reason.startswith("turn failed")):
     say("FAIL " + reason)
+    if os.getenv("DRIVE_CASES") == "1" and re.search(r"(usage|spend|rate) limit|quota exceeded|insufficient_quota", reason, re.I):
+        open(os.path.join(os.path.dirname(sys.argv[1]), "quota"), "a").close()
 code = 0 if done and not (reason or "").startswith("turn failed") else 1
 if unstarted and not ran:
     say("FAIL turn ended with no command run, because Codex could not start one: " + unstarted[:400])

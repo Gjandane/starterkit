@@ -71,6 +71,14 @@ def scope(b):
     b.issue("07", needs="\n\n- **Input**, before the build: a name. Independent judgment: no.\n")
     code = b.tool("missing", *(b.path(f"0{n}") for n in range(1, 8)))
     yield "`missing` names each open ready build Issue without the field, a blocked one included", (code, [line[-10:] for line in b.out.splitlines()]) == (0, ["01-slug.md", "03-slug.md"])
+    b.issue("08", needs="\n\n- **Approval with a cap**, before testing: carrier checks including retries.\n", blocked="07")
+    b.issue("09", verify="- Ask for the label. (needs you: supply a label)")
+    code = b.tool("show", *map(b.path, ("02", "07", "08", "09")))
+    yield "the attended brief sees authored needs and Verify requests without a model session", code == 0 and all(s in b.out for s in ("07-slug.md", "a name", "08-slug.md", "carrier checks including retries", "09-slug.md", "supply a label")) and "02-slug.md" not in b.out
+    b.issue("10", needs="Approval with a cap, before launch, up to 8 paid tests including retries.")
+    code = b.tool("show", b.path("02"), b.path("10"))
+    yield "an inline cap calls for a forecast before launching", code == 0 and "8 paid tests including retries" in b.out and "unaided" in b.out
+    yield "no forecast with no requests", b.tool("show", b.path("02")) == 0 and b.out == ""
 
 
 def save(b):

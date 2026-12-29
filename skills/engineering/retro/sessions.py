@@ -3,6 +3,7 @@
 
   sessions.py add [<ticket>] [--session REF]...
   sessions.py list <effort folder or ticket>
+  sessions.py codex <chat ID or link>
   sessions.py due <ticket>...
   sessions.py mark <effort folder> --session REF... [--unavailable REF]...
                    [--accept-unrecorded] [--decision-only]
@@ -18,6 +19,7 @@ add     Adds each REF to the ticket's line, or `self` when no REF is given.
         `earlier build unrecorded`: this session came after the build. The
         ticket still counts as naming none until an `add --session` names
         the builder (`--session self` when this session is it).
+codex   Prints the rollout paths for a chat, including resumed turns. Exit 1 if missing.
 list    Prints each recorded session with its tickets, then the done tickets
         that name none, or not their build.
 due     After a build, prints the retro the user owes, or nothing. Two things
@@ -43,6 +45,7 @@ Python 3.8 or later, standard library only.
 """
 import argparse
 import datetime
+import json
 import os
 import re
 import sys
@@ -71,6 +74,33 @@ def die(message):
     sys.exit(2)
 
 
+def rollout_id(path):
+    """Only the rollout header identifies its chat. A resume can append another UUID to the name."""
+    try:
+        with path.open(encoding="utf-8-sig") as stream:
+            header = json.loads(stream.readline())
+    except (OSError, ValueError):
+        return None
+    if isinstance(header, dict) and header.get("type") == "session_meta":
+        meta = header.get("payload")
+        if isinstance(meta, dict) and isinstance(meta.get("id"), str):
+            return meta["id"]
+    return None
+
+
+def cmd_codex(args):
+    chat = checked([args.chat])[0]
+    home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    paths = [path for store in ("sessions", "archived_sessions")
+             for path in (home / store).rglob("rollout-*.jsonl") if rollout_id(path) == chat]
+    if not paths:
+        print("No Codex record for " + chat, file=sys.stderr)
+        return 1
+    for path in sorted(paths, key=lambda p: p.name):
+        print(path)
+    return 0
+
+
 def reduce_ref(text):
     """The ID a reference stands for: a path or a link carries it, a title does not."""
     text = text.strip().strip("`'\"")
@@ -79,8 +109,10 @@ def reduce_ref(text):
         stem = name[-1][: -len(".jsonl")]
         if stem.startswith("agent-") and len(name) > 2 and name[-2] == "subagents":
             return "%s/%s" % (name[-3], stem)
-        tail = re.search(UUID + "$", stem)
-        return tail.group(0) if stem.startswith("rollout-") and tail else stem
+        if stem.startswith("rollout-"):
+            tail = re.search(rf"({UUID})(?:_{UUID})?$", stem)
+            return rollout_id(Path(text)) or (tail[1] if tail else stem)
+        return stem
     if "://" in text:
         found = re.findall(UUID, text)
         return found[-1] if found else text
@@ -388,6 +420,9 @@ def main():
         stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description="Track the sessions of an effort's builds.")
     modes = parser.add_subparsers(dest="mode", required=True)
+    mode = modes.add_parser("codex")
+    mode.add_argument("chat")
+    mode.set_defaults(run=cmd_codex)
     mode = modes.add_parser("add")
     mode.add_argument("ticket", nargs="?")
     mode.add_argument("--session", action="append", default=[])

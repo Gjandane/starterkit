@@ -7,6 +7,11 @@ List a file, branch or commit when the text in `<user_words>` clearly says it ma
 - `commits`: each hash.
 - `agreements`: the path from the Git root of each Issue whose criteria or Constraints may change, this one included, and of each spec, ADR or other settled decision that may. The words can name it or agree to a question about it, so look up the file when the question gives only its text. A file that they say they did not change may be put back, so it counts too.
 - `reason`: the words you relied on.
+- `desktop_result`: only when the user's own words confirm every requested in-app action and supply all requested observations, copy the reported result verbatim from their reply. Otherwise return an empty string, including for permission to proceed, browser results or no required action.
+
+Required desktop actions for this Issue
+
+{{desktop}}
 
 `<removed>` holds what the script found already removed.
 

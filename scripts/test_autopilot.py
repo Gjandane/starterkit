@@ -230,7 +230,7 @@ def fake(b):
 
 def set_aside(b):
     b.issue("01", status="ready-for-human", extra="**Prerequisite:** yes\n")
-    b.issue("02", where="desktop")
+    b.issue("02", where="desktop", needs="\n\n- **Input**, before the build: which computer to use.")
     b.issue("03", verify="- Run the tests.\n- Tap the device. (needs you: tap the red button)")
     b.issue("04", blocked="01")
     b.issue("05", blocked="04, 03")
@@ -253,7 +253,7 @@ def set_aside(b):
         "claude-big-1, xhigh" in build[0][1] and "claude-small-1, low" in build[1][1] and "claude-mid-1, medium" in build[2][1])
     yield "names every other open Issue", list(aside) == ["01", "02", "03", "04", "05", "11", "12", "13", "14", "15"]
     yield "the human-only Prerequisite", "ready-for-human" in aside["01"]
-    yield "the desktop Issue", "desktop" in aside["02"]
+    yield "the desktop Issue still needs its input", "which computer to use" in aside["02"]
     yield "the step that needs the user", "tap the red button" in aside["03"]
     yield "the whole ask, code and nested brackets included", "run `npm login` first" in aside["13"] and "tap Allow (top right (blue))" in aside["13"]
     yield "a dependent of a number two Issues share, one of them held", "waits on 14" in aside.get("15", "")
@@ -407,7 +407,7 @@ def tiers(b):
 
 def efforts(b):
     b.issue("01")
-    b.issue("02", where="desktop")
+    b.issue("02", where="desktop", status="ready-for-human")
     b.issue("03", status="resolved")
     b.issue("01", effort="big/inner/part")
     b.issue("01", effort="closed", status="done")
@@ -873,7 +873,7 @@ def models(b):
 def without_once(b):
     b.issue("01", blocked="02")
     b.issue("02")
-    b.issue("03", where="desktop")
+    b.issue("03", where="desktop", needs="\n\n- **Input**, before the build: which desktop to use.")
     b.commit()
     run = lambda: b.go("run", ".scratch/orders")
     yield "builds one Issue after another, blockers first", run() == 3 and [re.search(r"/(\d\d)-slug", c["prompt"])[1] for c in b.sessions()[0]] == ["02", "01"]
@@ -936,7 +936,14 @@ def set_aside_run(b):
     yield "the Issue stays open", b.status("01", own) == b.status("01", b.branch) == "ready-for-agent"
     yield "the run's branch is checked out and clean", b.git("branch", "--show-current", cwd=b.tree).strip() == b.branch and not b.dirty()
     yield "the next Issue starts from the run's branch without it", built[1]["refs"][built[1]["branch"]] == start
+    trace = b.root.parent / "choice-trace.txt"
+    b.env["GIT_TRACE"] = str(trace)
     yield "a later run starts nothing and asks again", b.run(once=False) == 3 and "I recommend red." in b.out and b.sessions() == (built, reviews)
+    del b.env["GIT_TRACE"]
+    calls = trace.read_text(encoding="utf-8", errors="replace")
+    b.out += "\n" + "\n".join(line for line in calls.splitlines() if any(word in line for word in ("--show-current", "status ", "for-each-ref")))
+    yield "the choice gets the branch and changes in one call", calls.count("git status --porcelain=v2 --branch") == 1 and "git branch --show-current" not in calls
+    yield "with no reply, the choice needs no list of branches checked out elsewhere", "%(worktreepath)" not in calls
     code, build, aside = b.plan()
     yield "`plan` shows it with its question", build == [] and "I recommend red." in aside["01"] and "waits on 01" in aside["02"]
 
@@ -1195,6 +1202,46 @@ def close(path):
     path.write_text(re.sub(r"(?m)^\*\*Status:\*\* .*", "**Status:** resolved", path.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
 
 
+def desktop_timing(b):
+    def need(when):
+        return f"\n\n- **Act only the user can perform**, {when}: sign in to Claude Desktop. Independent judgment: no."
+
+    for num, when in (("01", "before building"), ("02", "before any work begins"), ("03", "before the build")):
+        b.issue(num, needs=need(when), verify="- Sign in. (needs you: sign in to Claude Desktop)")
+    b.issue("04", needs=need("once ready"), verify="- Run tests. (needs you: tap Allow on the phone)")
+    b.issue("05", needs=need("once ready"), verify="- Run tests. (needs you: sign in)")
+    b.issue("06", needs=need("once ready"), verify="- Run tests. (needs you: sign in to Claude Desktop)")
+    code, build, aside = b.plan()
+    yield "pre-build sign-in holds every phrasing", code == 0 and all("sign in" in aside.get(n, "") for n in ("01", "02", "03"))
+    yield "a phone request stays separate from a Desktop sign-in", "tap Allow on the phone" in aside.get("04", "")
+    yield "a matching short pointer permits independent work", nums(build) == ["05", "06"]
+
+
+def desktop_checks(b):
+    action = "Act only the user can perform. When the in-app check is ready, load the checkout in Claude Desktop and report its base directory. No independent judgment required."
+    b.issue("03", where="cli", needs=action)
+    b.issue("04", where="desktop", needs=action)
+    b.issue("05", verify="- Load checkout in Claude Desktop. (needs you: confirm the loaded path)")
+    yield "inline actions and pointers work with either label", nums(b.plan()[1]) == ["03", "04", "05"] and "Verdict" not in b.out
+    b.issue("01", where="desktop", extra="**Prerequisite:** yes\n", title="Browser only")
+    b.issue("02", blocked="01")
+    b.issue("03", where="desktop", needs="\n\n- **Act only the user can perform**, once ready: load the checkout in Claude Desktop. Independent judgment: no.",
+            verify="- Run the tests. (needs you: report the plugin directory)")
+    b.issue("04", blocked="03")
+    b.issue("05")
+    b.issue("06", where="desktop", needs="\n\n- **Act only the user can perform**, before the build: sign in.")
+    b.issue("07", where="desktop", verify="- Run the tests. (needs you: tap Allow on the phone)")
+    b.commit()
+    code, build, aside = b.plan()
+    yield "an old label allows the approved chain", code == 0 and nums(build)[:2] == ["01", "02"]
+    yield "the plan shows the actual action", "load the checkout in Claude Desktop" in b.out
+    yield "pre-build and unrelated requests still hold", "sign in" in aside.get("06", "") and "tap Allow" in aside.get("07", "")
+    yield "run independent work even on the mixed Issue", b.run(once=False) == 3 and b.built() == ["01", "02", "03", "05"]
+    yield "a reported pass cannot replace the user", "load the checkout in Claude Desktop" in b.out and b.status("03", b.branch) == "ready-for-agent"
+    yield "an unrelated reply leaves the action open", b.reply("03", "Blue.") == 3 and b.status("03", b.branch) == "ready-for-agent"
+    yield "the reported directory permits verified release", b.reply("03", "Claude Desktop reports /demo.") == 3 and b.built()[-2:] == ["03", "04"] and b.status("03", b.branch) == "resolved"
+
+
 def approved_prerequisite(b):
     flag = "**Prerequisite:** yes\n"
     b.issue("01", extra=flag, title="leaves no record")
@@ -1217,7 +1264,7 @@ def approved_prerequisite(b):
 
 def prerequisite_closed(b):
     b.issue("01", status="ready-for-human", extra="**Prerequisite:** yes\n")
-    b.issue("02", where="desktop")
+    b.issue("02", where="desktop", status="ready-for-human")
     b.issue("03", blocked="01")
     b.issue("04", blocked="02")
     b.issue("05")
@@ -1724,7 +1771,7 @@ def clean_run(b):
     source = re.search(r"`([^`]*builder-spec/SKILL\.md)`", review["system"])
     yield "and is told where that file is", bool(source) and Path(source[1]).is_file()
     yield "each Issue names its build session, the end review and the review's fix agent", all(sorted(named(b, num)) == sorted([c["sid"], review["sid"], f"{review['sid']}/agent-fix"]) for num, c in zip(("01", "02", "03"), b.sessions()[0]))
-    yield "the retro is the typed command over the effort, in the script's own copy of the plugin", first["prompt"] == "/starterkit:retro .scratch/orders" and Path(option(first, "--plugin-dir")).resolve() == HERE.parent
+    yield "the retro is the typed command over the effort, in the script's own copy of the plugin", first["prompt"] == "/starterkit:retro .scratch/orders" and Path(option(first, "--plugin-dir")).resolve() == SKILL.parents[2]
     text = re.search(r"`([^`]*retro/SKILL\.md)`", first["system"])
     yield "with the path of its text, for a session that takes over", Path(text[1]).is_file()
     yield "the Stand-in reviewer picks, read-only and at `standard`, from what the retro listed", chosen(pick) == ("claude-mid-1", "medium") and option(pick, "--tools") == "Read,Grep,Glob" and "2. A log was too long." in pick["prompt"] and "<user_words>" not in pick["prompt"]
@@ -1996,6 +2043,8 @@ END_CASES = {"retro-sessions": retro_sessions, "clean-run": clean_run, "set-asid
 RUN_CASES = {**END_CASES, "from-chat": from_chat, "resume": resume, "edit-during-wait": edit_during_wait, "warned-short-wait": warned_short_wait, "warned-long-wait": warned_long_wait, "limit-short-wait": limit_short_wait, "limit-long-wait": limit_long_wait, "long-reply": long_reply, "compaction": compaction, "fault": fault, "lasting-fault": lasting_fault, "leftover-process": leftover_process, "leftover-git": leftover_git, "false-handover": false_handover, "awake": awake, "order": order, "killed-aside": killed_aside, "branch-in-use": branch_in_use, "twins": twins, "edits-in-review": edits_in_review, "docs-by-shell": docs_by_shell, "notes": notes, "status": status, "stop-after": stop_after, "prerequisite-closed": prerequisite_closed, "edits-meanwhile": edits_meanwhile, "removal": removal, "users-branches": users_branches, "reply-one-of-two": reply_one_of_two, "reply-during-run": reply_during_run, "set-aside-run": set_aside_run, "odd-ends": odd_ends, "six-answers": six_answers, "repair-limit": repair_limit, "once": once, "uncommitted": uncommitted, "ignored": ignored, "check-fails": check_fails, "answer": answer, "needs-user": needs_user, "killed": killed, "second-run": second_run, "killed-in-git": killed_in_git, "own-run": own_run, "linked": linked, "blocked-merge": blocked_merge, "long-path": long_path, "deny-rules": deny_rules, "models": models, "without-once": without_once}
 # The long ones first, so that none is left to run alone at the end.
 RUN_CASES["approved-prerequisite"] = approved_prerequisite
+RUN_CASES["desktop-checks"] = desktop_checks
+RUN_CASES["desktop-timing"] = desktop_timing
 CASES = {**RUN_CASES, "fake": fake, "set-aside": set_aside, "needs-info": needs_info, "wontfix": wontfix, "decision": decision,
          "worded-blocker": worded_blocker, "blocker-forms": blocker_forms, "wrapped-asks": wrapped_asks, "titled-blocker": titled_blocker, "upstream-number": upstream_number, "tiers": tiers, "no-path": no_path,
          "wrong-path": wrong_path, "rundown-path": rundown_path, "nested": nested, "follow-ups": follow_ups, "other-tracker": other_tracker}
@@ -2389,8 +2438,32 @@ def source_conflicts(b):
             yield "with its work on no branch in the checkout, the choice is paused", code == 3 and "`feature`" in box.out and box.built() == ["01"]
 
 
+def few_lookups(b):
+    """Count Git calls in a build and in the status report. Each takes a while to start on Windows."""
+    b.issue("01")
+    b.issue("02")
+    b.commit()
+    trace = b.root.parent / "run-trace.txt"
+    b.env["GIT_TRACE"] = str(trace)
+    code = b.run()
+    calls = trace.read_text(encoding="utf-8", errors="replace")
+    reads = re.findall(r"git (?:cat-file --batch\b|show [0-9a-f]+:(?:app|\.)/\.scratch/orders/issues/01-slug\.md)", calls)
+    b.out += f"\nagreement reads: {reads}"
+    yield "the script check and the review each read the original Issue just once", code == 0 and len(reads) == 2
+    searches = [line for line in calls.splitlines() if "git log " in line and "--grep=The user" in line]
+    b.out += f"\nsearches for user edits: {searches}"
+    yield "with no suspect dependencies, the choice needs no search for user edits", code == 0 and not searches
+    trace = b.root.parent / "trace.txt"
+    b.env["GIT_TRACE"] = str(trace)
+    code = b.go("status", ".scratch/orders")
+    del b.env["GIT_TRACE"]
+    asked = len(re.findall(r"rev-parse .*refs/heads/main\^", trace.read_text(encoding="utf-8", errors="replace")))
+    b.out += f"\nthe source branch was looked up {asked} times"
+    yield "`status` looks the source branch up once for each of the three things it reports on: news, a shipment, and Issues closed meanwhile", code == 0 and 1 <= asked <= 3
+
+
 USERS_SUBJECT = "The user's edits in the run's worktree"
-SOURCE_CASES = {"source-moves": source_moves, "source-next-wait": next_wait, "source-shipped": shipped, "source-missing": missing_only, "source-merges": source_merges, "source-conflicts": source_conflicts}
+SOURCE_CASES = {"source-moves": source_moves, "source-next-wait": next_wait, "source-shipped": shipped, "source-missing": missing_only, "source-merges": source_merges, "source-conflicts": source_conflicts, "source-lookups": few_lookups}
 RUN_CASES.update(SOURCE_CASES)
 CASES = {**SOURCE_CASES, **CASES}
 
@@ -2458,23 +2531,42 @@ def checked(case):
     return bad, "\n".join(lines) + f"  ({time.time() - start:.1f}s)"
 
 
+@contextmanager
+def isolated_plugin():
+    """All workers share one copy so the write guard sees only changes made during this suite."""
+    global SKILL
+    source = SKILL
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder).resolve()
+        for name in ("skills", ".claude-plugin"):
+            path = source.parents[2] / name
+            if path.is_dir():
+                shutil.copytree(path, root / name, ignore=shutil.ignore_patterns("__pycache__"))
+        SKILL = root / source.relative_to(source.parents[2])
+        try:
+            yield
+        finally:
+            SKILL = source
+
+
 def skill_files():
     return {p.relative_to(SKILL).as_posix(): p.read_bytes() for p in SKILL.rglob("*") if p.is_file()}
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    shipped = skill_files()
     try:  # so that the pre-commit hook does not repeat a full pass on the same files
         import suite_stamp
     except ImportError:  # a branch from before that script
         suite_stamp = None
     before = suite_stamp.fingerprint() if suite_stamp else ""
-    with ThreadPoolExecutor(PLACES) as pool:
-        results = list(pool.map(one, sys.argv[1:] or CASES))
+    with isolated_plugin():
+        shipped = skill_files()
+        with ThreadPoolExecutor(PLACES) as pool:
+            results = list(pool.map(one, sys.argv[1:] or CASES))
+        now = skill_files()
     print("\n".join(text for _, text in results))
     failed = sum(bad for bad, _ in results)
-    now = skill_files()
     wrote = sorted(f for f in {*now, *shipped} if now.get(f) != shipped.get(f))
     failed += bool(wrote)
     print("FAIL the script wrote in the plugin's folder: " + ", ".join(wrote) if wrote else "ok   the plugin's folder is unchanged")

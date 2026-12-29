@@ -3,6 +3,8 @@
 # for Verify steps that drive skills against it. The folder becomes a git repo
 # with one commit; the app's tests run with `node --test`, no install needed.
 # Usage: scripts/seed-fixture.sh <variant> <folder>
+#        scripts/seed-fixture.sh --from <local fixture> <branch> <folder>
+#   --from  replay the committed branch alone, without refs from prior runs
 #   variant  single | multi | shipped | index-only | effort | base-failure | daily-report | recurrence | greeting | room | blind-app | blind-log | blind-plan | blind-control | offline-save
 #   folder   absent or empty, outside this repo, as /c/... or C:/...
 # Variants:
@@ -51,10 +53,19 @@ REPO="$(cd "$REPO" && pwd)"
 FIX="$HERE/fixtures"
 SEEDS="$ROOT/skills/engineering/setup-skills"
 
-[ $# -eq 2 ] || { sed -n '5,7p' "$0"; exit 2; }
+if [ "${1:-}" = --from ]; then
+  [ $# -eq 4 ] || { sed -n '5,9p' "$0"; exit 2; }
+  source_dir="$(cd "$2" && pwd -P)" || exit 1
+  branch="$3"
+  commit="$(git -C "$source_dir" show-ref --verify --hash "refs/heads/$branch")" \
+    || { echo "FAIL missing local branch $branch"; exit 1; }
+  set -- --from "$4"
+else
+  [ $# -eq 2 ] || { sed -n '5,9p' "$0"; exit 2; }
+fi
 VARIANT="$1"
 VARIANTS="single|multi|shipped|index-only|effort|base-failure|daily-report|recurrence|greeting|room|blind-app|blind-log|blind-plan|blind-control|offline-save"
-[[ "$VARIANT" =~ ^($VARIANTS)$ ]] || { echo "FAIL unknown variant '$VARIANT' (${VARIANTS//|/, })"; exit 2; }
+[[ "$VARIANT" = --from || "$VARIANT" =~ ^($VARIANTS)$ ]] || { echo "FAIL unknown variant '$VARIANT' (${VARIANTS//|/, })"; exit 2; }
 
 # Turn any form (C:/..., C:\..., /tmp/...) into /c/... so drive-skill.sh accepts it.
 to_unix() {
@@ -73,6 +84,15 @@ case "$WORK/" in "$REPO_U"/*) echo "FAIL folder must be outside $REPO_U"; exit 1
 [ -e "$WORK" ] && [ ! -d "$WORK" ] && { echo "FAIL $WORK is a file"; exit 1; }
 [ -d "$WORK" ] && [ -n "$(ls -A "$WORK")" ] && { echo "FAIL $WORK exists and is not empty"; exit 1; }
 mkdir -p "$WORK" || exit 1
+
+if [ "$VARIANT" = --from ]; then
+  git clone -q --local --no-hardlinks --no-tags --single-branch --branch "$branch" -- "$source_dir" "$WORK" || exit 1
+  git -C "$WORK" remote remove origin || exit 1
+  [ "$(git -C "$WORK" rev-parse HEAD)" = "$commit" ] || { echo "FAIL $branch changed during replay setup"; exit 1; }
+  echo "folder: $WORK"
+  echo "replay: $branch at $commit"
+  exit 0
+fi
 
 layer() { cp -R "$FIX/$1/." "$WORK/"; }
 

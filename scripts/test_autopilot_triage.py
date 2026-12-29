@@ -6,6 +6,7 @@ Covers: skills/engineering/autopilot-builder/ skills/engineering/triage/ skills/
 import json
 import os
 import re
+import runpy
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -134,8 +135,73 @@ def roster(b):
     code = b.go("status", EFFORT)
     yield "`status` has them too", code == 0 and "Triaged:" in b.out and "Which mark stands for a space?" in b.out
     code = b.reply("05", "A dash.")
-    yield "`reply` stores nothing for it and says where the answer goes", code == 1 and "under `## Comments` in" in b.out and "05-slug.md" in b.out
+    yield "`reply` stores nothing for it and says where the answer goes", code == 1 and "05-slug:triage" in b.out and "## Comments" not in b.out
     yield "nothing is reviewed twice", len(b.triaged()) == 1 and b.dirty() == []
+
+
+def assisted_forecast(b):
+    """A Desktop action allows a start but still needs the user to finish."""
+    count = runpy.run_path(str(suite.SKILL / "scripts/autopilot.py"))["forecast"]
+
+    def issue(num, **fields):
+        return dict(num=num, path=b.cwd / f"{num}-slug.md", reviewed=True, **fields)
+
+    mixed = issue("01", desktop_actions=["Report the loaded checkout"])
+    independent = issue("02", desktop_actions=[])
+    first = count([mixed, independent], [issue("03", after=["01"])])
+    b.out = str(first)
+    yield "only independent work finishes unaided", first["unaided"] == ["02-slug"] and first["total"] == 3
+
+
+def forecast(b):
+    """A preview changes no branch. The original set includes blocked work and a promotion."""
+    b.finding("01")
+    for n in range(2, 15):
+        b.issue(f"{n:02}", blocked=f"{n-1:02}")
+    b.issue("15", needs="Input, before launch: a name.")
+    for n in range(16, 21):
+        b.issue(f"{n:02}", blocked="14, 15")
+    b.issue("21", status="needs-info")
+    b.issue("22", status="needs-info")
+    b.issue("23", extra="**Type:** interview\n")
+    b.commit()
+    b.says(n01=ready())
+    refs = b.git("for-each-ref")
+    code, _, _ = b.plan()
+    yield "plan starts no work or sessions", code == 0 and not b.made() and b.git("for-each-ref") == refs
+    yield "triage releases the first fourteen", b.triage() == 0 and "Would build, one at a time: 14" in b.out
+    code = b.go("forecast", EFFORT)
+    yield "14/20 unaided, excluding both questions and the Decision ticket", code == 0 and "14/20" in b.out and "21-slug (needs-info), 22-slug (needs-info), 23-slug (Decision)" in b.out
+    yield "only the triage session ran, with no branch or Issue change", b.made() == b.triaged() and len(b.made()) == 1 and b.git("for-each-ref") == refs and b.status("01", "HEAD") == "needs-triage"
+    original = "Original Issues: " + ", ".join(f"{n:02}-slug" for n in range(1, 21))
+    outside = "Outside the original set: 21-slug (needs-info), 22-slug (needs-info), 23-slug (Decision)"
+    b.issue("24")
+    b.commit()
+    yield "an addition before go cannot enlarge the forecast", b.go("forecast", EFFORT) == 0 and original in b.out.splitlines() and "14/20" in b.out
+    yield "the run applies the promotion and builds 01", b.run() == 0 and b.built() == ["01"]
+    b.issue("02", status="ready-for-human")
+    b.issue("21")
+    b.issue("25")
+    b.commit()
+    yield "restart takes in the changed readiness and builds 21", b.run() == 0 and b.built() == ["01", "21"]
+    for command in ("plan", "status"):
+        code = b.go(command, EFFORT)
+        yield f"{command} keeps the original 20, their reach and the exclusions", code == 0 and original in b.out.splitlines() and outside in b.out.splitlines() and "14/20" in b.out
+        yield f"{command} lists additions separately", "Added since forecast: 21-slug, 24-slug, 25-slug" in b.out
+
+
+def direct_run(b):
+    """A direct start freezes the same set before the first selection, even without a chat preview."""
+    b.finding("01")
+    b.issue("02", blocked="01")
+    b.commit()
+    b.says(n01=ready())
+    code, _, _ = b.plan()
+    yield "no Grant on a fresh plan", code == 0 and "Grant already accepted" not in b.out
+    yield "the first Issue builds", b.run() == 0 and b.built() == ["01"]
+    code, build, _ = b.plan()
+    yield "the same Grant stands for this run", code == 0 and "Grant already accepted" in b.out
+    yield "the original forecast survives the first closure", suite.nums(build) == ["02"] and "2/2 unaided" in b.out and "Original Issues: 01-slug, 02-slug" in b.out
 
 
 def rundown(b):
@@ -407,6 +473,19 @@ def forms(b):
     suite.BOXES.remove(y)
 
 
+def private_question(b):
+    b.finding("01")
+    b.commit()
+    b.says(n01=asks("Which mark stands for a space?"))
+    b.triage()
+    b.says(n01=ready())
+    raw = "Use the secret separator AX42."
+    code = b.go("answer", EFFORT, "-", words=json.dumps([dict(requests=["01-slug:triage"], complete=True, words=raw)]).encode())
+    yield "a private answer is new evidence for triage", code == 0 and "Not triaged yet: 01" in b.out and len(b.triaged()) == 1
+    yield "the next review receives the answer", b.triage() == 0 and raw in b.triaged()[-1]["prompt"]
+    yield "only a marker reaches the Issue", b.run() == 0 and raw not in b.text("01", b.branch) and "User answered" in b.text("01", b.branch)
+
+
 def answered(b):
     """An answer to a question that no run has written into the Issue yet."""
     b.finding("01")
@@ -506,7 +585,7 @@ def new_on_source(b):
     b.says(n02=[asks("Which mark?", settles=["slug.py"])])
     codes = b.triage(), b.plan()[0]
     _, _, aside = b.plan()
-    yield "a question about it is answered in the user's checkout, where it is, and committed", codes == (0, 0) and f"{b.path('02').as_posix()} and commit it there" in aside["02"]
+    yield "a private question identifies the source Issue before merging", codes == (0, 0) and b.path("02").as_posix() in aside["02"] and "02-slug:triage" in aside["02"]
     b.finding("02", more="\n## Comments\n\nA dash.\n")
     b.commit()
     b.says(n02=ready())
@@ -882,11 +961,14 @@ def closed_later(b):
     yield "an Issue that the user has closed is no longer listed as one with a question", "each with a question" not in b.out
 
 
-CASES = {f.__name__.replace("_", "-"): f for f in (ready_issue, roster, rundown, unchanged, split_claims, unproven, stale, answer_again, held_up, by_the_run, edited, forms, answered, refused, by_hand, answered_at_once, whole_paths, limit_later, fixed_since, exact, moved, passed_over, second_question, persons_needs, fenced, paused, pause_at_limit, ships_at_pause, brought, both_answers, killed, misshapen, twins, closed_later, own_words, corrected, asked_before, self_made, new_on_source, uncommitted, line_ends)}
+CASES = {f.__name__.replace("_", "-"): f for f in (private_question, ready_issue, roster, rundown, unchanged, split_claims, unproven, stale, answer_again, held_up, by_the_run, edited, forms, answered, refused, by_hand, answered_at_once, whole_paths, limit_later, fixed_since, exact, moved, passed_over, second_question, persons_needs, fenced, paused, pause_at_limit, ships_at_pause, brought, both_answers, killed, misshapen, twins, closed_later, own_words, corrected, asked_before, self_made, new_on_source, uncommitted, line_ends)}
 CASES.update(solved=against("solved", "slug already does this", "docs/slug.md", "slug puts a dash for each space"), rejected=against("rejected", "marks stay as they are", ".out-of-scope/marks.md", "slug never changes a mark"))
 CASES.update({"reply": reopened(reply_in_run, "the Issue has new text, such as a reply", "run"), "code": reopened(lambda b: b.write(b.cwd / "slug.py", CODE.replace("lower()", "lower().strip()")), "`slug.py` has changed"),
               "test": reopened(lambda b: b.write(b.cwd / "out/slug.log", "1 failed\n"), "`out/slug.log` is there now"),
               "reply-on-source": reopened(reply_there, "the Issue has new text, such as a reply")})
+
+
+CASES.update({"forecast": forecast, "assisted-forecast": assisted_forecast, "direct-run": direct_run})
 
 
 if __name__ == "__main__":

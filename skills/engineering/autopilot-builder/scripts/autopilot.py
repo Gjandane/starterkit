@@ -1,7 +1,12 @@
 """The Autopilot: builds an effort's open Issues one at a time while the user is away.
 
   python autopilot.py plan [<effort>]         show what a run would build and set aside, change nothing
+  python autopilot.py forecast <effort>       freeze the original plan after triage and needs review, before the Grant
   python autopilot.py triage <effort>         have one session review the Issues that wait for triage or whose question something new could settle, then show the plan
+  python autopilot.py answer <effort> -       save checked early answers from stdin and show the new plan without starting
+  python autopilot.py attended <issue>... [--save]  show this selection's requests or save checked answers from stdin
+  python autopilot.py spend <issue> balance|reserve|settle [--attended]  check or update private spending from stdin
+  python autopilot.py cleanup <effort>         remove private run Scratch at Ship
   python autopilot.py needs <effort>          have one session read what older Issues need from the user, then show the plan
   python autopilot.py correct <effort> <NN> - put the user's correction, from standard input, in place of what that session read of an Issue
   python autopilot.py run <effort> [--once]   build the Issues, or with --once the next one, then stop
@@ -50,15 +55,18 @@ import uuid
 from collections import Counter
 from contextlib import contextmanager, suppress
 from functools import lru_cache
+from io import BytesIO
 from pathlib import Path
 from urllib.parse import unquote
 
 SKILL = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(SKILL.parent / "builder/scripts"), str(SKILL.parent / "triage")]
+sys.path[:0] = [str(SKILL / "scripts"), str(SKILL.parent / "builder/scripts"), str(SKILL.parent / "triage")]
 sys.dont_write_bytecode = True  # so that this import leaves no file in the plugin's folder
 import needs
 import short_review
-from needs import field, head_of, label, status_of, steps_for_user, up
+import answers
+import spending
+from needs import field, head_of, label, status_of, up
 BUILDER_SPEC = SKILL.parent / "builder-spec/SKILL.md"  # holds the Implementer rules and the steps at the end of a run
 CHECK_VERIFY = SKILL.parent / "builder/scripts/check_verify.py"
 NEEDS_RULES = (SKILL.parent / "NEEDS-REVIEW.md", SKILL.parent / "NEEDS-YOU.md")  # how a session reads what an Issue needs, and what the field holds
@@ -243,8 +251,8 @@ def read_issue(path, text=None):
     return {"num": num, "path": path, "status": status, "done": status in DONE,
             "title": re.sub(rf"^{num}\b[:.]?\s*", "", title[1]).strip() if title else path.stem,
             "decision": bool(field(head, "Type")), "blocked": blocked_by(text), "spec": field(head, "Spec"),
-            "tier": field(head, "Model tier").strip("`").lower() or "standard", "where": field(head, "Where").strip("`").lower(),
-            "prerequisite": needs.prerequisite(head), "asks": steps_for_user(text),
+            "tier": field(head, "Model tier").strip("`").lower() or "standard",
+            "prerequisite": needs.prerequisite(head), "asks": needs.marked_steps(text),
             "reviewed": needs.reviewed(text), "has_field": requests is not None, "requests": requests[3] if requests else [],
             "read": needs.model_read(text), "hash": text_hash(text), "questions": short_review.open_questions(text)}
 
@@ -262,8 +270,10 @@ def survey(effort, tiers, judged=None, stale=()):
     still_open = [i for i in issues if not i["done"]]
     state = saved(effort)
     waiting, judged = state.get("aside", {}), {**{(stem, text): one for stem, kept in state.get("doubts", {}).items() for text, one in kept.items()}, **(judged or {})}
-    elsewhere = refs(effort)[1] if waiting else {}
+    elsewhere = None
     add_readings(effort, still_open)
+    home = needs_folder(effort) if worktrees(git_root(effort)) else None
+    private = answers.records(home) if home else {}
     for i in still_open:
         stem, found = i["path"].stem, dependencies(i, issues, base_of(effort))
         i["suspects"] = [d for d in found if d["suspect"]] if i["status"] == "ready-for-agent" and not i["decision"] else []
@@ -276,24 +286,31 @@ def survey(effort, tiers, judged=None, stale=()):
         if i["decision"]:
             why.append("it is a Decision ticket, which is never built")
         elif i["status"] != "ready-for-agent":
-            asks = f". It asks:\n\n{bullets(i['questions'])}\n\nTo answer, write it under `## Comments` in {where_to_answer(effort, i)}, or commit the output that it asks for, then run again.\n" if i["status"] == short_review.OPEN and i["questions"] else ""
+            asks = f". It asks:\n\n{bullets(i['questions'])}\n\nAnswer privately with `{stem}:triage` for {where_to_answer(effort, i)}.\n" if i["status"] == short_review.OPEN and i["questions"] else ""
             why.append(f"its Status is {i['status'] or 'missing'}{asks}")
         i["entry"] = entry = waiting.get(i["path"].stem)
-        if entry and not replies(effort, entry):
+        resuming = entry and replies(effort, entry)
+        if entry and not resuming:
             work_so_far = f" Its work so far is on {entry['branch']}." if sessions_of(entry) else ""
             why.append(f"it needs you.{work_so_far}\n\n{entry['question']}\n")
-        elif entry and entry["branch"] in elsewhere:
-            why.append(f"your reply waits, because its branch {entry['branch']} is checked out in {elsewhere[entry['branch']]}. Check out another branch there")
+        elif resuming:
+            if elsewhere is None:  # only a reply can need another checkout to release its branch
+                elsewhere = refs(effort)[1]
+            if entry["branch"] in elsewhere:
+                why.append(f"your reply waits, because its branch {entry['branch']} is checked out in {elsewhere[entry['branch']]}. Check out another branch there")
         if i["prerequisite"] is False:
             why.append("the proposed Prerequisite lacks approval")
-        if i["where"].startswith("desktop"):
-            why.append("its Where is desktop")
-        if not (entry and replies(effort, entry)):
-            # A model reading already accounts for the step pointers, including dropped requests.
-            if i["read"] is None:
-                why += [f"a Verify step needs you: {ask}" for ask in i["asks"]]
-            items = i["requests"] if i["read"] is None else i["read"]
-            why += [f"its `Needs you` field asks for this: {ask}" for ask in needs.standing(items)]
+        early, i["desktop_actions"] = answers.split_requests(i)
+        i["answers"] = dict(answers.available(home, private, early))
+        for key, (ask, source) in early.items():
+            if key in i["answers"]:
+                continue
+            # An older session may already be asking what the model just inferred.
+            # Let it judge the reply without treating any early answer as complete.
+            if resuming and i["read"] is not None and key not in private:
+                continue
+            status = answers.waiting(answers.matching(private, key, ask))
+            why.append(f"[{key}, {status}] {source}: {ask}")
         why += [f"waits on {d['path']}" for d in found if d["path"] and not d["met"]]
         if any(d["words"] for d in found):
             why.append(f"its Blocked by holds a condition in words: {' '.join(i['blocked'].split())}")
@@ -304,7 +321,7 @@ def survey(effort, tiers, judged=None, stale=()):
     # Grown from what can start now, so Issues that block each other never get in.
     # A number that two Issues share is met only when neither is left.
     build, ready = [], True
-    can_be_done = lambda: {i["num"] for i in issues} - {i["num"] for i in still_open if i not in build}
+    can_be_done = lambda: {i["num"] for i in issues} - {i["num"] for i in still_open if i not in build or i["desktop_actions"]}
     while ready:
         can = can_be_done()
         ready = [i for i in still_open if i not in build and not i["why"] and can.issuperset(i["after"])]
@@ -327,6 +344,7 @@ def text_hash(text):
     return hashlib.sha256(needs.flat(text[:start] + " " + text[end:]).encode("utf-8")).hexdigest()
 
 
+@lru_cache(maxsize=None)
 def needs_folder(effort):
     """Where an effort's readings and triage decisions wait, the same one for the user's copy and the run's."""
     return Path(git(git_root(effort), "rev-parse", "--path-format=absolute", "--git-common-dir")) / "autopilot" / run_name(effort)
@@ -471,7 +489,7 @@ def where_to_answer(effort, issue):
         return issue["path"].as_posix()
     checked_out = refs(effort)[1].get(saved(effort).get("source"))
     there = (Path(checked_out) if checked_out else worktrees(git_root(effort))[0]) / in_repo(issue["path"])
-    return f"{there.as_posix()} and commit it there, since the run takes in only what is committed"
+    return f"{there.as_posix()}"
 
 
 @contextmanager
@@ -556,12 +574,20 @@ def asked_elsewhere(folder, issue):
     return found + [f"{', '.join(f'`{p}`' for p in files[:3])}{' and more' if len(files) > 3 else ''} {'have' if len(files) > 1 else 'has'} changed since it was asked"] * bool(files)
 
 
-def due_for_triage(folder, effort, waiting, lost):
+def due_for_triage(folder, source, waiting, lost):
     """The Issues that a review has something to do on, as (Issue, why, questions), and those of them that a session left out before, which are not asked for again as they stand. Read from the
     snapshot. A Decision ticket is never one of them, and one with nothing new keeps waiting. `lost` holds what was left out, `waiting` the decisions made so far. The questions of one that no longer fits are given, since no run has written them into the Issue."""
+    effort = in_copy(source, folder)
+    home = needs_folder(source)
+    private = answers.records(home)
     due = []
     for i in read_issues(effort):
         one, now = waiting.get(i["path"].stem), short_review.whole(needs.read(i["path"]))
+        questions = one["questions"] if one else i["questions"]
+        if not i["decision"] and i["status"] in (short_review.WAITING, short_review.OPEN) and questions:
+            if reply_path := answers.triage(home, private, i, questions):
+                due.append(({**i, "private_reply": reply_path}, "the user answered privately", questions))
+                continue
         if i["decision"] or one and one["hash"] == now and holds(folder, one):
             continue
         if i["status"] == short_review.WAITING:
@@ -592,7 +618,7 @@ def not_triaged(effort):
     if not may_need_triage(effort):
         return [], []
     with snapshot(effort) as folder:
-        return due_for_triage(folder, in_copy(effort, folder), decisions(effort), left_out(effort, LEFT_OUT))
+        return due_for_triage(folder, effort, decisions(effort), left_out(effort, LEFT_OUT))
 
 
 def ran_in(raw):
@@ -723,12 +749,25 @@ def review_issues(run, effort, due, folder):
         return {**one, "text": needs.read(i["path"]), "here": short_review.whole(needs.read(here[i["path"].stem]["path"])) if i["path"].stem in here else "",
                 "prints": {path: print_at(folder, path) for path in seen}, "rests_on": {e["file"]: print_at(folder, e["file"]) for e in evidence_of(said) if e["file"] and not holds_one(folder, e["file"], reviewed)}}, wrong
 
-    keep = lambda stem, one: put(needs_folder(effort) / f"triage/{stem}.json", json.dumps(one, ensure_ascii=False).encode("utf-8"))
+    replies_by_stem = {i["path"].stem: i["private_reply"] for i, *_ in due if "private_reply" in i}
+
+    def keep(stem, one):
+        one["answered"] = stem in replies_by_stem
+        put(needs_folder(effort) / f"triage/{stem}.json", json.dumps(one, ensure_ascii=False).encode("utf-8"))
+        if one["answered"]:
+            replies_by_stem[stem].with_name(stem + ".seen").touch()
+
+    def private_reply(i):
+        if "private_reply" not in i:
+            return ""
+        return (f"\n  - Private reply. Files are relative to {i['private_reply'].parent.as_posix()}. "
+                "Use only for this question. Keep the answer out of every result and command. " + needs.read(i["private_reply"]))
+
     run.log(f"one session triages these Issues: {', '.join(i['num'] for i, *_ in due)}")
     try:
         for _ in range(2):
             listed = "\n".join(f"- `{from_here(side, i['path'])}`: reviewed because {why}" + "".join(f"\n  - The last review asked: {question}" for question in asked)
-                               + "".join(f"\n  - From the last answer: {fault}" for fault in faults.get(i["path"].stem, [])) for i, why, asked in left)
+                               + private_reply(i) + "".join(f"\n  - From the last answer: {fault}" for fault in faults.get(i["path"].stem, [])) for i, why, asked in left)
             said = side.ask("triage", f"Review these Issues:\n\n{listed}\n\n{rules}", short_review.ANSWER, args)
             restore()
             try:
@@ -784,6 +823,8 @@ def write_triage(run, state):
         run.save(state)  # first, so that a restart between the edit and the commit still reports it
         for issue, one in written:
             needs.write(issue["path"], short_review.applied(needs.read(issue["path"]), one))
+            if one.get("answered"):
+                answers.marker(issue["path"])
             run.log(f"{issue['num']} is {one['status']}, reviewed because {one['why']}" + "".join(f". {question}" for question in one["questions"]))
         commit(git_root(run.cwd), paths, f"{TRIAGED}\n\n" + short_review.told([(i["num"], i["title"], one) for i, one in written]), "--no-verify")
         state["triaging"] = []
@@ -804,7 +845,7 @@ def settle_triage(run, state):
     run.triaged = True
     try:
         with snapshot(effort) as folder:
-            if not (due := due_for_triage(folder, in_copy(effort, folder), waiting, left_out(effort, LEFT_OUT))[0]):
+            if not (due := due_for_triage(folder, effort, waiting, left_out(effort, LEFT_OUT))[0]):
                 return False
             review_issues(run, effort, due, folder)
     except Fault as fault:  # which holds up no Issue that is ready. The next `run` asks again
@@ -960,8 +1001,25 @@ def ignored(effort):
 def changed(folder, *wanted):
     """The paths, from the Git root, that differ from the last commit. An effort's `rundown.md` never counts: it is generated and stays local."""
     out = git(folder, "--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=all", "--no-renames", "--", *wanted)
-    paths = [entry[3:] for entry in out.split("\0") if entry]
+    return without_rundown(entry[3:] for entry in out.split("\0") if entry)
+
+
+def without_rundown(paths):
     return [p for p in paths if not (p.endswith("/rundown.md") and ".scratch" in p.split("/"))]
+
+
+def branch_and_changes(root):
+    """The current branch and the same paths as changed(root), in one call before choosing an Issue."""
+    out = git(root, "--no-optional-locks", "status", "--porcelain=v2", "--branch", "--no-ahead-behind", "-z", "--untracked-files=all", "--no-renames")
+    head, paths = "", []
+    # Porcelain v2 puts the path after these fields for ordinary, unmerged and untracked files. Keep spaces in the path.
+    fields = {"1": 8, "u": 10, "?": 1}
+    for entry in out.split("\0"):
+        if entry.startswith("# branch.head "):
+            head = entry.removeprefix("# branch.head ")
+        elif entry and not entry.startswith("# "):
+            paths.append(entry.split(" ", fields[entry[0]])[-1])
+    return "" if head == "(detached)" else head, without_rundown(paths)
 
 
 def put(path, data):
@@ -1003,7 +1061,10 @@ def docs(effort):
 
 def uncommitted(effort):
     """What the last commit lacks of the effort and its docs."""
-    return changed(git_root(effort), f":(literal){in_repo(effort)}", *docs(effort))
+    root = git_root(effort)
+    paths = changed(root, f":(literal){in_repo(effort)}", *docs(effort))
+    private = {Path(name) for name in left_out(effort, "sources.json")}
+    return [p for p in paths if not private or (root / p).resolve() not in private]
 
 
 def by_path(root, paths, *args, check=True):
@@ -1446,8 +1507,7 @@ VERDICT = {"type": "object", "additionalProperties": False, "required": ["verdic
            "properties": {"verdict": {"type": "string", "enum": ["passed", "answer", "user"]},
                           "message": {"type": "string"}, "reason": {"type": "string"}}}
 NAMES = {"type": "array", "items": {"type": "string"}}
-APPROVED = {"type": "object", "additionalProperties": False, "required": ["files", "branches", "commits", "agreements", "reason"],
-            "properties": {"files": NAMES, "branches": NAMES, "commits": NAMES, "agreements": NAMES, "reason": {"type": "string"}}}
+APPROVED = needs.shape(files=NAMES, branches=NAMES, commits=NAMES, agreements=NAMES, desktop_result=needs.TEXT, reason=needs.TEXT)
 
 FAULTS = ("From the Autopilot's check, which reads your branch: the Issue is not finished. Put this right as the rules say. "
           "If you cannot, end your turn as they say for stopping.\n\n")
@@ -1508,6 +1568,10 @@ def not_the_users(text):
 
 def grant():
     return (SKILL / "grant.md").read_text(encoding="utf-8").strip()
+
+
+def grant_version():
+    return hashlib.sha256(grant().encode("utf-8")).hexdigest()
 
 
 def rules_from_builder_spec(section):
@@ -1614,7 +1678,13 @@ def as_list(gone):
 
 def approve(run, state, a, talk):
     """Record which removals and which changes to agreements the user's reply approves for this Issue. A reviewer reads the words, and the names it returns count only when they exist."""
-    said = run.ask(f"{a['stem']}-reply", fill("approve.md", issue=in_repo(run.cwd / a["issue"]), removed=as_list(a["gone"]), talk=talk), APPROVED)
+    actions = a.get("desktop_actions", [])
+    said = run.ask(f"{a['stem']}-reply", fill("approve.md", issue=in_repo(run.cwd / a["issue"]), removed=as_list(a["gone"]),
+                                            desktop=not_the_users(bullets(actions)), talk=talk), APPROVED)
+    if actions:
+        result = said["desktop_result"].strip()
+        if result and any(result in words for words in re.findall(r"<user_words>\n(.*?)\n</user_words>", talk, re.S)):
+            a["desktop_reported"] = True
     inside = os.path.relpath(run.cwd, git_root(run.cwd)).replace(os.sep, "/") + "/"
     files = [f for f in git(git_root(run.cwd), "ls-tree", "-r", "-z", "--name-only", state["branch"]).split("\0") if f]
     is_file = lambda name: name in files or len(name) > 1 and name.endswith("/") and any(f.startswith(name) for f in files)
@@ -1638,6 +1708,12 @@ def unlock(folder):
 HIDDEN = "Git ignores these files, so the run's worktree would lack them. Change the ignore rule or add them with `git add -f`, then run again.\n"
 
 
+def scratch_lock(effort):
+    """Serialize Ship with writers acquiring their own locks inside disposable Scratch."""
+    private = needs_folder(effort)
+    return Run(private.parent / ".locks" / private.name, None).lock()
+
+
 def open_run(effort):
     """The effort's run and its lock. The first time, cuts the run's branch into a worktree of its own."""
     root = git_root(effort)
@@ -1653,7 +1729,8 @@ def open_run(effort):
         git(root, "worktree", "add", "-q", "-f", "--detach", str(folder), "HEAD")
         worktrees.cache_clear()
     run = Run(copy / "autopilot", base_of(copy))
-    held = run.lock()
+    with scratch_lock(effort):
+        held = run.lock()
     unlock(folder)
     if not run.load():
         merges = git(root, "rev-list", "--merges", "--count", f"HEAD..refs/heads/{branch}", check=False).stdout.strip()
@@ -1669,6 +1746,10 @@ def open_run(effort):
         run.save({"branch": branch, "name": name, "active": None, "aside": {}, "built": {}, "notes": [], "base": start, "start": start, "end": None, "reviews": [], "retro": None, "rundown": {}})
         run.log(f"the run has its branch {branch} in {folder.as_posix()}")
     state = run.load()
+    # Starting the run accepts this Grant. A preview never records acceptance.
+    if state.get("grant") != grant_version():
+        state["grant"] = grant_version()
+        run.save(state)
     if not state.get("source"):  # a new run, or one from before runs kept it
         here = git(root, "branch", "--show-current")
         state["source"] = "" if here.startswith(f"autopilot/{name}/") else here
@@ -1796,7 +1877,8 @@ def clear_blockers(run, state, again=False):
     root = git_root(run.cwd)
     build, aside = survey(run.home.parent, read_tiers(run.cwd))
     suspects = [(i, one) for i in build + aside for one in i["suspects"]]
-    seen = hashlib.sha256(json.dumps([statuses(read_issues(run.home.parent)), state["taken"], run.git("log", "-1", "--format=%H", "--fixed-strings", f"--grep={USERS}")]).encode()).hexdigest()
+    if suspects:
+        seen = hashlib.sha256(json.dumps([statuses(read_issues(run.home.parent)), state["taken"], run.git("log", "-1", "--format=%H", "--fixed-strings", f"--grep={USERS}")]).encode()).hexdigest()
     before, doubts = state.get("doubts", {}), {}
     state["cleared"] = state.get("cleared", [])
     for i, one in suspects:
@@ -1844,11 +1926,13 @@ def source_of(effort, state):
     checkout, if that holds the last commit that the run took in."""
     root, name = git_root(effort), state.get("source")
     at = lambda branch: branch and git(root, "rev-parse", "-q", "--verify", f"refs/heads/{branch}^{{commit}}", check=False).stdout.strip()
-    if name and not at(name):
+    tip = at(name)  # asked once, because each Git call takes a while to start on Windows
+    if name and not tip:
         name = git(worktrees(root)[0], "branch", "--show-current", check=False).stdout.strip()
         if name.startswith(f"autopilot/{state['name']}/") or not state.get("taken") or not has(root, state["taken"], f"refs/heads/{name}"):
             return "", ""
-    return (name, at(name)) if name and at(name) else ("", "")
+        tip = at(name)
+    return (name, tip) if name and tip else ("", "")
 
 
 def has(folder, commit, rev):
@@ -1881,6 +1965,12 @@ def own_specs(effort, base):
     return [spec for spec, of in named.items() if of == path] or [spec for spec, of in named.items() if not of]
 
 
+@lru_cache(maxsize=None)
+def deletions(root, base, tip, folder):
+    """The commits between two others that deleted files of this folder. Both are commit ids, never branches, so the answer cannot change. A failure raises, so it is not kept."""
+    return git(root, "log", "--diff-filter=D", "--format=%h %s", f"{base}..{tip}", "--", folder).splitlines()
+
+
 def shipment(effort, state):
     """What proves that the effort shipped on the source branch, or "". No Issue is open there, and either a spec of the effort has turned to shipped since the run
     began, or a commit of the `ship` skill deleted the Issues. An effort may link a spec that shipped long ago, and a folder that is only gone proves nothing."""
@@ -1892,7 +1982,9 @@ def shipment(effort, state):
     if not all(status.startswith(("shipped", "superseded")) for status in now.values()):
         return ""
     proof = [f"its spec `{spec}` is shipped there" for spec, status in now.items() if status.startswith("shipped") and not status_at(root, base, spec).startswith("shipped")]
-    deleted = git(root, "log", "--diff-filter=D", "--format=%h %s", f"{base}..{tip}", "--", in_repo(effort / "issues"), check=False).stdout.splitlines()
+    deleted = []
+    with suppress(Fault):
+        deleted = deletions(root, base, tip, in_repo(effort / "issues"))
     proof += [f"commit {line.split(' ', 1)[0]} there, \"{line.split(' ', 1)[1]}\", took its Issues away" for line in deleted if line.split(" ", 1)[1].startswith("ship: ")]
     if not proof or any(status_at(root, tip, path) not in (*DONE, "wontfix") for path in issue_paths(effort, tip)):
         return ""
@@ -2428,21 +2520,36 @@ def choose(run, state):
     """Go to the run's branch and pick the next Issue: one with a reply first, then by number. Returns it, those set aside, and the number of the stop that is reached, if one is.
     The Issue is None at that stop, and when none can be built."""
     root = git_root(run.cwd)
-    if (here := run.git("branch", "--show-current")) != state["branch"]:
+    here, changes = branch_and_changes(root)
+    if here != state["branch"]:
         run.git("merge", "--abort", check=False)  # left by a script that was killed as it took up a reply
         if left := changed(root):
             raise Fault(f"{root.as_posix()} is on {here or 'no branch'} with changes that are not committed. Commit them there, then run again.\n" + bullets(left))
         run.git("switch", "-q", state["branch"])
+        changes = None  # the switch and its hooks can change the checkout
     end_half_merge(run, state)
     if state.get("triaging"):  # a killed run had begun to write these
         commit(root, state.pop("triaging"), TRIAGED, "--no-verify")
-    commit(root, changed(root), USERS)
+        changes = None
+    if changes is None or state.get("taking"):  # recovery can reset or commit a half-finished merge
+        changes = changed(root)
+    if changes:
+        private = {Path(name) for name in left_out(run.home.parent, "sources.json")}
+        if private.intersection((root / p).resolve() for p in changes):
+            raise Fault("Move the original private attachment outside the run worktree before resuming. The private copy is saved.")
+    commit(root, changes, USERS)
     if take_in(run, state):
         return choose(run, state)
     put_back_closed(run, state)
     if settle_triage(run, state) or settle_needs(run) or clear_blockers(run, state):
         return choose(run, state)
     build, aside = survey(run.home.parent, read_tiers(run.cwd))
+    marked_paths = [in_repo(i["path"]) for i in build + aside if i["answers"] and answers.marker(i["path"])]
+    commit(root, marked_paths, "Record which Issues the user answered")
+    if "forecast" not in state:
+        # A direct run can skip the starting chat. Freeze before selecting even the first Issue.
+        state["forecast"] = original_forecast(run.home.parent, state) or forecast(build, aside)
+        run.save(state)
     still_open = {i["num"] for i in build + aside}
     ready = [i for i in build if still_open.isdisjoint(i["after"])]
     if not ready and clear_blockers(run, state, again=True):
@@ -2481,12 +2588,19 @@ def watch(run, branch):
     return {"branch": branch, "turns": 0, "answers": 0, "in_turn": True, "denied": [], "notes": [], "refs": watched(*refs(run.cwd)), "gone": [], "approved": {kind: [] for kind in (*REMOVALS, AGREEMENT)}}
 
 
+def private_answers(issue):
+    return "".join(f"\n- Private answer: `{path.as_posix()}`" for path in dict.fromkeys(issue.get("answers", {}).values()))
+
+
 def new_record(run, state, issue):
     """An Issue's record, with its first prompt."""
     branch, spec = branch_of(state, issue), linked_specs(run, issue)
     a = {"num": issue["num"], "title": issue["title"], "issue": from_here(run, issue["path"]), "spec": spec, "model": issue["model"], "reasoning": issue["reasoning"], "passed": False, "question": "",
-         "stray": "", "kept": False, "left": [], "others": list(refs(run.cwd)[0]), "talks": [], "told": [], **watch(run, branch)}
-    return {**a, **lasting(issue["path"].stem, f"Build this Issue: `{a['issue']}`\n\n- Spec: {spec}\n- Your branch: `{branch}`\n- The run's branch: `{state['branch']}`" + new_notes(state, a))}
+         "desktop_actions": issue.get("desktop_actions", []), "stray": "", "kept": False, "left": [], "others": list(refs(run.cwd)[0]), "talks": [], "told": [], **watch(run, branch)}
+    private = private_answers(issue)
+    if private:
+        a["talks"].append(private)
+    return {**a, **lasting(issue["path"].stem, f"Build this Issue: `{a['issue']}`\n\n- Spec: {spec}\n- Your branch: `{branch}`\n- The run's branch: `{state['branch']}`" + private + new_notes(state, a))}
 
 
 def begin(run, state, issue):
@@ -2513,6 +2627,9 @@ def put_back(run, a, source):
 def go_back(run, state, issue):
     """Make a set-aside Issue the active one again, with the user's reply as its next prompt."""
     a, read = issue["entry"], []
+    if issue["desktop_actions"] and issue["desktop_actions"] != a.get("desktop_actions"):
+        a["desktop_actions"] = issue["desktop_actions"]
+        a.pop("desktop_reported", None)
     before = {AGREEMENT: [], **a["approved"]}  # a run from before this kind of approval lacks it
     if a["branch"] not in refs(run.cwd)[0]:
         run.git("branch", a["branch"], a["tip"])  # the user deleted it meanwhile
@@ -2534,7 +2651,11 @@ def go_back(run, state, issue):
     a["talks"].append(talk)
     news = new_notes(state, a)
     begins = "" if sessions_of(a) else a["task"] + "\n\n"  # an Issue that the end review reopened, and that this run did not build
-    give(a, begins + fill("reply.md", issue=a["issue"], talk=talk, merged=merged, approved=approved, agreements=", ".join(f"`{path}`" for path in a["approved"][AGREEMENT]) or "none", left=", ".join(f"`{path}`" for path in a["left"]) or "nothing") + news, talk, news.strip())
+    # The starting chat may have saved a new ceiling since this Issue stopped.
+    private = private_answers(issue)
+    if private and private not in a["talks"]:
+        a["talks"].append(private)
+    give(a, begins + fill("reply.md", issue=a["issue"], talk=talk, merged=merged, approved=approved, agreements=", ".join(f"`{path}`" for path in a["approved"][AGREEMENT]) or "none", left=", ".join(f"`{path}`" for path in a["left"]) or "nothing") + private + news, talk, private, news.strip())
     a.update(question="", ask="", kept=False, left=[], others=list(refs(run.cwd)[0]), answers=0, in_turn=True, denied=[], model=issue["model"], reasoning=issue["reasoning"])
     del state["aside"][a["stem"]]
     state["active"] = a
@@ -2611,6 +2732,31 @@ def settled_docs(effort):
     return [*(f":(top,glob){glob}{below}" for glob in globs for below in ("", "/**")), *(f":(top,literal){in_repo(p)}" for p in (*effort_specs(effort), effort / "interview-log.md", effort / "map.md"))]
 
 
+def issue_versions(root, names):
+    """Read the changed Issues, both sides in one Git call. A missing side of an addition or deletion reads as empty."""
+    def separately():
+        return {name: git(root, "show", name, check=False).stdout for name in names}
+
+    if not names or any("\n" in name for name in names):  # one revision:path per input line
+        return separately()
+    batch = subprocess.run(["git", "-C", str(root), "cat-file", "--batch"], input="\n".join(names).encode("utf-8"), capture_output=True)
+    if batch.returncode:
+        return separately()
+    stream, texts = BytesIO(batch.stdout), {}
+    for name in names:
+        header = stream.readline().split()
+        if header[-1:] == [b"missing"]:
+            texts[name] = ""
+            continue
+        if len(header) != 3 or header[1] != b"blob":
+            return separately()
+        data = stream.read(int(header[2]))  # count bytes before decoding and translating newlines as git() does
+        if stream.read(1) != b"\n":
+            return separately()
+        texts[name] = data.decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n")
+    return texts
+
+
 def changed_agreements(run, a, old, new):
     """What changed of the agreements between two commits, as {path from the Git root: what changed}, and those of the paths that the session's log does not show it writing.
     The user may have edited such a file by hand. The session's own Issue is one that it always writes, so there only an added line can count as the user's, by `typed`. The agreements are the settled docs, the effort's Decision tickets, and the criteria and
@@ -2618,11 +2764,13 @@ def changed_agreements(run, a, old, new):
     root, effort = git_root(run.cwd), run.home.parent
     issues, own = in_repo(effort / "issues"), in_repo(run.cwd / a["issue"]) if "issue" in a else ""
     found, users = {}, []
-    for path in git(root, "diff", "--name-only", "-z", "--no-renames", "--diff-filter=AMD", old, new, "--", f":(top,literal){issues}", *settled_docs(effort)).split("\0")[:-1]:
-        was, now = (git(root, "show", f"{rev}:{path}", check=False).stdout for rev in (old, new))
-        if not path.startswith(issues + "/") or field(head_of(was), "Type"):
+    paths = git(root, "diff", "--name-only", "-z", "--no-renames", "--diff-filter=AMD", old, new, "--", f":(top,literal){issues}", *settled_docs(effort)).split("\0")[:-1]
+    texts = issue_versions(root, [f"{rev}:{path}" for path in paths if path.startswith(issues + "/") for rev in (old, new)])
+    for path in paths:
+        if not path.startswith(issues + "/") or field(head_of(texts[f"{old}:{path}"]), "Type"):
             found[path] = git(root, "diff", "--no-renames", "-U0", old, new, "--", f":(literal){path}")
             continue
+        was, now = texts[f"{old}:{path}"], texts[f"{new}:{path}"]
         lost = [line for line in agreed_text(was) if line not in agreed_text(now)]
         starts = ("Constraints:", *(" ".join(box.split()) for _, box in boxes(now)))
         added = [line for line in agreed_text(now) if path == own and line not in agreed_text(was) and line.startswith(starts)]
@@ -2640,7 +2788,9 @@ def issue_agreements(run, state, a):
     found, unlogged = changed_agreements(run, a, old, a["branch"])
     for path in [p for p in unlogged if Path(p).stem in state["aside"]]:  # its question tells the user to edit it here
         del found[path]
-    criteria = "\n".join(line for line in agreed_text(run.git("show", f"{old}:./{a['issue']}", check=False).stdout) if not line.startswith("Constraints:"))
+    criteria = ""
+    if any(path != own for path in found):
+        criteria = "\n".join(line for line in agreed_text(run.git("show", f"{old}:./{a['issue']}", check=False).stdout) if not line.startswith("Constraints:"))
     is_new = lambda path: git(git_root(run.cwd), "cat-file", "-e", f"{old}:{path}", check=False).returncode
     named = lambda path: Path(path).name in criteria or is_new(path) and f"{Path(path).parent.name}/" in criteria
     asked = lambda path: path in a["approved"].get(AGREEMENT, []) or path != own and named(path) or any(path.startswith(ok) if ok.endswith("/") else path == ok for ok in a["approved"]["file"])
@@ -2733,6 +2883,8 @@ def judge(run, state):
         asks.append(LIMIT_REACHED.format(report=re.sub(rf"^[`* ]*{REPAIRS_LINE}.*$", "", said, flags=re.M).strip()))
     if a.get("reserved"):  # nor answer in the user's place
         asks.append(RESERVED.format(report=re.sub(rf"^[`* ]*{RESERVED_LINE}.*$", "", said, flags=re.M).strip()))
+    if not asks and a.get("desktop_actions") and not a.get("desktop_reported"):
+        asks.append("The Desktop check still needs you:\n" + bullets(a["desktop_actions"]))
     if asks:
         raise NeedsUser("\n\n".join(asks))
     faults = check(run, state)
@@ -2799,6 +2951,10 @@ def carry_on(run, state):
     if merge.returncode:
         run.git("merge", "--abort", check=False)
         raise Fault(f"{a['num']} passed, but {a['branch']} did not merge into {state['branch']}:\n{(merge.stderr + merge.stdout).strip()}")
+    # A resumed branch may have deleted its Issue. Mark a later reply only after it merges back.
+    issue = run.cwd / a["issue"]
+    if a["talks"] and issue.is_file() and answers.marker(issue):
+        commit(root, [in_repo(issue)], "Record which Issues the user answered")
     state["active"] = None
     state["built"][a["stem"]] = a  # the retro needs its sessions, and the end review may reopen it
     state["notes"] += a["notes"]
@@ -3294,7 +3450,35 @@ def show_aside(aside):
             print(textwrap.indent(why, "      "))
 
 
-def plan(path):
+def forecast(build, aside):
+    """Use the same dependency closure as selection. Stems distinguish Issues sharing a number."""
+    issues = sorted(build + aside, key=lambda i: (order(i["num"]), i["path"].stem))
+    original = [i["path"].stem for i in issues if i["reviewed"]]
+    other = {i["path"].stem: "Decision" if i["decision"] else i["status"] or "missing Status" for i in issues if not i["reviewed"]}
+    # A mixed Issue can start now. Its Desktop action still gates completion.
+    unaided = [i["path"].stem for i in build if not i.get("desktop_actions")]
+    return {"original": original, "total": len(original), "unaided": unaided, "other": other}
+
+
+def original_forecast(effort, state):
+    """The chat saves the first forecast beside pending readings until the run has its own state."""
+    if "forecast" in state:
+        return state["forecast"]
+    if worktrees(git_root(effort)):
+        with suppress(FileNotFoundError):
+            return json.loads((needs_folder(effort) / "forecast.json").read_text(encoding="utf-8"))
+
+
+def show_forecast(first, state, issues):
+    print(f"\nOriginal forecast if checks pass: {len(first['unaided'])}/{first['total']} unaided.")
+    print("Original Issues: " + (", ".join(first["original"]) or "none"))
+    print("Outside the original set: " + (", ".join(f"{name} ({why})" for name, why in first["other"].items()) or "none"))
+    current = {i["path"].stem for i in issues if i["reviewed"]} | set(state.get("built", {}))
+    if added := current.difference(first["original"]):
+        print("Added since forecast: " + ", ".join(sorted(added)))
+
+
+def plan(path, freeze=False):
     if not path:
         show_efforts()
         return 0
@@ -3315,10 +3499,15 @@ def plan(path):
             return 0
     judged = {}
     state = saved(copy)
+    if state.get("grant") == grant_version():
+        print("Grant already accepted for this run.")
+    if freeze and (untriaged or unread(copy, stale)[0]):
+        raise Fault("Finish triage and the needs review before freezing the forecast. See `plan` for the Issues.")
     if request := state.get("request"):
         print("\n" + (f"Your answer to the run's request {request['id']} is stored, and the next `run` takes it up." if replies(copy, {"ask": request["id"]}) else waits_on_request(copy).strip() + " Until then it starts no Issue.")
               + " The new commits on its source branch are not counted here.")
     known = {(stem, text) for stem, kept in state.get("doubts", {}).items() for text in kept} | {(one["stem"], one["text"]) for one in state.get("cleared", []) if one["commit"]}  # one that the user put back is kept
+    before = len(build)
     if due := [(i, one) for i in build + aside for one in i["suspects"] if (i["path"].stem, one["text"]) not in known]:
         with tempfile.TemporaryDirectory(prefix="autopilot-plan-") as home:
             try:
@@ -3326,7 +3515,14 @@ def plan(path):
             except (Fault, OSError) as fault:
                 print(f"\nThe dependencies that may be obsolete could not be checked, so each of them stands: {str(fault).splitlines()[0]}")
         build, aside = survey(copy, read_tiers(base_of(copy)), judged, stale)
+    first = original_forecast(copy, state)
+    if freeze and not first:
+        first = forecast(build, aside)
+        put(needs_folder(copy) / "forecast.json", json.dumps(first).encode("utf-8"))
+    if first:
+        show_forecast(first, state, build + aside)
     if cleared := [{**one, "text": text} for (_, text), one in judged.items() if one["cleared"]]:
+        print(f"Reachable before clearance: {before}. Additional Issues: {len(build) - before}.")
         print(f"\nWould clear on the run's branch, as it has proof: {len(cleared)}")
         for one in cleared:
             print(textwrap.indent(cleared_text(one), "  "))
@@ -3334,6 +3530,9 @@ def plan(path):
     print(f"\nWould build, one at a time: {len(build) or 'nothing'}")
     for i in build:
         print(f"  {i['num']}  {i['title']} ({i['model']}, {i['reasoning']})")
+        if i["desktop_actions"]:
+            print("    Independent work only. The Desktop check needs you:")
+            print(textwrap.indent(bullets(i["desktop_actions"]), "    "))
     print(f"\nWould set aside: {len(aside) or 'nothing'}")
     show_aside(aside)
     show_readings(sorted(build + aside, key=lambda i: order(i["num"])))
@@ -3349,8 +3548,8 @@ def plan(path):
     return 0
 
 
-def before_a_run(path, work):
-    """Have one session do something on an effort's Issues while no run is at work, then show the plan. Changes no Issue. `work` returns what to say when no session was needed."""
+def before_a_run(path, work=None, *, freeze=False):
+    """Review Issues or freeze the forecast while no run is active. Neither changes an Issue."""
     effort = pick(path)
     if not effort:
         return 1
@@ -3358,9 +3557,13 @@ def before_a_run(path, work):
     if not worktrees(git_root(copy)):
         raise Fault(f"{shown(effort)} is not in a Git repo, and a run needs branches.")
     run = Attended(needs_folder(copy), base_of(copy))
-    with run.lock():
+    with scratch_lock(copy):
+        held = run.lock()
+    with held:
         at_work = has_run(copy) and Run(copy / "autopilot", base_of(copy)).lock()  # a run does this itself, so neither starts beside the other
         try:
+            if freeze:
+                return plan(path, freeze=True)
             if said := work(run, copy):
                 print(said)
         finally:
@@ -3376,7 +3579,7 @@ def triage_effort(run, copy):
         raise Fault(HIDDEN + "\n".join(f"- {path}" for path in hidden))
     if may_need_triage(copy):
         with snapshot(copy) as folder:
-            if due := due_for_triage(folder, in_copy(copy, folder), decisions(copy), left_out(copy, LEFT_OUT))[0]:
+            if due := due_for_triage(folder, copy, decisions(copy), left_out(copy, LEFT_OUT))[0]:
                 return review_issues(run, copy, due, folder)
     return "No session was needed: no Issue in this copy waits for triage, and nothing new bears on an open question."
 
@@ -3386,6 +3589,95 @@ def read_effort(run, copy):
     if new := unread(copy)[0]:
         return read_needs(run, copy, new)
     return "No session was needed: each open build Issue that is ready says what it needs from you, or was read before."
+
+
+def spend(args):
+    from decimal import Decimal, DecimalException
+    data = json.loads(typed_words(), parse_float=Decimal, parse_int=Decimal)
+    if not isinstance(data, dict):
+        raise Fault("Supply one spending request.")
+    path = Path(args.ticket).resolve()
+    effort = path.parents[1]
+    try:
+        with scratch_lock(effort):
+            code, result = spending.apply(needs_folder(effort), read_issue(path), args.attended, args.action, data, put)
+    except (needs.Refused, DecimalException) as error:
+        code, result = 3, {"hold": str(error)}
+    print(json.dumps(result))
+    return code
+
+
+def attended(paths, save):
+    """The attended builder selects by spec and marks just its own integration checkout."""
+    issues = [read_issue(Path(path).resolve()) for path in paths]
+    efforts = {i["path"].parents[1] for i in issues}
+    if len(efforts) != 1 or any(not i["reviewed"] for i in issues):
+        raise Fault("Select open ready build Issues in one Effort.")
+    effort = efforts.pop()
+    home = needs_folder(effort) / "attended"
+    if save:
+        with scratch_lock(effort):
+            print(answers.save(home, issues, answers.parse(typed_words()), put, attended=True))
+    private = answers.records(home)
+    for i in issues:
+        early, desktop = answers.split_requests(i)
+        for action in desktop:
+            print(f"{i['path'].stem} Desktop check before completion: {action}")
+        met = dict(answers.available(home, private, early))
+        prefix = i["path"].stem + ":reply:"
+        later = {k: answers.record_path(home, v) for k, v in private.items() if k.startswith(prefix)}
+        for key, path in later.items():
+            if path:
+                print(f"{key} Private answer: {path.as_posix()}")
+        if save and (met or any(later.values())) and answers.marker(i["path"]):
+            print(f"Marked {i['path'].name}")
+        for key, (ask, _) in early.items():
+            if key in met:
+                print(f"{key} Private answer: {met[key].as_posix()}")
+            else:
+                status = answers.waiting(answers.matching(private, key, ask))
+                print(f"{key} {status}: {ask}")
+    return 0
+
+
+def cleanup(path):
+    """Ship owns this Effort's private metadata and the ignored state on its run worktree."""
+    effort = Path(path).resolve()
+    root = git_root(effort)
+    if effort.parent.name != ".scratch" or not effort.is_dir() or not worktrees(root):
+        raise Fault("Name one Effort folder under .scratch in this repository.")
+    common = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")).resolve()
+    with scratch_lock(effort):
+        return remove_private(effort, root, common)
+
+
+def remove_private(effort, root, common):
+    private = needs_folder(effort)
+    tree = run_folder(effort)
+    home = tree / effort.relative_to(root) / "autopilot"
+    targets = []
+    if private.exists():
+        if private.resolve() != common / "autopilot" / run_name(effort):
+            raise Fault("Private Scratch points elsewhere.")
+        targets.append(private)
+    if home.exists():
+        if (tree not in worktrees(root) or home.resolve() != home or not has_run(home.parent)
+                or saved(home.parent).get("name") != run_name(effort) or git(tree, "ls-files", "--", in_repo(home))):
+            raise Fault("Cannot verify ownership of the run worktree's Scratch.")
+        targets.append(home)
+    for target in targets:
+        Run(target, None).lock().close()
+    for target in targets:
+        shutil.rmtree(target)
+    print(f"Removed private run Scratch for {effort.name}.")
+    return 0
+
+
+def answer_early(run, copy):
+    issues = with_triage(copy, read_issues(copy))
+    add_readings(copy, issues)
+    with scratch_lock(copy):
+        return answers.save(run.home, issues, answers.parse(typed_words()), put)
 
 
 def correct(path, num):
@@ -3407,7 +3699,8 @@ def correct(path, num):
         items = needs.as_corrected(sys.stdin.buffer.read().decode("utf-8-sig"))
     except (needs.Refused, UnicodeDecodeError) as refused:
         raise Fault(str(refused))
-    put_reading(copy, issue, items, corrected=True)
+    with scratch_lock(copy):
+        put_reading(copy, issue, items, corrected=True)
     print(f"Stored. The run writes it into {issue['num']} on its own branch before it picks the next Issue:\n\n" + needs.listing([(f"{issue['num']} {issue['title']}", items)]))
     return 0
 
@@ -3445,7 +3738,10 @@ def run_effort(effort, once=False):
                 if not request or state["paused"] != request["text"] or not replies(run.home.parent, {"ask": request["id"]}):
                     raise
             try:
-                held = run.lock()
+                with scratch_lock(effort):
+                    if not has_run(run.home.parent):
+                        raise Fault("This run's Scratch was removed.")
+                    held = run.lock()
             except Active:
                 break
     except SourceStop as stop:
@@ -3650,6 +3946,8 @@ def status(path):
     if said := triaged_by_run(state, read_issues(copy)):
         print("\nTriaged:\n" + textwrap.indent(said, "  "))
     build, aside = ([], []) if shipped else survey(copy, read_tiers(base_of(copy)))
+    if not shipped and (first := original_forecast(copy, state)):
+        show_forecast(first, state, build + aside)
     if replied := [f"{i['num']} {i['title']}" for i in build if i["entry"]]:
         print(f"Replied to, and next to resume: {', '.join(replied)}")
     print(f"\nSet aside: {len(aside) or 'nothing'}")
@@ -3714,7 +4012,10 @@ def reply_run(path, ident):
     words, request = typed_words(), saved(copy).get("request")
     if not request or request["id"] != ident:
         raise Fault(f"No request {ident} is outstanding, so nothing was passed on." + (waits_on_request(copy) or " The run waits for no answer of its own."))
-    put(copy / f"autopilot/replies/{ident}-{time.time_ns()}.txt", words.encode("utf-8"))
+    with scratch_lock(copy):
+        if (saved(copy).get("request") or {}).get("id") != ident:
+            raise Fault("This request is no longer outstanding.")
+        put(copy / f"autopilot/replies/{ident}-{time.time_ns()}.txt", words.encode("utf-8"))
     try:
         return run_effort(pick(path))
     except Active:
@@ -3735,14 +4036,17 @@ def reply(path, num):
     if not asked and any(stem == num or re.fullmatch(r"\d+(?:_\d+)?", num) and order(re.match(r"\d+(?:_\d+)?", stem)[0]) == order(num) for stem in saved(copy).get("doubts", {})):
         raise Fault(f"{num} waits on a dependency, not on a reply. Take it out of `Blocked by` in the Issue under {(copy / 'issues').as_posix()} once it may go, then run again.")
     if not asked and (open_ones := [i for i in read_issues(copy) if i["questions"] and i["status"] == short_review.OPEN and (i["path"].stem == num or re.fullmatch(r"\d+(?:_\d+)?", num) and order(i["num"]) == order(num))]):
-        raise Fault(f"{num} is {short_review.OPEN}, so no session waits for a reply. Write the answer under `## Comments` in {open_ones[0]['path'].as_posix()} once no run is active, then run again.{waits_on_request(copy)}")
+        raise Fault(f"{num} is {short_review.OPEN}, so no session waits for a reply. Use `answer` with `{open_ones[0]['path'].stem}:triage` once no run is active.{waits_on_request(copy)}")
     if not asked:
         raise Fault(f"{num} is not set aside with a question. Waiting for a reply: " + (", ".join(f"{a['num']} {a['title']}" for a in waiting) or "none") + "." + waits_on_request(copy))
     a = asked[0]
     done = lambda: any(i["done"] for i in read_issues(copy) if i["path"].stem == a["stem"])
     if done():
         raise Fault(f"{a['num']} {a['title']} is closed already, so nothing was passed on.")
-    put(copy / f"autopilot/replies/{a['ask']}-{time.time_ns()}.txt", words.encode("utf-8"))
+    with scratch_lock(copy):
+        if saved(copy).get("aside", {}).get(a["stem"], {}).get("ask") != a["ask"]:
+            raise Fault("This question is no longer outstanding.")
+        put(copy / f"autopilot/replies/{a['ask']}-{time.time_ns()}.txt", words.encode("utf-8"))
     try:
         code = run_effort(pick(path))
     except Active:
@@ -3762,6 +4066,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("plan").add_argument("effort", nargs="?")
+    sub.add_parser("forecast").add_argument("effort")
     build = sub.add_parser("run")
     build.add_argument("effort")
     build.add_argument("--once", action="store_true", help="stop after one Issue")
@@ -3772,6 +4077,17 @@ def main():
     answer.add_argument("words", choices=["-"], help="read the user's words from standard input")
     sub.add_parser("triage").add_argument("effort")
     sub.add_parser("needs").add_argument("effort")
+    cost = sub.add_parser("spend")
+    cost.add_argument("ticket")
+    cost.add_argument("action", choices=["balance", "reserve", "settle"])
+    cost.add_argument("--attended", action="store_true")
+    selected = sub.add_parser("attended")
+    selected.add_argument("tickets", nargs="+")
+    selected.add_argument("--save", action="store_true")
+    sub.add_parser("cleanup").add_argument("effort")
+    early = sub.add_parser("answer")
+    early.add_argument("effort")
+    early.add_argument("words", choices=["-"], help="read checked answers as JSON from standard input")
     corrected = sub.add_parser("correct")
     corrected.add_argument("effort")
     corrected.add_argument("num", metavar="NN", help="the Issue's number, or its file's name when two share one")
@@ -3783,13 +4099,23 @@ def main():
     stop.add_argument("num", metavar="NN", help="the number of the last Issue to build")
     args = p.parse_args()
     try:
+        if args.cmd == "cleanup":
+            return cleanup(args.effort)
+        if args.cmd == "spend":
+            return spend(args)
+        if args.cmd == "attended":
+            return attended(args.tickets, args.save)
         check_tracker(Path.cwd())
         if args.cmd == "plan":
             return plan(args.effort)
+        if args.cmd == "forecast":
+            return before_a_run(args.effort, freeze=True)
         if args.cmd == "needs":
             return before_a_run(args.effort, read_effort)
         if args.cmd == "triage":
             return before_a_run(args.effort, triage_effort)
+        if args.cmd == "answer":
+            return before_a_run(args.effort, answer_early)
         if args.cmd == "correct":
             return correct(args.effort, args.num)
         if args.cmd == "reply":
@@ -3804,7 +4130,7 @@ def main():
             return stop_after(args.effort, args.num)
         effort = pick(args.effort)
         return run_effort(effort, args.once) if effort else 1
-    except Fault as fault:
+    except (Fault, needs.Refused, ValueError, OSError, TypeError) as fault:
         if str(fault):
             print(fault, file=sys.stderr)
         return 1

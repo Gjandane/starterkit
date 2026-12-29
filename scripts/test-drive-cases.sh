@@ -6,7 +6,7 @@
 # text other than the text on disk. Codex cases also go one at a time and find
 # no CLI. Exit 1 on any failure.
 # Usage: scripts/test-drive-cases.sh
-# Covers: scripts/drive-cases.sh
+# Covers: scripts/drive-cases.sh scripts/drive-skill.sh scripts/drive-codex.sh
 set -uo pipefail
 unset $(git rev-parse --local-env-vars)
 HERE="$(cd "$(dirname "$0")" && pwd)"; BASE="$(mktemp -d)"; trap 'rm -rf "$BASE"' EXIT
@@ -19,6 +19,10 @@ while [ $# -gt 0 ]; do case "$1" in --plugin-dir) copy="$2" ;; -p) prompt="$2" ;
 err=false
 case "$prompt" in *STALE*) echo old >>"$copy/skills/engineering/ship/SKILL.md" ;; *BROKEN*) err=true ;; esac
 echo '{"type":"system","subtype":"init","session_id":"s-1"}'
+case "$prompt" in
+  WARN) echo '{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","unifiedWindows":{"seven_day":{"utilization":0.99}}}}' ;;
+  LIMIT) echo '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}'; err=true ;;
+esac
 echo '{"type":"assistant","message":{"content":[{"type":"text","text":"working"},{"type":"tool_use","name":"Bash","input":{"command":"ls"}}]}}'
 echo '{"type":"assistant","message":{"content":[{"type":"text","text":"final words: '"$(cat extra.txt 2>/dev/null)"'"}]}}'
 echo '{"type":"result","is_error":'$err',"subtype":"x","session_id":"s-1"}'
@@ -35,6 +39,7 @@ prompt="${!#}"; code=0; end='{"type":"turn.completed","usage":{}}'
 case "$prompt" in
   *STALE*) echo old >>"$(cat "$CODEX_HOME/copy")/skills/engineering/ship/SKILL.md" ;;
   *BROKEN*) code=1; end='{"type":"turn.failed","error":{"message":"model refused"}}' ;;
+  LIMIT) code=1; end='{"type":"turn.failed","error":{"message":"You have hit your usage limit"}}' ;;
 esac
 echo '{"type":"thread.started","thread_id":"t-1"}'
 echo '{"type":"item.completed","item":{"id":"i1","type":"agent_message","text":"working"}}'
@@ -60,6 +65,19 @@ stale  | effort | STALE
 broken | effort | BROKEN
 EOF
 run() { bash "$HERE/drive-cases.sh" "$BASE/cases" "$@" 2>&1; }
+
+quota() {
+  local dir="$BASE/$1-$2"
+  printf 'first | effort | %s\nnext | effort | normal\n' "$2" >"$BASE/quota"
+  HARNESS="$1" JOBS=1 bash "$HERE/drive-cases.sh" "$BASE/quota" "$dir" >"$dir.log" 2>&1
+  [ $? = 1 ] && [ -s "$dir/first.out" ] && [ ! -e "$dir/shop-2.live" ] && grep -q "next.*quota" "$dir.log" \
+    || fail quota "$1 $2 scheduled another fixture or lost the first result: $(cat "$dir.log")"
+}
+quota claude WARN
+if [ "${1:-}" = warning ]; then [ "$FAILS" = 0 ]; exit $?; fi
+quota claude LIMIT
+quota codex LIMIT
+if [ "${1:-}" = quota ]; then [ "$FAILS" = 0 ]; exit $?; fi
 
 FAIL_FAST=1 run "$BASE/early" noseed broken >"$BASE/early.txt"
 [ $? = 1 ] && [ ! -e "$BASE/early/shop-2.live" ] || fail early "started a case after bad seed"

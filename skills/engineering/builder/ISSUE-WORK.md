@@ -13,6 +13,8 @@ Return to the caller's next step. A delegated implementer reports a blocked bran
 
 ## Verify
 
+For browser or Desktop steps follow [Playwright and Desktop](PLAYWRIGHT.md) before the run and at Verify. Judge the checks themselves even when an older `Where` label says desktop. Apply the [installation rule](PLAYWRIGHT.md#installation) before any install in any Effort.
+
 When Verify needs permission to send project data, name the recipient and the data in the first request. For example, ask whether both reviews may send logs and code to Anthropic, with the report included only for the assisted review. Wait for authorization covering those inputs before sending them.
 
 For any Issue Verify failure, including a regression in an extra case outside the listed steps, follow [Repairs](REPAIRS.md) before replaying or fixing it. An unresolved regression keeps the Issue open and blocks merge even when every listed step passes.

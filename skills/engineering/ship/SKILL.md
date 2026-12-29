@@ -133,6 +133,8 @@ These are the only Context doc writes (the Issues are tracker writes). ADRs and 
 
 Before deleting anything, stage only the approved handoff files by path. For every remaining build, run `python <wayfinder folder>/check_links.py --without <shipping effort path> <sibling log and linked Markdown evidence paths>` with the [link checker](../wayfinder/check_links.py). Stop on failure. This checks the staged handoffs as if the shipping folder were gone. With no remaining builds skip this check.
 
+For an Effort in Git, run `python <script> cleanup <shipping effort path>` with [autopilot.py](../autopilot-builder/scripts/autopilot.py) by absolute path before removing the folder. This clears both builders' private answers and the run worktree's ignored state. Stop on failure. Private Scratch cannot be restored by reverting the commit.
+
 Exclude the paths step 5 keeps (a kept map or local file, and the files that surviving entries link to) before removing tracked and untracked files in the effort folder, including its ignored `rundown.md` and `evidence/` folder. With no retained paths there, remove the whole folder. When step 5 closes a map in another folder, delete that map too, tracked or not.
 
 ### 8. Commit

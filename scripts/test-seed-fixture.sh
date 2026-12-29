@@ -30,6 +30,17 @@ seed() { # variant: seeds $BASE/<variant>, output in $BASE/<variant>.out
   bash "$SEED" "$1" "$BASE/$1" >"$BASE/$1.out" 2>&1 || fail "$1" "seeding exited non-zero: $(cat "$BASE/$1.out")"
 }
 
+git init -qb main "$BASE/prior" || exit 1
+git -C "$BASE/prior" -c user.name=Test -c user.email=test@example.invalid commit -qm seed --allow-empty || exit 1
+git -C "$BASE/prior" switch -qc build/old || exit 1
+git -C "$BASE/prior" tag previous || exit 1
+copy="$BASE/fresh replay"
+bash "$SEED" --from "$BASE/prior" main "$copy" >"$BASE/replay.out" 2>&1 || { cat "$BASE/replay.out"; exit 1; }
+[ "$(git -C "$copy" for-each-ref --format='%(refname)')" = refs/heads/main ] || fail replay "inherited refs from the previous build"
+[ "$(git -C "$copy" rev-parse HEAD)" = "$(git -C "$BASE/prior" rev-parse main)" ] || fail replay "wrong starting commit"
+[ -z "$(git -C "$copy" remote)" ] || fail replay "fixture still linked to previous run"
+if [ "${1:-}" = replay ]; then [ "$FAILS" = 0 ]; exit $?; fi
+
 for v in single multi shipped index-only effort base-failure daily-report recurrence; do
   seed "$v"; d="$BASE/$v"
   out="$(cat "$BASE/$v.out")"

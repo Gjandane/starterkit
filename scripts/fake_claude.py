@@ -281,7 +281,8 @@ if "files" in json.loads(option("--json-schema") or "{}").get("properties", {}):
     changing = re.findall(r"[\w./-]+\.md", words) if words.startswith(("Yes", "I did not")) else []
     if words == "Yes." and "change it to" in prompt:
         changing = [re.search(r"`([^`]+/issues/[^`]+\.md)`", prompt)[1]]
-    end(data={"reason": words, "agreements": changing, **{kinds: [name for kind, name in named if kind == one] for one, kinds in (("file", "files"), ("branch", "branches"), ("commit", "commits"))}})
+    result = words if words == "Claude Desktop reports /demo." else ""
+    end(data={"reason": words, "agreements": changing, "desktop_result": result, **{kinds: [name for kind, name in named if kind == one] for one, kinds in (("file", "files"), ("branch", "branches"), ("commit", "commits"))}})
 if "dependencies" in json.loads(option("--json-schema") or "{}").get("properties", {}):
     # What it says of each suspect dependency stands in proofs.json, by words that the dependency holds. Without a word on it there, nothing proves it.
     known = json.loads(read(calls.with_name("proofs.json"))) if calls.with_name("proofs.json").exists() else {}

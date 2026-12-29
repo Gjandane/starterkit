@@ -3,7 +3,7 @@ a `Needs you` field, check a model's findings on them and write the field once.
 
   python needs.py missing <issue.md>...                 print those that a model has to read: open, ready-for-agent build Issues without the field
   python needs.py save <findings.json> <issue.md>...    check the findings and write the field of each of these Issues that lacks it
-  python needs.py show <issue.md>...                    print the needs, doubts and dropped requests that a model read
+  python needs.py show <issue.md>...                    print authored requests and model readings for the attended brief
   python needs.py correct <issue.md> <file>             put the field in the file, as the user corrected it, in place of what a model read
 
 NEEDS-YOU.md defines the field, and NEEDS-REVIEW.md says what a model returns and how it is saved. The Autopilot imports this file.
@@ -77,6 +77,11 @@ def prerequisite(head):
 
 def steps_for_user(text):
     """What the Verify steps marked `(needs you: ...)` ask. A marker quoted as code is not one."""
+    return [ask for _, ask in marked_steps(text)]
+
+
+def marked_steps(text):
+    """Keep each short request alongside the Verify step that explains it."""
     # An Issue that was triaged can have a second list of steps, in its agent brief.
     verify = "\n\n".join(re.findall(r"^(?:\*\*Verify(?::\*\*|\*\*:)|## Verify)(.*?)(?=^## |\Z)", text, re.M | re.S))
     asks = []
@@ -89,7 +94,7 @@ def steps_for_user(text):
             while depth and end < len(plain):
                 depth += {"(": 1, ")": -1}.get(plain[end], 0)
                 end += 1
-            asks.append(line[m.end():end - (not depth)].strip())
+            asks.append((line, line[m.end():end - (not depth)].strip()))
     return asks
 
 
@@ -124,6 +129,31 @@ def find_field(text):
             break
         end = at - (len(line) - len(line.rstrip("\r\n")))
     return m.start(), end, m[1].strip(), items
+
+
+NONE = re.compile(r"(?:none|nothing|no|n/?a|-+)[\s.]*(?:\([^()]*\)[\s.]*)?", re.I)
+ITEM = re.compile(r"[ \t]*(?:[-*+]|\d+[.)])[ \t]+")
+FIELD = re.compile(r"[ \t]*(?:[-*+][ \t]+)?(?:\*\*[^*\n]+(?::\*\*|\*\*[ \t]*:)|(?:Status|Type|Blocked by|Model tier|Where|Scratch|Spec|Follow-up of|Prerequisite)[ \t]*:)|#", re.I)
+
+
+def asks_of(text, end, first):
+    """What a person wrote in a `Needs you` field in a form of their own, as (one text for each thing asked, where it ends): the paragraph, and a list below it with or without blank lines."""
+    asks, at, pos, gap = [first] if first else [], end, end, False
+    for n, line in enumerate(text[end:len(head_of(text))].splitlines(keepends=True)):
+        pos += len(line)
+        if not line.strip():
+            gap = n > 0  # the first is the end of the field's own line
+            continue
+        item = ITEM.match(line)
+        if FIELD.match(line) or gap and not item and line[0] not in " \t":
+            break
+        if item or not asks:
+            asks.append(line[item.end() if item else 0:])
+        else:
+            asks[-1] += " " + line
+        at, gap = pos, False
+    asks = [flat(one) for one in asks]
+    return (asks[1:] if len(asks) > 1 and asks[0].endswith(":") else asks), at
 
 
 def model_read(text):
@@ -279,9 +309,29 @@ def title(path, text):
 
 # --- commands -----------------------------------------------------------------
 
-def show(paths):
-    if said := listing([(title(path, text), items) for path in paths if (items := model_read(text := read(path))) is not None]):
-        print(said)
+def show(paths, *, launch=False):
+    authored, readings = [], []
+    for path in paths:
+        text = read(path)
+        name = title(path, text)
+        if (items := model_read(text)) is not None:
+            readings.append((name, items))
+            continue  # the reading already accounts for Verify pointers, including dropped requests
+        found = find_field(text)
+        requests = found[3] if found else []
+        if found and not requests and not NONE.fullmatch(found[2]):
+            asks, _ = asks_of(text, found[1], found[2])
+            requests = [f"- {ask}" for ask in asks]
+        requests += [f"- Verify: {ask}" for ask in steps_for_user(text)]
+        if requests:
+            authored.append((name, requests))
+    if authored:
+        print("Requested by the Issues:\n" + listing(authored))
+    if readings:
+        print("Read by a model:\n" + listing(readings))
+    if launch and (authored or any(standing(items) for _, items in readings)):
+        print("In Claude Code, use the background wake-up in Needs review step 4. End this turn with the build brief. Launch on the next turn.\n"
+              f"Send the user the unaided count out of {len(paths)}, what each answer unlocks and the questions for now before any implementer call.")
 
 
 def save(file, paths):
@@ -310,7 +360,7 @@ def main(args):
             if reviewed(text := read(Path(name))) and find_field(text) is None:
                 print(name)
     elif command == "show" and rest:
-        show([*map(Path, rest)])
+        show([*map(Path, rest)], launch=True)
     elif command == "save" and len(rest) > 1:
         save(rest[0], [*map(Path, rest[1:])])
     elif command == "correct" and len(rest) == 2:
