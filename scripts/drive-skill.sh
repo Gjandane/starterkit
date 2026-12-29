@@ -34,6 +34,7 @@
 # diagnosing-bugs in 1 of 2), so a driven case tests what a loaded skill does;
 # whether a description triggers its skill stays unproven.
 set -uo pipefail
+export PYTHONUTF8=1 PYTHONIOENCODING=utf-8
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
@@ -114,7 +115,7 @@ TYPED="${PROMPT//$'\r'/}"; printf 'prompt: %s\n' "${TYPED//$'\n'/ }"
 import json, sys
 code, kept = 0, None
 review = sys.argv[3] == "1"
-initialized = False
+initialized = completed = False
 for line in sys.stdin:
     try:
         ev = json.loads(line)
@@ -131,13 +132,19 @@ for line in sys.stdin:
         with open(sys.argv[1] + kept, "w", encoding="utf-8") as f:
             f.write(sys.argv[2])
     if ev.get("type") == "assistant" and not ev.get("parent_tool_use_id"):
-        for c in ev.get("message", {}).get("content", []):
+        message = ev.get("message")
+        if not isinstance(message, dict):
+            continue
+        for c in message.get("content") or []:
+            if not isinstance(c, dict):
+                continue
             if c.get("type") == "text":
                 print(c["text"], flush=True)
             elif c.get("type") == "tool_use":
                 arg = json.dumps(c.get("input", {}))[:160]
                 print("> " + c.get("name", "?") + " " + arg, flush=True)
     elif ev.get("type") == "result":
+        completed = True
         for d in ev.get("permission_denials") or []:
             print("DENIED " + d.get("tool_name", "?"), flush=True)
         if ev.get("is_error"):
@@ -146,6 +153,8 @@ for line in sys.stdin:
         print("session: " + str(ev.get("session_id")), flush=True)
 if review and not initialized:
     sys.exit("FAIL review inventory: missing startup record")
+if not completed:
+    sys.exit("FAIL missing final result")
 sys.exit(code)
 ' "$WORK/.drive/copy-" "$COPY" "${READ_ONLY_REVIEW:-0}"
 STATUS=$?

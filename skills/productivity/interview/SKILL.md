@@ -5,7 +5,11 @@ description: Interview the user relentlessly about a plan, decision, or idea. Us
 
 Inside a repo, start with the Orient step unless the invoking skill says to skip it: read [ORIENT.md](./ORIENT.md) and follow it before round 1. An exception in the invoking skill changes only the part it names.
 
-When resuming a Feature group, open the reply with `Resuming <active group>. Next available group: <name or none>.` Then ask the saved pending round. The user may answer it or switch to the named group.
+On every start and resume of a logged interview, read the project root `CONSTRAINTS.md` and follow [Project rules](PROJECT-RULES.md) before recommendations. Apply it immediately to each possible or confirmed limit, conflict and pending save, independently of Context docs. Respect chat-only and no-write exceptions.
+
+In a logged interview, follow [Interactive trials](../TRIALS.md) before questions when an experience is unclear, trying an interaction could change the choice or an interactive trial exists. Check new feedback first on every turn and resume, including revisions, switches and skips. Preserve caller restrictions, including chat-only use.
+
+When resuming a Feature group, open the reply with `Resuming <active group>. Next available group: <name or none>.` Ask the [saved round](INTERVIEW-LOG.md#resuming) from that group's log. The user may answer it or switch to the named group.
 
 Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
 
@@ -35,9 +39,9 @@ b) **<headline>**: <short plain explanation>
 ➡️ b. <one-line reason>
 ```
 
-The ➡️ line names the letter you recommend. Separate questions with `---`.
+Keep each idea’s exact number and name inside its lettered choice and on its visual. The ➡️ line names the letter you recommend. Separate questions with `---`.
 
-A simple choice, such as a wording, stays plain text. Read [VISUALS.md](./VISUALS.md) and add a visual before you send a question when its choices differ in a way that is hard to picture from words, such as the order of steps, a structure or a layout. Read it also whenever the user asks for a visual, at any time and for any question, and before you use clickable choices.
+A simple choice, such as a wording, stays plain text. Keep ordinary question visuals disposable. Outside interactive trials, read [VISUALS.md](./VISUALS.md) and add a visual before you send a question when its choices differ in a way that is hard to picture from words, such as the order of steps, a structure or a layout. Read it also whenever the user asks for a visual, at any time and for any question, and before you use clickable choices.
 
 A measurement, or a verdict on something the user saw or tried, is an open question: the title and context lines alone, with no choices and no suggested value. The decision that depends on it waits for the answer, then gets its own question.
 
@@ -53,7 +57,7 @@ When a decision rests on something about the project you are unsure of, take one
 
 Let the wording show how sure you are. A guess says "might" or "may". "Traditionally" is only for the standard way of doing something. State a plain fact only from the project's docs, a source you read in this session or finished research. A recommendation rests on its reason and needs no test to prove it better.
 
-When a decision needs a quick throwaway to judge, suggest `/prototype`.
+Outside interactive trials, suggest `prototype` when a quick throwaway would settle a decision.
 
 A question that needs a decision another Feature group has not settled is a **waiting question**. Record it, name the group it waits on and go on with the rest of the frontier. For a multi-session decision or a linked Decision ticket, follow the log's [Wayfinder offer](INTERVIEW-LOG.md#wayfinder-offer).
 
@@ -63,11 +67,11 @@ Keep an Interview log unless the invoking skill says to write none. It holds the
 
 ## Docs as you go
 
-Skip this section when the invoking skill says to write no Context docs. Otherwise, load the `domain-modeling` skill. When an answer settles a decision that is hard to reverse, surprising without context and a real trade-off, write the ADR right then. When an answer resolves a term, add it to the glossary right then.
+Skip this section when the invoking skill says to write no Context docs. Otherwise, load the `domain-modeling` skill. When an answer settles a decision that is hard to reverse, surprising without context and a real trade-off, write the ADR right then. When an answer resolves a term, show the exact glossary change and apply it only after separate approval.
 
 ## Done
 
-When no questions remain, summarize the settled choices and ask for final confirmation in a separate round, as its only question at any pace: a) confirm, b) correct something. A "yes to all" on the last design questions settles only those questions. Include any decision to skip the spec and build in the summary. With a log, [save the confirmation question](INTERVIEW-LOG.md#saving) before asking. Stop for the reply, including when another skill called this interview.
+When no questions remain, summarize the settled choices and ask for final confirmation in a separate round, as its only question at any pace: a) confirm, b) correct something. A "yes to all" on the last design questions settles only those questions. Include any decision to skip the spec and build in the summary. With a log, [save the confirmation question](INTERVIEW-LOG.md#saving) before asking. For linked decisions verify each source against the summary and run `python <interview folder>/confirm.py <log> --prepare` then. Keep the stamp on resume. If a source changed, reconcile and ask again. Stop for the reply, including when another skill called this interview.
 
 If the user corrects the summary, the pending confirmation is void. Apply what the correction settles, reopen only the decisions it affects, and ask what it leaves open. Once those settle, ask for final confirmation again, on the new summary and in its own round. Only after the user confirms:
 
@@ -76,12 +80,16 @@ If the user corrects the summary, the pending confirmation is void. Apply what t
 
 Act on the result only after both steps.
 
-When only waiting questions remain, ask the user to confirm everything else instead. After they confirm, set `Status:` to `waiting`, keep the waiting questions in the log and in the map's open questions, and leave the picks `picked`. Tell the user that `/to-spec` can draft the spec now, and that resuming this group once the upstream group settles finishes the interview. Make no discovery-pass offer on this path; it waits for the `done` close.
+When only waiting questions remain, ask the user to confirm everything else instead. After they confirm, set `Status:` to `waiting`, keep the waiting questions in the log and in the map's open questions, and leave the picks `picked`. Tell the user that `to-spec` can draft the spec now, and that resuming this group once the upstream group settles finishes the interview. Make no discovery-pass offer on this path; it waits for the `done` close.
 
-Hand off to spec after `interview-with-docs`, or after a direct `interview` when the user plans to write a spec from the saved log. Other callers resume their own workflow. At the spec handoff, offer one discovery pass when an answer or parked idea revealed a specific **unexplored need** that no pick or decision covers and the log has no `Discovery pass:` line:
+Hand off to spec after `interview-with-docs`, or after a direct `interview` when the user plans to write a spec from the saved log. Other callers resume their own workflow.
+
+For a requested review of the decisions together, give `/starterkit:brainstorm <log path> --audit` (Codex `$starterkit:brainstorm <log path> --audit`) and end the reply there. The [audit](../brainstorm/PRE-SPEC-PASS.md) leaves the log untouched unless the user picks a change for this goal. Only affected questions reopen.
+
+Otherwise offer one discovery pass when an answer or parked idea revealed a specific **unexplored need** that no pick or decision covers and the log has no `Discovery pass:` line:
 
 1. Add `Discovery pass: <need>` under `Status:` and save the log.
 2. Name the need in one line and offer one discovery pass with the command `/starterkit:brainstorm <log path> <need>` (Codex: `$starterkit:brainstorm` with the same arguments).
 3. Also give the `to-spec` command with the log path, for passing on the offer.
 
-Otherwise give only the `to-spec` command with the log path: `/starterkit:to-spec <log path>` (Codex: `$starterkit:to-spec`), and end the reply on it. When the user asks to review how the decisions work together, give `/starterkit:brainstorm <log path>` instead: it audits the finished log and leaves it untouched.
+Otherwise give only the `to-spec` command with the log path: `/starterkit:to-spec <log path>` (Codex: `$starterkit:to-spec`), and end the reply on it.

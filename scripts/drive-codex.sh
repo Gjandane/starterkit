@@ -53,6 +53,7 @@
 # built path too. They are not used: untried under MXC, and the elevated sandbox
 # left their deny on the checkout, which locked the user's own Codex out of it.
 set -uo pipefail
+export PYTHONUTF8=1 PYTHONIOENCODING=utf-8
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"

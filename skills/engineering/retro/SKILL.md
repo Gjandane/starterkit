@@ -58,7 +58,7 @@ The user has asked for a **retrospective**. You find improvements to the coding 
 
    Done when every candidate carries its citations and its destination or "no fix", and, with several records, every observation sits in one finding and the coverage line is written.
 
-6. **Pick.** List the candidates that have a fix by number, each with its destination, reason and reach, and ask once which to apply (shorthand like "1 3", "all" or "none"). The user may name another destination for a pick. Write nothing before the answer. Unpicked candidates stay in the report. On "none", go to step 8. Done when the user has answered.
+6. **Pick.** List the candidates that have a fix by number, each with its destination, reason and reach, and ask once which to apply (shorthand like "1 3", "all" or "none"). The user may name another destination for a pick. Write nothing before the answer. Unpicked candidates stay in the report. On "none", go to step 8. In [the Autopilot's retro](#the-autopilots-retro), the Stand-in reviewer answers for the user. Done when the user has answered.
 
 7. **Hand off** each pick to its owner, one at a time.
 
@@ -73,11 +73,15 @@ The user has asked for a **retrospective**. You find improvements to the coding 
      - **Destination**: the owner, the file or skill, and the proposed check or wording.
      - **Reproduction case**: the steps that make the mistake again in a fresh project, and what the fix should then catch.
 
+   Every Issue filed here, in either tracker, carries a `Needs you` field for its proposed fix, by [NEEDS-YOU.md](../NEEDS-YOU.md).
+
    A lesson goes into the check, skill, template or doc that the step needing it already reads, adding nothing to `AGENTS.md`, `CLAUDE.md` or the block `setup-skills` writes into them: those load into every session. Reusable guidance must read right six months on: rule and failure example, no dates or session IDs; dated evidence stays in the report and Issue. Changes stay uncommitted for the user to review; `ship` commits a local follow-up Issue with its effort.
 
-   Done when every pick is applied or filed and every new check is proven on its original case, as **A check** says. Report each pick's changed paths or Issue, and for a fix at a shared source, the reproduction case to run in a fresh project that loads the updated source.
+   **Review the applied picks.** Once all are applied, and when any changed a file, start one fresh read-only sub-agent on the `exacting` tier (step 3 says how it maps), or reread the diff yourself where there are none. Give it the diff of the paths you changed, new files included, the findings they answer and the repo's written rules. For each pick it reports whether the finding is settled on every path that reaches the changed text or code, a resumed session included, what the fix breaks beside it, and each written rule it breaches. It numbers its findings and proves each one with the quoted line and an input that goes wrong. Fix what it proves, rerun the checks those fixes touch, and report the last fixes as not reviewed. For example, a fix made a skill state a choice and wait for the reply, but saved no open question: a resumed session went on without the answer.
 
-8. **Mark the effort.** The review is now **finished**. Each selected build belongs to an **effort**: the folder named by the `**Scratch:**` line of the ticket its record gave to `builder` or `builder-spec`, or the ticket or map its record gave to `wayfinder`; for a local ticket with no such line, the effort folder containing its `issues/` folder. Resolve the path from the build's working folder. When the user passed an effort folder or a ticket, that is the effort, and every session reviewed for it counts. Any other build whose record names no ticket marks no effort. For each effort, read [the completion marker rules](COMPLETION-MARKER.md).
+   Done when every pick is applied or filed, every new check is proven on its original case, as **A check** says, and every finding of that review is fixed or listed. Report each pick's changed paths or Issue, and for a fix at a shared source, the reproduction case to run in a fresh project that loads the updated source.
+
+8. **Mark the effort.** The review is now **finished**. Each selected build belongs to an **effort**: the folder named by the `**Scratch:**` line of the ticket its record gave to `builder` or `builder-spec`, or of the Issue the Autopilot gave its session (`Build this Issue: <path>`), or the ticket or map its record gave to `wayfinder`; for a local ticket with no such line, the effort folder containing its `issues/` folder. Resolve the path from the build's working folder. When the user passed an effort folder or a ticket, that is the effort, and every session reviewed for it counts. Any other build whose record names no ticket marks no effort. For each effort, read [the completion marker rules](COMPLETION-MARKER.md).
 
    On a local tracker, run `python <this skill's folder>/sessions.py mark <effort folder> --session <ID>`, with one `--session` per session this review covered (`self` for a current-session review) and one `--unavailable <ID>` per recorded session whose record is gone. A decision-only effort adds `--decision-only` once the rules' two skip sources hold. Exit 1 writes nothing and names what is missing: relay it, and when sessions are left to review, give the user the `retro` command with the effort folder. Pass `--accept-unrecorded` only after step 2's search found no session for each ticket it names.
 
@@ -103,6 +107,14 @@ The user has asked for a **retrospective**. You find improvements to the coding 
 > - **Fix seen**: any later repair in this build, what it changed and where it landed (this build's repo only, or a shared source such as a plugin, template or global config); "none" when there is none.
 >
 > Where the record's account of an event disagrees with the repo (a claim the commit contradicts), report both and the place each sits.
+
+### The Autopilot's retro
+
+The Autopilot starts one retro for its whole run while the user is away, and the system prompt says so. Follow the steps with these changes:
+
+- **Step 6.** End your turn with the numbered list as the last part of your message. The Stand-in reviewer picks up to 3 for the user, and the picks, or "none", come as your next message.
+- **Step 7.** File every pick as a local follow-up Issue, in reach or not, or add its evidence to the Issue the Stand-in reviewer names. That is all you write for it: the fix waits for the user, and the Autopilot commits the files.
+- **Step 8.** The review is finished once the picks are filed, or at once on "none".
 
 ### Record reader
 

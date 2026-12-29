@@ -30,6 +30,7 @@ Outside the effort means the next free number in `.scratch/build-follow-ups/issu
 
 Fill in the ticket template from `docs/agents/issue-tracker.md` at the git root. In an effort with a spec, include the `**Spec:**` line, since `builder-spec` finds tickets by it. Add:
 
+- `**Needs you:**`, by [NEEDS-YOU.md](../NEEDS-YOU.md). A `needs-info` question that the user must answer is an Input.
 - The evidence, the harm and why the ticket sits where it does.
 - `**Follow-up of:** NN`, the ticket whose build found it. Outside the effort, also name the effort and the commit, because Ship deletes ticket NN. A build with no ticket names its commit.
 - Status `ready-for-agent` when the fix is clear, else `needs-info` with the question.

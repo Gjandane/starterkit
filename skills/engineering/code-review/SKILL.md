@@ -44,10 +44,14 @@ For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#review), include cla
 
 A request for this review is the user's request for both sub-agents, on a one-line diff too: the agent that wrote the change is the wrong one to review it. Issue both calls together, in the foreground, and aggregate the reports they return. Start both on the `exacting` tier: the model and effort `docs/agents/model-tiers.md` at the git root maps it to (`heavy` when the table has no `exacting` row).
 
-Complete this step when every applicable reviewer has returned its report with its closing lists: both with a spec, Standards alone when Spec was explicitly skipped below. A report without them has not returned yet: ask that reviewer to finish, or dispatch it again.
+Complete this step when every applicable reviewer has returned its report with its closing lists: both with a spec, Standards alone when Spec was explicitly skipped below. A report without them has not returned yet: ask that reviewer to finish, or dispatch it again with its notes file to start from.
 
-Both prompts carry the **coverage** and **test clauses** below, pasted verbatim; the Spec prompt adds its **Not verified** line:
+Both prompts carry the **notes**, **numbering**, **coverage** and **test clauses** below, pasted verbatim, with a different new file outside the repo as each reviewer's `<notes file>`; the Spec prompt adds its **Not verified** line:
 
+> Notes: append each finding to `<notes file>` as soon as you have it, and each path once you have read it. A usage limit can end you before you report, and then that file is all the caller has. If it already holds notes, go on from there: check its findings and read the paths it lacks.
+>
+> Numbering: number your findings through the whole report, `S1`, `S2` on the Standards axis and `P1`, `P2` on the Spec axis, one number per finding. When you are sent back for another pass, go on from your last number.
+>
 > Coverage: read every path in the changed-path and new-file lists you were given, a new file whole and any other path's whole diff. Close your report with `**Coverage**:`, one line for every listed path, none grouped: `<path>: full`, or `<path>: part, <what you skipped and why>`. A skim, a sample or a line count is `part`. The closing lists sit outside the word limit.
 >
 > Tests: run only the tests a finding needs, and leave the full check to the caller. Save their output to a file outside the repo and read the command's own exit code. A test that fails once is a finding even when a rerun passes: give its name, command, first assertion line and how many runs failed. The caller classifies it.
@@ -62,7 +66,7 @@ Both prompts carry the **coverage** and **test clauses** below, pasted verbatim;
 
 - The same recorded review scope and new-file reading instructions as the Standards sub-agent.
 - The path or fetched contents of the spec.
-- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements implemented wrongly, each proven by the exact command, its actual output and the output the spec requires; for prose with no cheap runner, such as skill text, quote the instruction and give a concrete input that takes the wrong branch. Quote the spec line for each finding. Reproduce in a copy outside the repo and treat the repo as read-only: no stash, checkout or reset. Write each suspicion you cannot prove in the closing **Unproven** list only, one line each. Under 400 words."
+- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements implemented wrongly, each proven by the exact command, its actual output and the output the spec requires; for prose with no cheap runner, such as skill text, quote the instruction and give a concrete input that takes the wrong branch. When the diff claims a verified result, match the cited case, input and revision to its raw output. Read through any qualification. A timing on synthetic data alone cannot establish what drives a production bill. List unsupported conclusions under **Not verified**. Quote the spec line for each finding. Reproduce in a copy outside the repo and treat the repo as read-only: no stash, checkout or reset. Write each suspicion you cannot prove in the closing **Unproven** list only, one line each. Under 400 words."
 - The **Not verified** line, after the coverage clause: "You are done when every spec requirement is verified against the diff, or named under **Not verified** with its spec line quoted and the reason. Close your report with `**Not verified**:`, then `**Unproven**:`, each followed by its list, or `none`."
 
 If the spec is missing, skip the Spec sub-agent and note this in the final report.
@@ -70,5 +74,7 @@ If the spec is missing, skip the Spec sub-agent and note this in the final repor
 ### 5. Aggregate
 
 Paste each reviewer's report under `## Standards` or `## Spec`, character for character as it returned, with one change: compare its **Coverage** lines with the recorded path lists, and put `**Unread**:` in their place, naming each path marked `part` or missing, with the reason, or `none`. A calling skill passes the **Unread**, **Not verified** and **Unproven** lists, `none` included, to the user, who matches each entry against the reviewer's record. Do **not** merge or rerank findings, because the two axes are deliberately separate. An **Unproven** entry is a finding without proof: a caller lists it unfixed.
+
+A caller that acts on the findings accounts for every number. Its final report holds the line `Review: <total> findings. Fixed: <numbers>. Listed: <numbers>.`, where the two lists together hold each number once, and gives each listed one its own line. For example, seven findings with S6 in neither list means S6 was dropped. A finding counts as fixed only when the reviewer's proof, run again, gives the result that the reviewer required, or the new text meets the rule it cites when the proof is a quoted line: a probe that must exit 0 and now prints exit 3 leaves its finding open.
 
 End with a one-line summary: total findings per axis, the worst issue _within each axis_ (if any), the **Unproven** count, and coverage: `full`, or the count of **Unread** paths and **Not verified** requirements. Don't pick a single winner across axes: that's the reranking the separation exists to prevent.

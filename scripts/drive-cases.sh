@@ -13,6 +13,7 @@
 #   new-folder  outside this repo; must not exist. Windows ignores case in names,
 #               so "round-T" is the same folder as "round-t".
 #   case        run only the named cases
+# FAIL_FAST=1 runs sequentially and stops scheduling after the first failed case.
 # Env: HARNESS (claude, the default, or codex), JOBS (default 7) Claude cases at
 #   once, and the driver's own: MODEL, EFFORT and TOOLS in drive-skill.sh, MODEL, EFFORT and
 #   SANDBOX in drive-codex.sh, whose header says which skills need a wider one.
@@ -24,6 +25,7 @@
 # the same driver with the session or chat id printed there.
 # Exit 0 only when every case ran. Whether its result is right is for the reader.
 set -uo pipefail
+export PYTHONUTF8=1 PYTHONIOENCODING=utf-8
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/.." && pwd)"
 [ $# -ge 2 ] || { sed -n '6,18p' "$0"; exit 2; }
 CASES="$1"; OUT="$2"; shift 2
@@ -74,8 +76,13 @@ run_case() {
     (cd "$ROOT" && bash "$SETUPS/${SETUP[$i]}" "$work" "$name") >"$live" 2>&1 \
       || { verdict "never started, setup failed: $(tail -n 1 "$live")"; return; }
   fi
-  bash "$DRIVER" "$work" "${PROMPTS[$i]}" >"$live" 2>&1 \
-    || why="$(grep -m 1 '^FAIL' "$live" || tail -n 1 "$live")"
+  if bash "$DRIVER" "$work" "${PROMPTS[$i]}" >"$live" 2>&1; then
+    :
+  else
+    local rc=$?
+    why="$(grep -m 1 '^FAIL' "$live" || tail -n 1 "$live")"
+    why="${why:-driver exited unsuccessfully} (exit $rc)"
+  fi
   log="$(sed -n 's/^log: //p' "$live" | tail -n 1)"
   # A setup may have driven a session of its own: read this turn's copy by its id.
   id="$(sed -nE 's/^(session|chat): //p' "$live" | tail -n 1)"
@@ -89,16 +96,27 @@ run_case() {
   {
     echo "case $name: ${why:-ran on the skill text on disk}"
     echo "folder $work"; grep -E '^(session|chat|log): ' "$live" | awk '!seen[$0]++'
-    echo "--- report"; [ -n "$log" ] && [ -s "$log" ] && "$PY" "$(mixed "$HERE/read-drive-log.py")" "$(mixed "$log")" --last
+    echo "--- report"
+    if [ -s "$log" ]; then
+      "$PY" "$(mixed "$HERE/read-drive-log.py")" "$(mixed "$log")" --last || why="${why:-cannot extract report}"
+    fi
     echo "--- git"; git -C "$work" log --stat --format='%h %s' 2>&1; git -C "$work" status --porcelain --untracked-files=all 2>&1
     echo "--- tickets"; (cd "$work" && find . -path '*/issues/*.md' | sort)
-  } >"$OUT/$name.out"
+  } >"$OUT/$name.out" || why="${why:-cannot write case report}"
   verdict "${why:-ok}"
 }
 
 for i in "${!NAMES[@]}"; do
   while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do wait -n; done
-  run_case "$i" &
+  if [ "${FAIL_FAST:-0}" = 1 ]; then
+    run_case "$i"
+    if [ "$(cat "$OUT/shop-$(($i + 1)).verdict")" != ok ]; then
+      echo "FAIL ${NAMES[$i]}: $(cat "$OUT/shop-$(($i + 1)).verdict")"
+      exit 1
+    fi
+  else
+    run_case "$i" &
+  fi
 done
 wait
 

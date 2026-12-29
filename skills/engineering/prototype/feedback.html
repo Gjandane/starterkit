@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>$kind · $version</title>
+<style>
+  body { margin: 0 auto; padding: 1rem; max-width: 72rem; color: #182a31; background: #f5f6f2; font: 1rem/1.5 system-ui }
+  h1 { font-size: 1.15rem; margin: 0 0 .75rem }
+  iframe { width: 100%; height: 57vh; background: white; border: 1px solid #adbcbf; border-radius: .5rem }
+  form { display: grid; gap: .75rem; margin: 1rem 0 }
+  select, textarea, button { padding: .6rem; border: 1px solid #667d85; border-radius: .35rem; font: inherit; color: inherit; background: white }
+  select, textarea:not([hidden]) { display: block; box-sizing: border-box; width: 100% }
+  button { cursor: pointer; margin: .25rem .25rem .25rem 0 }
+  #decision { background: #085754; color: white }
+  output { display: block; overflow-wrap: anywhere }
+</style>
+<h1>$kind · $version</h1>
+<iframe title="Try the example" sandbox="allow-scripts" srcdoc="$demo"></iframe>
+<form data-trial="$metadata">
+  <label>Which one?
+    <select name="choice"><option value="">General comment</option>$options$neither</select>
+  </label>
+  <label>Comment (optional)<textarea rows="3" name="comment"></textarea></label>
+  <div id="actions">
+    <button value="feedback">Save feedback</button>
+    <button value="$decision" id="decision" hidden></button>
+    <button value="postpone">Postpone trial</button>
+    <button value="skip">Skip trial</button>
+  </div>
+  <output role="status"></output>
+  <div id="recovery" hidden>
+    <button type="button" id="retry">Retry</button>
+    <button type="button" id="copy">Copy answer</button>
+    <button type="button" id="edit">Edit answer</button>
+    <textarea aria-label="Answer to paste in chat" readonly hidden rows="4"></textarea>
+  </div>
+</form>
+<script>
+  const form = document.querySelector('form')
+  const {choice, comment} = form.elements
+  const pick = form.querySelector('#decision')
+  const statusLine = form.querySelector('output')
+  const recovery = form.querySelector('#recovery')
+  const actions = form.querySelector('#actions')
+  const fallback = recovery.querySelector('textarea')
+  let body
+  choice.onchange = () => {
+    pick.hidden = !choice.value || choice.value === 'Neither'
+    pick.textContent = pick.value === 'confirm' ? 'This matches my experience' : 'Pick ' + choice.value + ' and save feedback'
+  }
+  form.onsubmit = event => {
+    event.preventDefault()
+    if (actions.hidden) return
+    body = JSON.stringify({id: crypto.randomUUID(), ...JSON.parse(form.dataset.trial),
+      action: event.submitter.value, choice: choice.value || null, comment: comment.value})
+    send()
+  }
+  function lockAnswer(locked) {
+    actions.hidden = choice.disabled = comment.readOnly = locked
+    recovery.hidden = fallback.hidden = true
+  }
+  async function send() {
+    lockAnswer(true)
+    statusLine.textContent = 'Saving…'
+    try {
+      const result = await fetch(location.href, {method: 'POST', body,
+        headers: {'Content-Type': 'application/json'}, signal: AbortSignal.timeout(15000)})
+      if (!result.ok) throw Error()
+      const saved = await result.json()
+      if (JSON.stringify(saved) !== body) throw Error()
+      statusLine.textContent = 'Saved ' + saved.action + ' · ' + saved.id + '. Tell the chat “Feedback saved” to continue.'
+      lockAnswer(false)
+      comment.value = ''
+    } catch {
+      statusLine.textContent = 'Not saved. Retry or copy this answer into chat. Editing starts a new submission.'
+      recovery.hidden = false
+    }
+  }
+  form.querySelector('#retry').onclick = send
+  form.querySelector('#edit').onclick = () => {
+    lockAnswer(false)
+    statusLine.textContent = 'Your next save will be a new submission.'
+    comment.focus()
+  }
+  form.querySelector('#copy').onclick = async () => {
+    const answer = body
+    try {
+      await navigator.clipboard.writeText(answer)
+      if (recovery.hidden || answer !== body) return
+      statusLine.textContent = 'Not saved. Answer copied. Paste it into chat.'
+    } catch {
+      if (recovery.hidden || answer !== body) return
+      fallback.value = answer
+      fallback.hidden = false
+      fallback.select()
+      statusLine.textContent = 'Not saved. Copy the selected answer and paste it into chat.'
+    }
+  }
+</script>
+</html>

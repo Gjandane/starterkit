@@ -28,11 +28,12 @@ Unlike GitHub, GitLab numbers issues and MRs separately, so `#42` is unambiguous
 
 ## Ticket template
 
-A ticket body holds the sections below. A `**Scratch:**` line opens the body, above every section and outside `## Run`, followed by a `**Spec:**` line when the ticket comes from a spec. A `## Run` section carries the Run metadata; no label does.
+A ticket body holds the sections below. A `**Scratch:**` line opens the body, above every section and outside `## Run`, followed by a `**Spec:**` line when the ticket comes from a spec, then the `**Needs you:**` field. A `## Run` section carries the Run metadata; no label does.
 
 ```markdown
 **Scratch:** .scratch/<effort>/
 **Spec:** `docs/specs/NNNN-<slug>.md`
+**Needs you:** none, or a list with one item per need
 
 ## What to build
 
@@ -53,6 +54,8 @@ A ticket body holds the sections below. A `**Scratch:**` line opens the body, ab
 
 Model tier is `light`, `standard`, `heavy` or `exacting`; it sets the model and effort. Where is `desktop`, `cli` or `cloud`. No model names.
 
+`Needs you` says what the work needs from the user, on every new ticket. Write `none` only after reading the criteria, Constraints and Verify steps. Otherwise list one item per need, such as `- **Input**, before the build: the footer's exact text. Independent judgment: no.` An item gives the kind (Input, Approval with a cap, Verdict or Act only the user can perform), when, any written condition, what to give or do, and whether the user must judge independently. A cap names its amount, unit and scope. End each Verify step a need affects with `(needs you: <what to do>)`, after any `Cases:` list and with nothing behind it. A missing field means that nobody has checked.
+
 ## When a skill says "publish to the issue tracker"
 
 Create a GitLab issue.
@@ -66,7 +69,7 @@ Run `glab issue view <number> --comments`.
 Used by `/wayfinder`. The **map** is a single issue with **child** issues as tickets.
 
 - **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body, with `**Scratch:** .scratch/<effort>/` as the first line of its body, above `## Destination`. `glab issue create --label wayfinder:map`. (On GitLab tiers with native epics, an epic may hold the map instead; a labelled issue works everywhere.)
-- **Child ticket**: an issue carrying `Part of #<map>` at the top of its description and labels `wayfinder:<type>` (`research`/`prototype`/`interview`/`task`). The description carries a `Model tier:` line under the type, with a `Scratch:` line beside it. Once claimed, the ticket is assigned to the driving dev.
+- **Child ticket**: an issue carrying `Part of #<map>` at the top of its description and labels `wayfinder:<type>` (`research`/`prototype`/`interview`/`task`). The description carries a `Model tier:` line under the type, with a `Scratch:` line and a `**Needs you:**` field beside it. Once claimed, the ticket is assigned to the driving dev.
 - **Blocking**: GitLab's **native blocking link**, the canonical, UI-visible representation. Add it with the `/blocked_by #<n>` quick action, posted as a note (`glab issue note <child> --message "/blocked_by #<blocker>"`). Native blocking links are a Premium/Ultimate feature; on the free tier (or where unavailable) fall back to a `Blocked by: #<n>, #<n>` line at the top of the description. A ticket is unblocked when every blocker is closed.
 - **Frontier query**: `glab issue list -O json` scoped to the map's children, drop any with an open blocker: a native `blocked_by` link to an open issue (`glab api projects/:id/issues/<child-iid>/links`), or an open issue in the `Blocked by` line, or an assignee; first in map order wins.
 - **Claim**: `glab issue update <n> --assignee @me`, the session's first write.

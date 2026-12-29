@@ -61,6 +61,9 @@ broken | effort | BROKEN
 EOF
 run() { bash "$HERE/drive-cases.sh" "$BASE/cases" "$@" 2>&1; }
 
+FAIL_FAST=1 run "$BASE/early" noseed broken >"$BASE/early.txt"
+[ $? = 1 ] && [ ! -e "$BASE/early/shop-2.live" ] || fail early "started a case after bad seed"
+
 # The good round, and the round with every way to fail, side by side.
 run "$BASE/round-t" plain extra >"$BASE/good" & good=$!
 run "$BASE/mixed" >"$BASE/bad" & bad=$!

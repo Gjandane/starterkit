@@ -51,11 +51,11 @@ Show what the finished result proves, what still needs a person and what to watc
 
 ### From discovery to a route
 
-Build [0013 Discovery and handoff](0013-discovery-and-handoff.md) first. Its interview handoff supplies three inputs.
+Build these routes after the [group handoff in 0020 Workable brainstorm](0020-workable-brainstorm.md#handoff) is available. Use the selected group's [saved records](0020-workable-brainstorm.md#what-stays-saved) and its Interview log for three inputs.
 
-- **Chosen outcome.** [0013](0013-discovery-and-handoff.md) gives each Feature group its own picks and evidence. **Ideas and interviews** uses that outcome to choose the route. **Spec authoring and review** uses it to find the governing rules.
-- **Shared example.** [0013](0013-discovery-and-handoff.md) preserves the starting state, action, expected result and corrections. The interview settles any remaining disagreement before **Building** relies on the example. Reuse exact prior agreement. A corrected example can replace another demo.
-- **Trial history.** [0013](0013-discovery-and-handoff.md) distinguishes skipped checks, pending verdicts, actual results and preferences. **Issue planning** needs that distinction to resume a trial. **Review and delivery** needs it to preserve open work through cleanup.
+- **Chosen outcome.** Use the Feature group's goal, the user's picks and their evidence. A problem picked alone leaves the approach open. **Ideas and interviews** uses that outcome to choose the route. **Spec authoring and review** uses it to find the governing rules.
+- **Shared example.** Carry forward the starting state, action, expected result and agreed corrections. Keep untested corrections marked. The interview settles any remaining disagreement before **Building** relies on the example. Reuse exact prior agreement. A corrected example can replace another demo.
+- **Trial history.** Distinguish a skipped trial, a pending verdict and a completed trial. Keep the prototype link, actual or partial result, user's verdict, corrections and remaining uncertainty separate. **Issue planning** needs that distinction to resume a trial. **Review and delivery** needs it to preserve open work through cleanup.
 
 **Setup and navigation** updates the `guide` Flow map. Start an unnamed need with `brainstorm`, a known change with `interview-with-docs` and the spec path, and a mid-effort question with `rundown`. Ask about intended use only if unclear. Start rooms and gardens with practical advice. Offer images and HTML as optional ways to compare or keep a result.
 
@@ -68,7 +68,7 @@ Build [0013 Discovery and handoff](0013-discovery-and-handoff.md) first. Its int
 | Direct build | `builder` with the log | Show one build step. Resume from notes beside the short spec. |
 | Coordinated build | `to-spec` with the log | Retain the applicable review, `to-tickets`, `builder-spec`, Retro and Ship steps. Resume from Issues and their Rundown. |
 
-- **Investigation** supports a walkthrough, physical rehearsal or prototype for the uncertain part. Before handoff the trial lives in `ideas.md`, afterward in the Interview log. A positive verdict records preference. Wait for the user's choice of what to keep or build. Reuse an accepted trial file if it passes the chosen deliverable's checks.
+- **Investigation** supports a walkthrough, physical rehearsal or prototype for the uncertain part. Keep each trial with its idea in `ideas.md`, even before a pick. The group's Interview log governs settled decisions and the pending round. A positive verdict records preference. Wait for the user's choice of what to keep or build. Reuse an accepted trial file if it passes the chosen deliverable's checks.
 - On a switch, `interview-with-docs` updates `Route:`, preserves the example, measurements and verdict, reopens affected requirements only, sets dropped work aside and prints the new command. Treat an older log without `Route:` as coordinated until the interview reopens. Only then ask for the route.
 - A single person who can make and check the whole result in one pass can build directly, including an interactive planner. Recommend Issues when independently checkable parts require coordination across people, sessions or dependencies. Increase verification for costly mistakes independently of the number of Issues.
 - All routes work in a plain folder. Keep decisions, any spec and the result there. Use local Markdown Issues when coordination warrants them. Resuming requires neither Git nor tracker setup.
@@ -114,11 +114,11 @@ Build [0013 Discovery and handoff](0013-discovery-and-handoff.md) first. Its int
 
 - At handover, **Building** writes `delivery.md` in the effort with the result, exact example, verdicts, check results, essential evidence and outstanding checks. Confirm or adjust the proposed observation to watch. Offer optional Retro after surprises, repeated mistakes or costly rework. Delivery can proceed independently.
 - Keep handover separate from closure. `ship` previews documentation updates and proposed deletions for approval. Move the record to `docs/specs/<NNNN>-<slug>-delivery.md` and link it from the spec at closure. In a plain folder, keep it beside the result, finalize the record and commit nothing. Preserve the plan where it serves as the record. Keep essential evidence, pending trials and unresolved ideas through cleanup without turning them into approved work.
-- **Ideas and interviews** accepts a delivery record and observation through `brainstorm`. Append a dated result there, including to a plan that serves as its record. Leave the shipped spec intact. A pass closes the outstanding check. A miss against the agreed example is a bug. An unwanted result reopens discovery with the report as Observed evidence. The user can report the result without choosing a category.
+- **Ideas and interviews** adds support in `brainstorm` for a delivery record and a later observation. Append a dated result to the record, including to a plan that serves as its record. Leave the shipped spec intact. A pass closes the outstanding check. A miss against the agreed example is a bug. If the result matches the example but the user wants something different, reopen exploration under [0020's evidence rules](0020-workable-brainstorm.md#ideas-facts-guesses-and-corrections). Keep the user's report with its source and label any proposed explanation as a guess. The user can report the result without choosing a category.
 
 ## Testing Decisions
 
-Use the public skill commands as the single seam across the Modules above. Follow [0006's fresh-session checks](0006-rundown-orchestration.md), [0009's evidence rules](0009-build-discipline.md) and [0012's driven cases](0012-guide-and-rundown-integration.md). Inspect replies, commands, saved records and actual results. The comparative Eval belongs to [0013](0013-discovery-and-handoff.md). These routes have no baseline for comparison.
+Use the public skill commands as the single seam across the Modules above. Follow [0006's fresh-session checks](0006-rundown-orchestration.md), [0009's evidence rules](0009-build-discipline.md) and [0012's driven cases](0012-guide-and-rundown-integration.md). Inspect replies, commands, saved records and actual results. [0020's early comparison](0020-workable-brainstorm.md#early-comparison) judges ways of finding ideas only. These routes have no baseline for comparison.
 
 Plan cases before running. Put the relevant cases in each build Issue's Verify. Use **Plugin tooling**'s drivers one turn per call. Replay each route's handoff command and one trial in Codex, scheduling one turn at a time. Require one valid candidate run per case with evidence for every check. Supply scripted user verdicts for judgment. Fix failures and rerun from the failing state.
 
@@ -136,7 +136,7 @@ Plan cases before running. Put the relevant cases in each build Issue's Verify. 
 
 ## Out of Scope
 
-Implementing the prize game, furnishing a room or installing a garden. These examples exercise the workflow. Discovery ranking, its comparative Eval and the first interview handoff belong to [0013](0013-discovery-and-handoff.md).
+Implementing the prize game, furnishing a room or installing a garden. These examples exercise the workflow. Exploring ideas, comparing them and handing each agreed group to its first interview belong to [0020](0020-workable-brainstorm.md#final-advice).
 
 ## Further Notes
 

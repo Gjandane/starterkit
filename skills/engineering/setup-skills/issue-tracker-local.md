@@ -27,6 +27,7 @@ Issues for this repo live as markdown files in `.scratch/`. Specs are files in `
 
 **Model tier:** standard
 **Where:** cli
+**Needs you:** none, or a list with one item per need
 **Constraints:** (optional)
 **Prerequisite:** yes (only when it applies)
 
@@ -38,6 +39,8 @@ Issues for this repo live as markdown files in `.scratch/`. Specs are files in `
 ```
 
 Model tier is `light`, `standard`, `heavy` or `exacting`; it sets the model and effort. Where is `desktop`, `cli` or `cloud`. No model names.
+
+`Needs you` says what the work needs from the user, on every new ticket. Write `none` only after reading the criteria, Constraints and Verify steps. Otherwise list one item per need, such as `- **Input**, before the build: the footer's exact text. Independent judgment: no.` An item gives the kind (Input, Approval with a cap, Verdict or Act only the user can perform), when, any written condition, what to give or do, and whether the user must judge independently. A cap names its amount, unit and scope. End each Verify step a need affects with `(needs you: <what to do>)`, after any `Cases:` list and with nothing behind it. A missing field means that nobody has checked.
 
 ## When a skill says "publish to the issue tracker"
 
@@ -52,7 +55,7 @@ Read the file at the referenced path. The user will normally pass the path or th
 Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
 
 - **Map**: `.scratch/<effort>/map.md` (the Notes / Decisions-so-far / Fog body). It carries `**Scratch:** .scratch/<effort>/` as the first line of its body, above `## Destination`.
-- **Child ticket**: `.scratch/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body. A `Type:` line records the ticket type (`research`/`prototype`/`interview`/`task`), followed by a `Model tier:` line, with a `Scratch:` line beside it; a `Status:` line records `claimed`/`resolved`.
+- **Child ticket**: `.scratch/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body. A `Type:` line records the ticket type (`research`/`prototype`/`interview`/`task`), followed by a `Model tier:` line, with a `Scratch:` line and a `**Needs you:**` field beside it; a `Status:` line records `claimed`/`resolved`.
 - **Blocking**: use the `Blocked by:` convention above.
 - **Frontier**: scan `.scratch/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins.
 - **Claim**: set `Status: claimed` and save before any work.

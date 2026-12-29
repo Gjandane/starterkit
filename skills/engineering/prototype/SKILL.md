@@ -5,11 +5,28 @@ description: Compare wording or visuals in chat, or build a throwaway prototype 
 
 # Prototype
 
+For an interactive trial from `brainstorm` or a logged interview, follow [Interactive trial](#interactive-trial) instead of the ordinary branches and stop there.
+
 For a wording or simple visual choice in any project, show two alternatives directly in chat. Keep the facts and limitations fixed. Ask "Which is clearer, A, B or neither?" Record the preference and stop here. The user should be able to choose without opening a file or answering a knowledge question.
 
 For behavior or interaction questions, build throwaway code. The question decides the shape.
 
 For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#trial), show two short alternatives inline in chat when a design choice matters. Ask which is clearer. Agents check accuracy and navigation.
+
+## Interactive trial
+
+Use a dedicated folder in the effort's Scratch for each trial. Make a new, self-contained HTML file per version (`v1.html`, `v2.html`, ...). Keep older versions. Use only disposable fictional inputs and inline code. Leave the app, project rules and real data untouched.
+
+- For an unclear experience label each possible behavior as a simulation. Rebuild the same example with each correction.
+- For a choice compare current behavior and every relevant proposal from identical starting state, input and user action. Include a reset per attempt. Show the same letters, numbers and names as chat. Preserve that mapping on revisions. Make each interaction work, including any delay or failure that affects the choice. Show what actually happened. Label simulated effects and distinguish them from observed app behavior.
+- Save the active record first. Run [trial.py](trial.py) from this skill in the background. Pass the version file, one quoted label per option in letter order and the verified record path. Use the printed loopback URL for participation. The file alone lacks the feedback form.
+
+```sh
+python "<prototype folder>/trial.py" "<trial folder>/v1.html" --simulate "Caret jumps" "Key lost" --record "<effort>/ideas.md"
+python "<prototype folder>/trial.py" "<trial folder>/v1.html" "1 Permanent label" "2 Message" "3 Keep current" --record "<effort>/interview-log.md"
+```
+
+Check the URL, exercise each alternative with the same steps and compare actual results. Record gaps. Keep the command with the file link to relaunch it if the server stops. Stop only your own server when finished. Return to [Interactive trials](../../productivity/TRIALS.md) for the record, feedback and chat prompt.
 
 ## Pick a branch
 

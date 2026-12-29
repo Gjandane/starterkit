@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fieldbook | Offline contacts</title>
+<style>
+*{box-sizing:border-box}
+body{margin:6vh auto;padding:0 20px;max-width:830px;background:#f3f4ec;color:#163d37;font:16px/1.5 system-ui}
+header,nav,section{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-bottom:1px solid #bccac2;padding-bottom:18px}
+a{color:inherit;padding:6px 12px}
+[aria-current]{background:#d7e9d6;border-radius:24px;text-decoration:none;font-weight:bold}
+h1{font:normal 42px Georgia;margin:32px 0 20px}
+main,aside{background:white;padding:26px;border:1px solid #d5dfd3;border-radius:16px;margin-bottom:16px}
+label,small{font-size:14px;font-weight:600}
+select,input,button{font:inherit;padding:11px 14px;border-radius:8px;border:1px solid #97aca3;color:inherit;background:white}
+input,select{display:block;width:100%;margin:6px 0 20px}
+button{cursor:pointer;font-weight:600}
+button:disabled{opacity:.6}
+#save{background:#15594c;color:white;padding-inline:32px}
+#status{font-weight:600}
+aside{background:#173f39;color:#f2faeb;overflow-wrap:anywhere}
+ol{margin-bottom:0;font:14px/1.7 monospace;padding-left:24px}
+</style>
+<header><strong>Fieldbook</strong><nav><a href="/slow">Slow</a><a href="/fixed">Fixed</a></nav></header>
+<h1>Address book</h1>
+<main>
+<section><label for="person">Contact</label><small id="count"></small></section>
+<select id="person" disabled></select>
+<label for="phone">Phone</label>
+<input id="phone" type="tel" maxlength="30" required disabled>
+<section><button id="save" disabled>Save</button><button id="reset">Reset copy</button></section>
+<p role="status" id="status">Loading</p>
+<small id="saved"></small>
+</main>
+<aside><strong>Save activity</strong><ol id="events"></ol></aside>
+<script type="module">
+const get = id => document.getElementById(id);
+const person = get('person'), phone = get('phone'), save = get('save'), reset = get('reset');
+const mode = location.pathname;
+document.querySelector('a[href="' + mode + '"]').setAttribute('aria-current','page');
+let contacts, start, awaitingKey = false, blocked = false;
+function log(message) {
+  const item = document.createElement('li');
+  item.textContent = Math.round(performance.now() - start) + ' ms · ' + message;
+  get('events').append(item);
+}
+async function request(action, data) {
+  const response = await fetch(mode + '/' + action, data && {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)
+  });
+  const result = await response.json();
+  if (!response.ok && !result.failure) throw Error(result);
+  return result;
+}
+function lock(value) {
+  phone.readOnly = person.disabled = save.disabled = reset.disabled = value;
+}
+function select() {
+  awaitingKey = false;
+  phone.value = contacts[person.value - 1].phone;
+  get('saved').textContent = 'On disk · ' + phone.value;
+  get('status').textContent = 'Ready';
+}
+async function load(action) {
+  lock(true);
+  try {
+    contacts = await request(action, action === 'reset' ? {} : undefined);
+    person.replaceChildren(...contacts.map(c => new Option(c.name, c.id)));
+    get('count').textContent = contacts.length + ' contacts';
+    get('events').replaceChildren();
+    phone.disabled = false;
+    select();
+    lock(false);
+  } catch (error) {
+    get('status').textContent = error.message;
+    reset.disabled = false;
+  }
+}
+phone.onkeydown = e => {
+  if (phone.readOnly && e.key.length === 1 && !blocked) {
+    blocked = true;
+    log('Key blocked · ' + e.key);
+  }
+};
+phone.oninput = () => {
+  if (awaitingKey) log('First accepted edit · ' + phone.value);
+  awaitingKey = false;
+  get('status').textContent = 'Unsaved changes';
+};
+person.onchange = select;
+reset.onclick = () => load('reset');
+save.onclick = async () => {
+  if (!phone.reportValidity()) return;
+  start = performance.now();
+  blocked = awaitingKey = false;
+  get('events').replaceChildren();
+  log('Save · ' + person.value + ' · ' + phone.value);
+  lock(true);
+  phone.focus();
+  phone.setSelectionRange(phone.value.length, phone.value.length);
+  get('status').textContent = 'Saving…';
+  try {
+    const result = await request('save', {id:Number(person.value),phone:phone.value});
+    log('Written IDs · ' + result.written.join(', ') + ' · Failures ' + result.failures);
+    if (result.failure) throw Error(result.failure);
+    log('Save complete · server ' + result.elapsedMs + ' ms');
+    contacts[person.value - 1].phone = phone.value;
+    get('saved').textContent = 'On disk · ' + phone.value;
+    get('status').textContent = 'Saved';
+    awaitingKey = true;
+  } catch (error) {
+    get('status').textContent = 'Save failed · Check disk';
+    get('saved').textContent = '';
+    log(error.message);
+  } finally { lock(false); }
+};
+load('contacts');
+</script>
+</html>

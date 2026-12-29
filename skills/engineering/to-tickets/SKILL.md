@@ -43,7 +43,7 @@ When the spec names a Feature group's picks, every pick is delivered by at least
 
 Give each ticket its **blocking edges**: the other tickets that must complete before it can start. A ticket with no blockers can start immediately.
 
-**Shared files.** Tickets with no edge between them may be built at the same time, each blind to the others' work. When two such tickets would change the same file, even if each writes a different field of it, they share that file. First split it: look for separately written pieces that can be combined where they are read, so each ticket writes its own piece. When that fails, give one rule or definition a single owner: block one ticket on the other, or keep the shared piece in one ticket and name that ticket in the other's Constraints.
+**Shared files.** Two tickets are **parallel** when neither waits for the other, directly or through other tickets: they may be built at the same time, each blind to the other's work. When two parallel tickets would change the same file, even if each writes a different field of it, they share that file. First split it: look for separately written pieces that can be combined where they are read, so each ticket writes its own piece. When that fails, block one ticket on the other. When all they share is one rule or definition, you may instead keep it in one ticket and name that ticket in the other's Constraints. When both change the file's code, even if one only adds to it, always block one on the other. If you think parallel builds are worth the merge conflicts, offer that in the quiz. After each edge you add or drop, compare again every pair that is still parallel, except one the user chose to keep so. For example, when B and C each wait for A and all three change one loop, block C on B too.
 
 **Upstream edges.** When the spec uses behaviour another Feature group delivers, read that group's Issues in its effort and find the one delivering each behaviour. Block each ticket that uses the behaviour on that Issue alone; a ticket that uses none of it gets no upstream blocker and can start before the upstream group ships. When no upstream Issue delivers the behaviour yet, say so in the quiz and keep the ticket's other edges.
 
@@ -64,27 +64,32 @@ Give each ticket its Run metadata by the rules below.
 
 </run-metadata>
 
-**Every check runs somewhere.** `Where` names the harness surface; the **environment** is what a check runs against (a test command, a dev server, a deploy target, seeded data, a device, an operating system). For each Verify step, and each acceptance criterion that asks for a run or a recorded result, find that environment in the repo (scripts, config files, README, deploy config) and on the build machine. A check with an environment it can run against passes. A check whose environment neither provides (a UI that only runs once deployed, a seeded database nothing seeds, a device with no emulator, "works on Linux" on a Windows machine with no WSL, container or CI job) has a **missing environment**. Collect each one per ticket. A step that runs but needs a person there each time (an admin prompt, a sign-in, a device to tap) ends its line with `(needs you: <what to do>)`, and its ticket is never `cloud`. A script's header or README is where such a need is written.
+**Every check runs somewhere.** `Where` names the harness surface; the **environment** is what a check runs against (a test command, a dev server, a deploy target, seeded data, a device, an operating system). For each Verify step, and each acceptance criterion that asks for a run or a recorded result, find that environment in the repo (scripts, config files, README, deploy config) and on the build machine. A check with an environment it can run against passes. A check whose environment neither provides (a UI that only runs once deployed, a seeded database nothing seeds, a device with no emulator, "works on Linux" on a Windows machine with no WSL, container or CI job) has a **missing environment**. Collect each one per ticket. A step that runs but needs a person there each time (an admin prompt, a sign-in, a device to tap) is a need for the field below, and its ticket is never `cloud`. A script's header or README is where such a need is written.
 
 A missing environment becomes a proposed **environment ticket**: a ticket that sets it up, numbered before the tickets it serves and listed in the blockers of every ticket whose Verify or criteria need it. Its own Verify shows the environment up (the server answers, the deploy loads), or reads "the Doctor of `verify-<app>` passes" when that App's Verify skill exists. Do not mark it `Prerequisite` until the user approves it in the quiz.
+
+**Every ticket says what it needs from the user.** Once a ticket's criteria, Constraints and Verify steps are drafted, write its `Needs you` field and the pointers on its steps by [NEEDS-YOU.md](../NEEDS-YOU.md), environment tickets and Prerequisites included.
 
 ### 4. Quiz the user
 
 Present the proposed breakdown as a numbered list. For each ticket, show:
 
 - **Title**: short descriptive name
-- **Blocked by**: which other tickets (if any) must complete first
+- **Blocked by**: which other tickets (if any) must complete first. Beside an edge that a shared file caused, name the file, here in the quiz only (for example `01 (both change sync.py)`)
 - **Run**: Model tier and where, on one line (for example `heavy · cli`)
+- **Needs you**: each need in a few words with its kind and when, or `none`
 - **What it delivers**: the end-to-end behaviour this ticket makes work
 
 Ask the user:
 
 - Does the granularity feel right? (too coarse / too fine)
-- Are the blocking edges correct: does each ticket only depend on tickets that genuinely gate it?
+- Are the blocking edges correct: does each ticket only depend on tickets that genuinely gate it, or that change the same file?
 - Should any tickets be merged or split further?
 - Any tier, effort or where to change? (for example "3 light")
 
 For a sketchnote study set, replace the granularity and merge-or-split questions with one check: does each content Issue cover one whole objective and include all its images? Add one line: publishing ends in a handoff commit on the current branch, so that a fresh worktree has the rules, the spec and the Issues.
+
+To offer parallel builds for two tickets that change the same file's code, name the file and give your reason beside the edge. Drop the edge only when the user picks that offer; a plain approval keeps it.
 
 For each missing environment, name it per ticket ("03 and 04 Verify against a deployed web app; the repo has no deploy config or local server") and show the proposed environment ticket beside it. Ask: add the ticket as a Prerequisite, or keep the Verify steps and criteria as written? On approval, mark the environment ticket `Prerequisite: yes`. When the user keeps them as written, publish them unchanged. With no missing environment, say nothing about environments.
 
@@ -120,6 +125,7 @@ Do NOT close or modify any parent issue.
 
 **Model tier:** standard
 **Where:** cli
+**Needs you:** none, or a list with one item per need
 **Constraints:** the limits, or omit the line when none
 **Prerequisite:** yes (only on a Prerequisite ticket; omit otherwise)
 
@@ -137,6 +143,7 @@ Do NOT close or modify any parent issue.
 
 **Scratch:** .scratch/<effort>/
 **Spec:** `<repo-relative spec path>` (only when the source is a spec; omit otherwise)
+**Needs you:** none, or a list with one item per need
 
 ## Parent
 

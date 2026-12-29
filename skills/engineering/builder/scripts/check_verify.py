@@ -27,8 +27,11 @@ read from --rev when given, else from disk, resolved from the ticket's folder.
 Dashes, curly quotes and whitespace are normalized on both sides, and "..."
 splits a quote into parts checked one by one. A source naming no readable file
 (a command, a note) is skipped, and so is standard input. A source that is the
-path of a .log file, without spaces, must be readable: a missing log fails the
-step.
+path of a .log file, including spaces, must be readable. A missing log fails the
+step. Words that stop right before a caveat in their source (`SAME` of `SAME,
+with two edge notes`) fail too, unless the source also has them without it or
+another quote of the record copies it. The reader still judges a caveat in
+brackets or in the next sentence.
 
 A (capture: file) source binds a command to its next output line. A
 (calculation) source checks an integer sum of products. See ISSUE-WORK.md.
@@ -41,6 +44,10 @@ reader still judges what passes here: short phrases, list items picked out of a
 sentence, tails under three words, a cut before any other word, and a second
 half recorded without the first.
 
+A clause that copies such a sentence with something inside it changed, added or left
+out, a word or a mark, fails its step too. One in the builder's own words passes, and
+so does a label added after the copy (`...: first case`).
+
 A ticket whose Status is resolved, done or closed fails while any `- [ ]` box
 remains: a criterion its evidence does not show stays open, and so does the ticket.
 It fails too while a note beneath a step tells of a run that failed or varied and
@@ -48,14 +55,16 @@ the ticket has no Repair history and no step marked as a Base failure.
 It fails too for a ticked criterion that no record copies, in whole, by one of its
 sentences or by a part of four words or more: every step can pass while that
 criterion was never looked at.
+It fails too without a `## Build notes` section, unless it is a Prerequisite.
+The section holds at least `none`.
 
 The reader judges each clause and appends [shown] when the words prove it.
 The check enforces verdict coverage, leaving the judgment to the reader.
 
 Exit 0: every step has a complete record; prints them.
 Exit 1: names each step whose record is stale, missing, incomplete or not in its
-source, and a closed ticket's unticked boxes, unrecorded criteria and failed runs
-without a repair entry.
+source, and a closed ticket's unticked boxes, unrecorded criteria, missing Build
+notes and failed runs without a repair entry.
 Exit 2: a git or usage error, or no Verify step was found.
 Python 3.8 or later, standard library only.
 """
@@ -64,6 +73,7 @@ import os
 import re
 import subprocess
 import sys
+from difflib import SequenceMatcher
 from pathlib import Path
 
 RULES = Path(__file__).resolve().parent.parent / "ISSUE-WORK.md"
@@ -100,9 +110,16 @@ NONE_FAILED = re.compile(r"\b(?:0|no|none|nothing)\b(?:\s+\w+){0,4}\s+failed\b",
 SETTLED = re.compile(r"^#{1,6}\s+Repair history\b|\(base failure:", re.I | re.M)
 MIN_CLAUSE_WORDS = 4
 MIN_TAIL_WORDS = 3
-LOG_PATH = re.compile(r"[^\s`]+\.log")
+MIN_ALTERED_WORDS = 6
+NEARLY = 0.8  # share of a clause's words that are a sentence's own, from which it counts as a copy
+LOG_PATH = re.compile(r"(?:[a-z]:)?[^`<>|:\n]+\.log", re.I)
 LINE_REF = re.compile(r":\d+(?:-\d+)?$")
 MIN_QUOTE = 8
+MIN_CAVEATED = 4  # a verdict word such as SAME, too short to look up, still hides its caveat
+CAVEAT = re.compile(r"(?:\s*,\s*(?:with|but|except|though|although|unless|apart from)|\s+(?:but|except|unless))\b"
+                    r"(?!\s+(?:0|no|none|nothing)\b)(?!\s+[\w.]+(?:\s+as\s+\w+)?:)", re.I)  # no "with 0 failures", no Python except line
+NOTES = re.compile(r"^#{1,6}\s+Build notes\b", re.I)
+PREREQUISITE = re.compile(r"^\*\*Prerequisite:\*\*\s*yes\b", re.I | re.M)
 
 
 def die(msg):
@@ -198,6 +215,36 @@ def found(part, texts):
     return any(rx.search(x) for x in texts)
 
 
+def caveat(part, texts):
+    """What qualifies these copied words in their source, when it qualifies them everywhere they stand."""
+    if part[-1:] in ".!?":
+        return None
+    after = [x[m.end():] for x in texts for m in re.finditer(re.escape(part), x)]
+    if after and all(CAVEAT.match(rest) for rest in after):
+        return after[0].lstrip()
+    return None
+
+
+def local_evidence(name):
+    path = LINE_REF.sub("", name.strip("\x60'\"")).replace("\\", "/")
+    return re.fullmatch(r"(?:(?:[a-z]:)?/[^<>|:*?]*/|(?:\.\.?/)*|(?:[^<>|:*?]+/)?\.scratch/[^/]+/)evidence/[^<>|:*?]+", path, re.I)
+
+
+def source_names(group):
+    return [n.strip() for n in re.split(r"[,;]| and ", group.replace(ESCAPED, '"'))]
+
+
+def cites_evidence(steps):
+    for items in steps.values():
+        for item in items:
+            match = CLAUSE.match(item)
+            if match:
+                for token in TOKEN.finditer(match["rest"]):
+                    if token["group"] and any(local_evidence(n) for n in source_names(token["group"])):
+                        return True
+    return False
+
+
 def unsourced(item, sources):
     """Quoted runs in a record line that the files of their (source) group do not contain,
     and each cited log that cannot be read.
@@ -207,6 +254,8 @@ def unsourced(item, sources):
     if sources is None or not m:
         return []
     missing, pending = [], []
+    quotes = [norm(t.group("quote").replace(ESCAPED, '"')).strip(" ,") for t in
+              TOKEN.finditer(m.group("rest").replace('\\"', ESCAPED)) if t.group("quote")]
     for t in TOKEN.finditer(m.group("rest").replace('\\"', ESCAPED)):
         if t.group("quote") is not None:
             if not t.group("lead"):
@@ -214,18 +263,23 @@ def unsourced(item, sources):
             continue
         if t.group("group") is None:
             continue
-        names = [n.strip() for n in re.split(r"[,;]| and ", t.group("group").replace(ESCAPED, '"'))]
+        names = source_names(t.group("group"))
         texts = [sources.read(n) for n in names]
         for name, text in zip(names, texts):
-            if text is None and LOG_PATH.fullmatch(LINE_REF.sub("", name.strip("`"))):
+            if text is None and LOG_PATH.fullmatch(LINE_REF.sub("", name.strip("`\u0027\""))):
                 missing.append("cannot read the log " + name)
+            elif text is None and sources.rev is None and local_evidence(name):
+                missing.append("cannot read local evidence " + name)
         texts = [norm(x) for x in texts if x is not None]
         if texts:
-            for quote in pending:
-                for part in norm(quote).split("..."):
-                    part = part.strip()
-                    if len(part) >= MIN_QUOTE and not found(part, texts):
-                        missing.append('"%s" not in (%s)' % (short(part, 80), t.group("group").strip()))
+            parts = [p.strip() for quote in pending for p in norm(quote).split("...")]
+            for part in parts:
+                if len(part) >= MIN_QUOTE and not found(part, texts):
+                    missing.append('"%s" not in (%s)' % (short(part, 80), t.group("group").strip()))
+                    continue
+                left_out = caveat(part, texts) if len(part) >= MIN_CAVEATED else None
+                if left_out and not any(q and left_out.lstrip(" ,").startswith(q) for q in quotes):
+                    missing.append('"%s" stops before its caveat: "%s"' % (short(part, 80), short(left_out, 60)))
         pending = []
     return missing
 
@@ -272,6 +326,21 @@ def open_boxes(text):
         elif not fenced and OPEN_BOX.match(line):
             boxes.append(OPEN_BOX.match(line).group(1))
     return boxes
+
+
+def lacks_notes(text):
+    """Whether a closed ticket that a build closed has no Build notes section."""
+    if not STATUS.search(text) or PREREQUISITE.search(text):
+        return False
+    fenced = inside = False
+    for line in text.splitlines():
+        if re.match(r"^\s*(```|~~~)", line):
+            fenced = not fenced
+        elif not fenced and re.match(r"^#{1,6}\s", line):
+            inside = bool(NOTES.match(line))
+        elif inside and line.strip():
+            return False
+    return True
 
 
 def unrepaired(text, steps):
@@ -464,8 +533,54 @@ def cut_clauses(items, sentences):
             yield clause, 'clause cut short, add a line for "%s"' % short(uncovered[0])
 
 
+def altered_clauses(items, sentences):
+    """Clauses that are a sentence's words with a few of them, or a mark, not as they are there."""
+    bare = lambda text: re.findall(r"\w+", text.lower())
+    known = [(s, bare(s)) for s in dict.fromkeys(sentences)]
+    for clause in dict.fromkeys(clause_sentences(items)):
+        words = bare(clause)
+        if len(words) < MIN_ALTERED_WORDS or any(clause.lower() in s.lower() for s, _ in known):
+            continue
+        for sentence, theirs in known:
+            if len(set(words) & set(theirs)) < NEARLY * len(set(words)):
+                continue
+            blocks = [b for b in SequenceMatcher(None, words, theirs, autojunk=False).get_matching_blocks() if b.size]
+            first, last = blocks[0], blocks[-1]
+            whole = first.a == 0 and last.a + last.size == len(words)  # both its ends are copied, so the change is inside
+            span = last.b + last.size - first.b
+            if whole and sum(b.size for b in blocks) >= NEARLY * max(len(words), span):
+                yield clause, 'clause differs from its sentence, copy it as it is there: "%s"' % short(sentence)
+                break
+
+
 def short(text, n=160):
     return text if len(text) <= n else text[:n - 3] + "..."
+
+
+def live_faults(ticket, items, required=False, root=None, owners=None):
+    """A capture may support many clauses within one case."""
+    import runpy
+    by_case = {}
+    for item in items:
+        match = CLAUSE.match(item)
+        if not match or not match["case"]:
+            continue
+        for token in TOKEN.finditer(match["rest"].replace('\\"', ESCAPED)):
+            for name in source_names(token["group"] or ""):
+                if local_evidence(name):
+                    path = ticket.parent / LINE_REF.sub("", name.strip("`'\""))
+                    by_case.setdefault(match["case"][1:-1], set()).add(path.resolve())
+    if not by_case or not (required or (ticket.parents[1] / "evidence/.runs" / ticket.stem).exists()):
+        return
+    capture = runpy.run_path(str(Path(__file__).with_name("evidence.py")))
+    for case, files in by_case.items():
+        try:
+            for path in files:
+                if owners is not None and owners.setdefault(path, case) != case:
+                    raise ValueError("output already belongs to case " + owners[path])
+            capture["check"](ticket, case, files, root)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+            yield case, f"unverified [{case}] (evidence.py): {error}"
 
 
 def main():
@@ -475,6 +590,7 @@ def main():
     ap.add_argument("ticket", help="ticket file, or - for standard input")
     ap.add_argument("--rev", help="read the ticket from this branch or commit")
     ap.add_argument("--base", help="reject records carried over from this revision")
+    ap.add_argument("--require-live", action="store_true", help="require case receipts for local evidence")
     args = ap.parse_args()
 
     if args.base and args.ticket == "-":
@@ -493,6 +609,7 @@ def main():
     for name in unread:
         print("note: cannot read the spec %s, so no clause was compared with it" % short(name))
     failed = 0
+    owners = {}
     for n, (step, items) in enumerate(steps.items(), 1):
         faults = []
         for record in items:
@@ -504,14 +621,17 @@ def main():
                 why = result_fault(item, sources)
             if why is None:
                 missing = unsourced(item, sources)
-                why = "copied words not in their source: " + "; ".join(missing) if missing else None
+                why = "copied words do not match their source: " + "; ".join(missing) if missing else None
             if why is None and not record.rstrip().endswith(VERDICT):
                 why = "missing verdict, append [shown] only if the copied words prove this clause"
             faults.append((record, why))
         complete = [item for item, why in faults if why is None]
         broken = [(item, why) for item, why in faults if why]
         broken.extend(case_faults(step, complete))
+        if args.ticket != "-" and (args.rev is None or args.require_live):
+            broken.extend(live_faults(Path(args.ticket).resolve(), complete, args.require_live, sources.root, owners))
         broken.extend(cut_clauses(items, sentences))
+        broken.extend(altered_clauses(items, sentences + split_sentences(step)))
         print("%s step %d: %s" % ("ok  " if complete and not broken else "FAIL", n, short(step)))
         if complete and not broken:
             for item in complete:
@@ -542,12 +662,15 @@ def main():
               "shows it, or the closest one, add a line that copies its sentence:" % (len(gaps), "on" if len(gaps) == 1 else "a"))
         for gap in gaps:
             print("     - [x] " + short(gap))
+    bare = lacks_notes(text)
+    if bare:
+        print("FAIL notes: the ticket is closed without `## Build notes`, or the section is empty. Fill it, `none` when empty, by %s." % RULES)
     if failed:
         print("%d of %d Verify steps have no complete record. Each clause takes one line beneath its step:"
               % (failed, len(steps)))
         print("  " + FORM)
         print("Rules: the Verify section of %s" % RULES)
-    if failed or boxes or failures or gaps:
+    if failed or boxes or failures or gaps or bare:
         sys.exit(1)
     print("Every recorded clause has a verdict. Check each judgment against the copied words before closure.")
 

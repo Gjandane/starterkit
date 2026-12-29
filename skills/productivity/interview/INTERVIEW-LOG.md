@@ -62,12 +62,16 @@ Keep only the scope boundary in the current log for work moved out. Record the o
 
 ## Group log
 
-On first entry for a Feature group, read its entry in the map and the whole bucket section of each pick and of its Example: trial fields can sit on a separate line under the pick. Then write one log that a new session can resume from with no other file:
+On first entry, use the [selected group's records](ORIENT.md#3-read) to write one log a new session can resume from alone. Take picks from that group's member list and verdicts from the user's trial feedback.
 
-- **Concern**: the person, the moment, the consequence they suffer and the goal, then every pick by title, linked to the discovery map and the full Example in `ideas.md`. A problem picked alone reads `Approach: open`.
-- **Facts found**: the Example's `Start`, `Action` and `Expected`, copied even after a skipped check or an immediate pick; one `Evidence:` line copying the group's `Evidence` entry, its Walkthrough step and label (Observed, Predicted or Preference) with that step's citation; and the trial state: `skipped`, `pending` with its prototype link, or `run` with its Result. What the trial or demo showed is `Observed`.
-- **Settled decisions**: only what the user agreed. D1 is the chosen approach as pitched or tried, with none of the Corrections in it, also after a skipped check or an immediate pick; then each of their Corrections is its own `D`. A correction no trial showed is tagged `(agreed, untested)` and keeps the tag until a trial or build shows it. A problem picked alone settles no approach.
-- **Open questions**: every opening question, then every held question, as the Opening defines them. An opening question has its title from the Uncertain line, its whole text from its source, and that source as its tag, such as `(brainstorm)`. When it depends on another question or on the verdict, end its line with `Depends on: Q<n>.` A pending trial adds its verdict as one question, `Trial verdict`, tagged `(brainstorm, verdict pending)` until a message asks it, then `(brainstorm, pending)`.
+For interactive trials [find the record](../TRIALS.md#find-the-record) at entry, on late picks and on resume. Carry the [current trial fields](../TRIALS.md#save-every-iteration) into Facts found. Keep any unanswered comment on a pick first among trial uncertainties.
+
+Before deriving the opening, [carry over scoped answers](../LINKED-ANSWERS.md#in-a-group-interview). Leave settled points out of Uncertain. Use links for outstanding questions so their original Issue remains the single active record.
+
+- **Concern**: the person, the moment, the consequence they suffer and the goal, then every pick by title, linked to the discovery map and the shared Example in `ideas.md`. Mark each problem picked without an approach `Approach: open`.
+- **Facts found**: copy the Example's `Start`, `Action` and `Expected` even after a skip or immediate pick. When the group uses a Walkthrough step instead, copy that step and keep gaps explicit. Keep each `Evidence:` entry with its step, label and source. For each pick record its trial state (`none`, `skipped`, `pending` or `run`). Keep the prototype link if present, actual or partial Result, user's Verdict and remaining Uncertain items separate. In the trial entry, mark only what the trial showed as Observed.
+- **Settled decisions**: record only the user's choices. Keep each chosen approach as picked and each agreed correction from the group or its picks as a separate `D`. Scope each agreed refinement to its pick. Tag an untested correction `(agreed, untested)` until a trial or build shows it. A problem picked alone settles no approach.
+- **Open questions**: every opening question, then every held question, as the Opening defines them. An opening question has its title from the Uncertain line, its whole text from its source, and that source as its tag, such as `(brainstorm)`. When it depends on another question or on a verdict, end its line with `Depends on: Q<n>.` Each pending trial adds one `Trial verdict` question naming its pick, tagged `(brainstorm, verdict pending)` until a message asks it, then `(brainstorm, pending)`.
 
 ```markdown
 ## Concern
@@ -83,9 +87,9 @@ A host at the door when a party of six arrives in two halves: the late pair wait
 - Trial run, Observed: the demo showed "2 to come" after four check-ins. [demo](./prototype-check-in.html)
 ```
 
-**Opening.** Before round 1, show the **Example** (start, action, expected), the **Choice** (the picks, or approach open), the **Trial** (result and verdict, `skipped`, or the pending line) and what is still **Uncertain**, one line each. Write the Uncertain line first, before drafting any question, from exactly three sources: the trial's `Uncertain`, the group's open questions and the approach when it is open. Each item is a short title (`Door width; Who seats the late pair`), separated by `;`.
+**Opening.** Before round 1, show the **Example** (start, action, expected or the saved Walkthrough step), the **Choice** (the group's picks and any open approaches), the **Trial** (each result and verdict, pending line with any partial result, `skipped` or `none`) and what is still **Uncertain**, one line each. Write the Uncertain line first, before drafting any question, from exactly three sources: these picks' trial uncertainties, the group's open questions and each open approach. Each item is a short title (`Door width; Who seats the late pair`), separated by `;`.
 
-The **opening questions** are the Uncertain line, derived, not chosen: one question per item, its title the item word for word, plus a `Trial verdict` question when an item depends on a pending verdict. Every other question you find, before round 1 or while the opening runs (an assumed number, a term, wording, who acts, a routine), is a **held question**: save it in Open questions tagged `(interview, round 2)`. The tag means "after the opening", however many messages the opening takes, so an opening question never gets it, also when it has to wait. Before sending, match the title of each opening question to an item on the line; a title with no item, other than `Trial verdict`, is a held question.
+The **opening questions** are one question per item on the Uncertain line, its title the item word for word, plus a saved `Trial verdict` question for each pending verdict an item depends on. Every other question you find, before round 1 or while the opening runs (an assumed number, a term, wording, who acts, a routine), is a **held question**: save it in Open questions tagged `(interview, round 2)`. The tag means "after the opening", however many messages the opening takes, so an opening question never gets it, also when it has to wait. Before sending, match the title of each opening question to an item on the line; a title with no item, other than `Trial verdict`, is a held question.
 
 Round 1 shows these lines and the first opening question. The others follow at the interview's [pace](SKILL.md#pace). The questions a [partial reply](SKILL.md#pace) left open come before any other. Then, before each round, choose its questions in this order:
 
@@ -97,7 +101,9 @@ A `Small picks` entry from `brainstorm` is one item and stays one question. Choi
 
 An item that needs a measurement is an open question, as the [Question format](SKILL.md#question-format) says: name its unit in the context line. An item that needs a decision, such as a policy, gets choices and a recommendation.
 
-**Pending verdict.** A decision depends on the verdict when the trial's Check, Expected or prototype could change its answer, even when the user asks for that decision now. Ask for the verdict in a message before the first such decision, as its own open question: what the user saw and what they would change, with no suggested value and no option to skip or park it. Until then, the Opening's Trial line is the verdict's only mention, and every question that does not depend on it is asked as usual. When the user has no verdict yet, such as "I haven't tried it", set its tag back to `verdict pending`, add `No verdict yet.` to its line and go on with those questions. The interview stays open while the verdict is pending: once the rest of the frontier is settled, ask for it. Once given, it replaces the pending trial line in Facts found. The verdict is evidence, not an answer: put each decision it bears on to the user with the verdict in its context line, and settle it only on their yes or correction. When it conflicts with a decision, follow the conflict rule in [Shape](#shape).
+**Pending verdict.** Before any decision the Check, Expected or prototype could change, ask what the user saw and would change as its own open question. Suggest no answer. For other trials, the Opening’s Trial line is enough until the verdict is due. On a verdict for the latest version, record it separately from Result, prototype, corrections and uncertainty in Facts found and the linked ideas file on the same save. Follow [Trials](../brainstorm/FEATURE-GROUPS.md#trials) for that pick only. Set `Trial: run` and remove its `Pending trial:` line for that version. Verify both records agree. A revision starts a fresh pending verdict.
+
+A partial result, silence or postponement leaves the question tagged `verdict pending` with `No verdict yet.` Keep the interview open, continue independent questions and ask again when the rest is settled. For a skip or other exit without a verdict apply [trial closure](../TRIALS.md#on-every-turn) in both records. Put each dependent decision to the user with the verdict or gap in context. Settle only on the user’s answer. For conflicts follow [Shape](#shape).
 
 ## Wayfinder offer
 
@@ -105,24 +111,26 @@ During the interview or while drafting a waiting spec, check the waiting questio
 
 ## Saving
 
+For each answer to a linked question, [update its source and dependent ideas](../LINKED-ANSWERS.md#on-each-answer-and-before-resuming) immediately.
+
 Save before you send each round. Rewrite the whole file to the current state:
 
-1. Move each answered question from Open questions to Settled decisions, or to Parked if the user deferred it. The folder answer is the exception (see Location).
+1. Move answered design questions from Open questions to Settled decisions, or to Parked if deferred. Keep folder answers in Concern and trial evidence in Facts found. On an explicit switch between alternatives update the group’s picks and Concern. Retire superseded decisions and refinements to that pick’s history in Facts found. Revisit only affected questions and clear stale confirmation.
 2. Update `## Concern` when the scope changes. Split [later builds](#later-builds) when the user chooses a first build. Keep questions for every pick in this group. Other groups keep their own questions in the map and their own logs.
 3. Add the questions of the new round to Open questions. Tag as `pending` exactly the questions this message asks, and save each as shown, with its wording, choices and recommendation, so a short answer still works after a pause. That line is the only record of what its letters mean. After a partial reply, the round is the questions the reply left open: keep their lines unchanged. A question not sent yet keeps its own tag until a round sends it.
-4. Add new facts to Facts found.
+4. Add new facts to Facts found. Preserve the question number and any chosen letter with the answer, including the exact idea number and name when applicable. Keep verdicts here and design answers with their decisions.
 
 For a group interview, replace its entire `Open questions:` entry in the map with `Open questions: [<first pending question>](<log path>#open-questions)`. The link leads to every remaining question. Set the active group before sending the round.
 
 For [final confirmation](SKILL.md#done), keep `Status: open`. Save one line under Open questions, `- Q<n> (interview, confirmation pending): <summary and question>`. On resume, ask it again unless the user already answered it. The closing command records `Final confirmation: Q<n>` under `Status: done` and replaces the question with `None.`. Remove the confirmation line whenever the interview reopens.
 
-Every round with a log ends with this line, after the one on how to answer: "Saved to `<path>`. Safe to continue in a new session." It is the only note about sessions. Add no warning about context size.
+After an interactive trial save, end with the [trial prompt](../TRIALS.md). Otherwise every logged round ends with this line after the one on how to answer: "Saved to `<path>`. Safe to continue in a new session." It is the only note about sessions. Add no warning about context size.
 
 ## Resuming
 
-Read the whole log. It governs: its Concern, Facts found and decisions hold over `ideas.md`, and each `(agreed, untested)` tag stays. For a group interview, follow its link to the [discovery map](../brainstorm/FEATURE-GROUPS.md) only to show the pending question and next available group. Selecting this log makes its group active. On a switch, use the chosen group's log for all further answers. Settled decisions stay settled.
+Read the whole log. Its Concern, Facts found and decisions govern. Keep each `(agreed, untested)` tag. For a group interview, follow its [discovery map](../brainstorm/FEATURE-GROUPS.md), [reconcile linked answers and conflicts](../LINKED-ANSWERS.md) before asking, then show the pending question and next available group. Selecting this log makes its group active. On a switch, use the chosen group's log for all further answers. Settled decisions stay settled.
 
-1. If the user already supplied an answer, apply it once.
+1. For an interactive trial, check [feedback](../TRIALS.md) before repeating questions. For a letter identifying an idea, verify it still maps to the saved idea number and name. Clarify a mismatch. Apply each supplied answer once.
 2. Read the upstream log of each waiting question. When it settled the needed answer, drop the `waits on` tag, add the upstream decision to the question's context line and return the question to the frontier, with `Status: open`. Otherwise it keeps waiting.
 3. Ask the questions still tagged `pending` or `confirmation pending`, all of them and only them, together in one message at any pace. `verdict pending` is another tag, for a verdict that no message is asking: it waits for its turn in step 4. An older version could save a decision that depends on that verdict as `pending`: ask it after the verdict. Show each with its saved number, wording, letters and recommendation. A question whose choices an older version saved without letters keeps its number, wording and recommendation, and gets its choices lettered now.
 4. After that round, ask from the frontier at the pace the log's `Pace:` line sets, as [Shape](#shape) says. A log with no `pending` question starts here, with the frontier recomputed from Open questions. In a group log, the [Opening](#group-log) says which question comes next.

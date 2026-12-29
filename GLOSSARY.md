@@ -10,10 +10,19 @@ _Avoid_: backlog manager, backlog backend, issue host
 
 **Issue**:
 A single tracked unit of work inside an **Issue tracker**: a bug, task, spec, or slice produced by `to-tickets`.
-_Avoid_: ticket (use only when quoting external systems that call them tickets, or for a **Decision ticket**, see below)
+_Avoid_: ticket (use only when quoting external systems that call them tickets, or for a **Decision ticket** or **Standalone interview ticket**, see below)
 
 **Decision ticket**:
 A `wayfinder` unit: a child **Issue** of a `wayfinder:map` holding a *question* whose resolution is a decision, not a slice of a build to execute. The **decision** qualifier is what keeps it distinct from an implementation ticket; `wayfinder` introduces the term, then uses "ticket".
+
+**Standalone interview ticket**:
+A brainstorm **Issue** for one postponed question or linked questions the user can settle together without a Wayfinder map.
+
+**Hard constraint**:
+An explicit user rule that applies to future brainstorms within its stated scope until the user changes it. It can cover a single screen or the whole project.
+
+**Independent review**:
+A separate review in which the reviewer gives a recommendation and a reason before seeing brainstorm's preferred answer or any earlier votes.
 
 **Feature group**:
 One or more brainstorm picks the user wants to plan together in one spec because they serve the same user outcome.

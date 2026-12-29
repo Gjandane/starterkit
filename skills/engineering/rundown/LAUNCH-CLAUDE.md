@@ -12,5 +12,5 @@ For each session, once its hold turn ends: set the ticket's model (full id, e.g.
 ## Cleanup
 
 ```
-After the checks, list each ticket with its session link or ID. Then clean up each fully merged branch whose worktree is clean. A later retro reads the saved session records, so no session has to stay open for it. Keep and report any session, worktree and branch with uncommitted files or unmerged commits. For the rest, archive the sessions first to release Windows folder locks, remove their worktrees with git worktree remove, run git worktree prune, then delete their branches with git branch -d.
+List each ticket with its session link or ID. Then clean up each fully merged branch whose worktree is clean, the wave's own included. A later retro reads the saved session records, so no session has to stay open for it. Keep and report any session, worktree and branch with uncommitted files or unmerged commits. For the rest, archive the sessions first to release Windows folder locks, remove their worktrees with git worktree remove, run git worktree prune, then delete their branches with git branch -d.
 ```

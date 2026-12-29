@@ -23,7 +23,7 @@ Run every Verify step in order on the final revision. A step passes only on evid
 
 For a step ending in `Cases: [local] [external] [cleanup]`, prefix each record with its case ID, for example `- [local] "Reopen A": "A reopened" (trace.md) [shown]`. Record every listed case separately, repeating its ID for each clause. A summary cannot cover an omitted row.
 
-Judge each clause from its copied words alone. Append `[shown]` only when those words prove it. Otherwise write `- "<clause>": not shown, <what is missing>` and keep the Issue open. When another open ticket owns a part, first add that part to its acceptance criteria, then write `- "<part>": owned by <NN>, "<that criterion>" (<that ticket's file>) [shown]`. For example, "broad cancelled" leaves the narrow result missing for "both review modes show cancelled".
+For each clause, copy the raw output, log or file from that exact case and revision. Include the inputs and setup needed to repeat it. Check the surrounding result for exceptions. Append `[shown]` only when the copied words alone prove the whole clause. A reason required in a reply must appear in that reply. A different turn or a fixture description cannot supply it. Except for the end state of a **Visual** result, a sentence you wrote to be quoted proves only that you wrote it, and a rule quoted from a skill proves that the rule is there, not that a run followed it. Otherwise write `- "<clause>": not shown, <what is missing>` and keep the Issue open. When another open ticket owns a part, first add that part to its acceptance criteria, then write `- "<part>": owned by <NN>, "<that criterion>" (<that ticket's file>) [shown]`. For example, "broad cancelled" leaves the narrow result missing for "both review modes show cancelled".
 
 Choose the evidence by result type.
 
@@ -47,7 +47,7 @@ On a reopened ticket, replace the old Verify records. When output repeats, cite 
 
 Before the ticket closes, run `scripts/check_verify.py` from this file's folder on it, by absolute path and with the first of `python3` or `python` that runs. On a local tracker, set the Status to resolved first and commit after: the check for unticked boxes reads that Status. On a real tracker, run it on the file that holds your Verify comment. For a local ticket on an implementer branch add `--base <integration branch>` to catch inherited records. Fix each reported fault and run it again. Read the complete output and confirm each verdict before closure.
 
-A bare done report, cached output, a timestamp or "it compiles" is not proof. Save a full check's whole output to a file and record the command's own exit code: a filter such as `tail` can drop the failing test's name and return its own exit code.
+A bare done report, cached output, a timestamp or "it compiles" is not proof. Save a full check's whole output to a file and record the command's own exit code: a filter such as `tail` can drop the failing test's name and return its own exit code. Keep the files you save outside the repo in a folder named after the repo and the ticket. Builds that run at the same time share the temp folder: two of them wrote `/tmp/commit.log`, and one saved the other's test run as its own evidence.
 
 A test that failed once has failed, whatever a rerun shows and whoever saw it, a reviewer included. Record a result that varied between runs as it varied, leave a criterion it contradicts unticked, and follow [Base failure](BASE-FAILURE.md), which says how to treat an intermittent test, old or new.
 
@@ -56,6 +56,16 @@ When a step fails, check the build, location and artifact first. Keep the failin
 Run a command the product prints exactly as printed. A step is partial when it changes that command, or runs against hand-written stand-ins for another ticket's or skill's output, or for data the spec wants recorded or live. End its Verify line with `(partial: <each change or stand-in>)` and name them in the report.
 
 When a step cites a feature file, read its Verify skill and that file, run the Doctor first and follow the cleanup. Only `setup-verify` edits the Feature map. Name a feature file the change makes wrong in a Build note, for the user to run `/starterkit:setup-verify` (Codex: `$starterkit:setup-verify`).
+
+Run inexpensive failure cases before long batches. Check the first live turn before scheduling dependent cases. If the project offers `scripts/drive-cases.sh`, use `FAIL_FAST=1` for sequential diagnostics. When only covering suites are required and the project's runner supports it, use `bash scripts/run-tests.sh --cover <changed paths>`. Preserve full stderr and exit codes. For Python capture scripts use UTF-8 for files and pipes.
+
+### Local evidence
+
+For each named live case citing local evidence, run Python on [evidence.py](scripts/evidence.py) with `start <ticket> <case-id> <tested files...>` before driving it. Use the ID without brackets. Include loaded helpers, fixture sources and driver inputs. Run `record <ticket> <case-id> <raw file> "<expected observation>" ...` for each cited file after that run. For a visual capture use `"visual:<observed end state>"` and inspect it yourself. The digest checks identity only. Use distinct outputs per case. Restart on input changes, including after handoff. Keep receipts local with the captures. Check the ticket with `--require-live` before closure.
+
+Judge the first relevant public message and every required repeat separately. Compare the sent text with its draft, each reader's explanation with the actual recommendation and its conditions, and each save with its required resume prompt. Check exact comments as JSON including outer spaces. For brainstorm verification run its draft checker with `--sent <actual reply>` and one `--progress <file>` per public update. Read every update for an earlier recommendation and compare its reasons with the saved review. Test a nonempty queue before claiming a return. Trace each decision to its destinations and count occurrences. An absent precondition, an answer supplied by the prompt or a corrected later reply leaves the original case unproven. Report completed turns separately from behavior passes.
+
+When a Verify record cites a file under the effort's evidence folder, run the checker on disk while the files are present. Add a `## Verification summary` after Build notes. Include the case, setting, result, counts or measurements when relevant, and any limits. Keep the summary in the ticket so a reviewer can judge the result after local files disappear. Keep raw local captures out of Git. Capture logs required by the staged checker still need a tracked, shareable source.
 
 ## Build notes
 
@@ -74,7 +84,7 @@ Decide once per run, at the end, whether one unfixed finding needs a ticket of i
 A finding is **essential** only when all three hold:
 
 1. **Evidence.** A failing run, or a quoted line plus the input that goes wrong.
-2. **Harm.** A named open ticket would fail or build on the bug, or a user gets a wrong result, lost data or a security hole. A ticket would fail when it cannot meet a criterion or a Verify step even with a known workaround. An old test that already fails counts only when a user gets a wrong result or a named ticket cannot close. A Base failure still closes its own ticket.
-3. **Not this ticket's job.** `builder` Finish step 1 leaves it unfixed.
+2. **Harm.** A named open ticket would fail or build on the bug, or a user gets a wrong result, lost data or a security hole. A ticket would fail when its planned run cannot meet a criterion or a Verify step even with a known workaround. A ticket failure that also needs an event outside that plan, such as the user updating a tool midway, does not count. An old test that already fails counts only when a user gets a wrong result or a named ticket cannot close. A Base failure still closes its own ticket.
+3. **Not this ticket's job.** `builder` Finish step 1 leaves it unfixed. Its test also covers a bug found after that step: when this run added it and the test says fix, fix it now and rerun the checks it touches.
 
 A finding looks essential when it has its evidence and could do such harm, to a user or to a later ticket that uses the same code. Only then read the effort's other open tickets and the open ones in `.scratch/build-follow-ups/issues/`, to see which would fail without the fix and whether one already covers it. This is the one exception to `builder`'s reading rule. [FOLLOW-UP.md](FOLLOW-UP.md) holds the rest: a covered finding, a proposal, and a tidy-up ticket the user asks for. Every other finding stays one report line, including wording, smells and unproven suspicions.

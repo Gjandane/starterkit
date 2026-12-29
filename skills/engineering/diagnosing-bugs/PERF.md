@@ -1,6 +1,16 @@
 # Perf runs
 
-Read before the first run when something got slow or has to get faster. Logs mislead here: measure.
+Read before the first run when something got slow or has to get faster. For ordinary performance work start at [Phases](#phases-a-perf-run-keeps).
+
+## Discovery
+
+During `brainstorm`, use only offline copies with representative fictional data. Leave the app unchanged. For timing alone, keep the agreed settings throughout. Report the waits and output checks for the idea. Leave causal experiments, tuning and other benchmarks for separate permission. For diagnosis, reproduce the reported task on the named version. Keep controls on that version. Ask before testing another version unless supplied for comparison. Isolate the blocking stage before recommending any fix. Trace what prevents input and what releases it. A late notification alone cannot explain a freeze if typing works.
+
+For Save, time from the same click to confirmed persistence and separately to the first accepted edit. Probe during the wait. Distinguish server duration, acknowledgement and actual input, including probe interval. Check the saved records independently of the next draft.
+
+If blocked or unreproduced, report checks and gaps, withhold fixes and give the next confirming check. Tie tentative possibilities to evidence. Ask for a recording only when it would resolve a gap. Whenever suggesting a recording or shared log, even conditionally, tell the user to hide private details in the same sentence.
+
+For a performance fix supplied within this investigation, automatically replay the [benchmark checklist](#benchmark-checklist) against the original. Alternate A, B, A, B on identical tasks, starting data and settings. Report medians and ranges for each wait, failure counts and the test setting. Compare every saved copy with all expected records and fields. Claim a gain only for repeated verified results exceeding baseline spread in that setting. Missing verification, errors or incorrect output make a speedup inconclusive. Stop here without tuning.
 
 ## Phases a perf run keeps
 
@@ -43,7 +53,7 @@ Try in this order, cheapest win first:
 
 Answer all seven before reporting a number. Record each answer.
 
-1. **Limiter**: name what limits it (CPU, memory, disk, network, a lock, a wait), taken from a profiling run you do not report.
+1. **Limiter**: name what limits it (CPU, memory, disk, network, a lock, a wait) from a separate profiling run in ordinary performance work. In discovery use existing evidence or mark it unknown unless profiling is authorized.
 2. **Tuning**: was every side configured the way production runs it? Record the settings per side.
 3. **Physical limit**: does the number beat a ceiling (bandwidth, core count, the share of the run the changed piece took)? Record the ceiling.
 4. **Errors**: count failures and check the outputs are correct. Record both.

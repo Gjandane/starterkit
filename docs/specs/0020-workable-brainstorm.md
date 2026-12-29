@@ -1,8 +1,7 @@
-Status: building
+Status: shipped
 Reviewed: 2026-12-25
 Amends: [0005 Brainstorm discovery](0005-brainstorm-discovery.md) and, for the Rank problems replay only, [0017 Verification scope](0017-verification-scope.md)
 Supersedes: [0013 Discovery and handoff](0013-discovery-and-handoff.md)
-Effort: .scratch/workable-brainstorm/
 
 # Workable brainstorm
 

@@ -116,6 +116,11 @@ check("the rest with a capital", ruled(HALF, REST.replace('"never', '"Never')), 
 check("spec named on standard input", "**Spec:** `docs/specs/0001-cards.md`\n\n" + ruled(HALF, REST), 0, "ok   step 1",
       "note: cannot read the spec docs/specs/0001-cards.md")
 check("the rest inside a longer clause", ruled(HALF, REST.replace("delivery fee", "delivery fee. Refunds return to the card")), 0)
+WHOLE = HALF.replace('order"', 'order and never covers the delivery fee"', 1)
+for name, was, now in (("a changed word", "never covers", "seldom covers"), ("a changed mark", "one order", "'one' order"), ("a dropped word", "the delivery fee", "delivery fee")):
+    check(name + " inside a clause", ruled(WHOLE.replace(was, now)), 1, "differs from its sentence", "A gift card pays for one order")
+check("a label after a copied sentence", ruled(WHOLE.replace('fee"', 'fee: first order"', 1)), 0)
+check("a result in the builder's own words", ruled(WHOLE, '  - "The second order has to be paid in another way": "declined" (`node --test`) [shown]'), 0)
 check("whole sentence", ruled(HALF.replace("order\"", "order and never covers the delivery fee.\"", 1)), 0)
 check("the rest on another step", ticket("- Pay by card.", HALF, STEP, REST).replace("- [x] A criterion", RULE), 1,
       "FAIL step 1", "clause cut short", "ok   step 2")
@@ -188,6 +193,13 @@ with tempfile.TemporaryDirectory() as tmp:
     git("commit", "-qam", "close")
     git("checkout", "-q", "main")
 
+    local_record = GOOD.replace("`node --test`", "../evidence/results.txt")
+    path.write_text(ticket(STEP, local_record), encoding="utf-8")
+    expect("missing local evidence", run(str(path)), 1, "cannot read local evidence")
+    (sub / "evidence").mkdir()
+    (sub / "evidence/results.txt").write_text("pass 6, fail 0", encoding="utf-8")
+    expect("local evidence restored", run(str(path)), 0, "ok   step 1")
+    path.write_text(ticket(STEP), encoding="utf-8")
     expect("file on disk", run(str(path)), 1, "no record line")
     expect("branch, absolute path", run(str(path), "--rev", "work"), 0, "ok   step 1")
     expect("new proof on branch", run(str(path), "--rev", "work", "--base", "main"), 0, "ok   step 1")
@@ -244,7 +256,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # Copied words are looked up in their cited file.
     log = sub / "evidence" / "01-audit.out"
-    log.parent.mkdir()
+    log.parent.mkdir(exist_ok=True)
     log.write_text('Assumed goal - a shopkeeper bills it.\nSaved {"rows":1} to .scratch/a/ideas.md\n'
                    "Folder: /tmp/v01/p3-a\nNothing important surfaced.\n", encoding="utf-8")
     quoted = sub / "issues" / "02.md"
@@ -282,7 +294,13 @@ with tempfile.TemporaryDirectory() as tmp:
     git("add", "-A")
     git("commit", "-qm", "quotes")
     log.with_name("gone.log").write_text("pass 6, fail 0\n", encoding="utf-8")
-    expect("cited log on disk", run(str(quoted)), 0, "ok   step 1")
+    spaced = GONE.replace("gone.log", "test run.log")
+    expect("missing spaced log", words(spaced), 1, "cannot read the log ../evidence/test run.log")
+    expect("missing local log", words(GONE.replace("../evidence/gone.log", "test run.log")), 1, "cannot read")
+    log.with_name("test run.log").write_text("pass 6, fail 0\n", encoding="utf-8")
+    expect("read spaced log", words(spaced), 0, "ok   step 1")
+    expect("spaced log contradicts quote", words(spaced.replace("pass 6", "pass 7")), 1, "not in")
+    expect("cited log on disk", words(GONE), 0, "ok   step 1")
     words(GONE)
     git("add", "my app/issues/02.md")
     git("commit", "-qm", "close without its log")
@@ -290,6 +308,27 @@ with tempfile.TemporaryDirectory() as tmp:
     git("add", "-A")
     git("commit", "-qm", "add the log")
     expect("cited log in the commit", run(str(quoted), "--rev", "main"), 0, "ok   step 1")
+
+    # A quote that stops right before its source's caveat hides the caveat.
+    log.with_name("reader.log").write_text(
+        "| [folder] | SAME | none\n| [design] | SAME, with two edge notes |\n"
+        "all rows passed but one was skipped\nreply saved\nreply saved, except the letter\n"
+        "VERDICT, except case 4\n12 tests passed, with 0 failures\n    return load(path)\nexcept ValueError:\n"
+        "The reply is saved. But the letter moved.\n", encoding="utf-8")
+
+    def reader(*quotes):
+        return words('  - "same": %s (../evidence/reader.log) [shown]' % " and ".join('"%s"' % q for q in quotes))
+    expect("caveat after a comma", reader("| [design] | SAME"), 1, 'stops before its caveat: ", with two edge notes')
+    expect("caveat without a comma", reader("all rows passed"), 1, 'stops before its caveat: "but one was skipped')
+    expect("caveat copied", reader("| [design] | SAME, with two edge notes"), 0, "ok   step 1")
+    expect("caveat in the next quote", reader("| [design] | SAME", "with two edge notes"), 0, "ok   step 1")
+    expect("caveat beside its own source", words('  - "same": "| [design] | SAME" (../evidence/reader.log), "with two edge '
+           'notes" (../evidence/reader.log) [shown]'), 0, "ok   step 1")
+    expect("caveat after a short quote", reader("VERDICT"), 1, 'stops before its caveat: ", except case 4')
+    for fine in ("12 tests passed", "return load(path)", "The reply is saved."):
+        expect("no caveat after " + fine, reader(fine), 0, "ok   step 1")
+    expect("no caveat there", reader("| [folder] | SAME"), 0, "ok   step 1")
+    expect("the same words also stand alone", reader("reply saved"), 0, "ok   step 1")
 
     # A result belongs to the exact input that produced it, even in a shared log.
     capture = log.with_name("greeting.log")
@@ -313,6 +352,15 @@ with tempfile.TemporaryDirectory() as tmp:
     expect("file read from the branch", run(str(quoted), "--rev", "main"), 0, "ok   step 1")
     expect("file read from disk", run(str(quoted)), 1, '"Nothing important" not in')
     expect("capture read from disk", run(str(quoted)), 1, "input/output mismatch")
+
+# A closed ticket carries its Build notes.
+bare = "**Status:** resolved\n\n" + ticket(STEP, GOOD, '  - "A criterion": "shown here" (`node --test`) [shown]', after="")
+check("closed without Build notes", bare, 1, "FAIL notes", "## Build notes")
+check("closed with Build notes", bare + "\n## Build notes\n\nnone\n", 0)
+check("closed with empty Build notes", bare + "\n## Build notes\n\n## Comments\n\nhi\n", 1, "FAIL notes")
+check("open without Build notes", bare.replace("resolved", "ready-for-agent"), 0)
+check("a Prerequisite needs none", bare.replace("resolved", "resolved\n\n**Prerequisite:** yes"), 0)
+check("a fenced heading is no section", bare + "\n```\n## Build notes\n```\n", 1, "FAIL notes")
 
 print("%d failure(s)" % len(FAILURES) if FAILURES else "all check-verify tests passed")
 sys.exit(1 if FAILURES else 0)

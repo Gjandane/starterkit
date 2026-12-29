@@ -1,7 +1,6 @@
-Status: building
+Status: shipped
 Reviewed: 2026-12-25
 Amends: [0001 The starterkit skills plugin](../../../docs/specs/0001-starterkit-skills-plugin.md)
-Effort: .scratch/interview-questions/
 
 # Interview questions
 

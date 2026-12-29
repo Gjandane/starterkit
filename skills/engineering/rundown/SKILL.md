@@ -1,6 +1,6 @@
 ---
 name: rundown
-description: "Rundown: use when the user asks to refresh or rebuild the effort's checklist of commands. Rebuilds from ticket status and effort records and prints the next step."
+description: "Use when asked for the next ticket prompt, a fresh-session handoff for a planned ticket, or a refreshed effort checklist. Rebuilds from ticket status and effort records and prints the next step."
 argument-hint: "[effort path, e.g. .scratch/<effort>]"
 ---
 
@@ -8,13 +8,15 @@ argument-hint: "[effort path, e.g. .scratch/<effort>]"
 
 Turn the effort's tickets into `.scratch/<effort>/rundown.md`: a checklist of commands in run order, start to finish, that the user pastes one step or one wave at a time. Mechanical work. Tickets in, file out. Pick no tier, give no advice.
 
-Rebuild the whole file on every run. A box the user ticked by hand is overwritten.
+A refresh rebuilds the whole file. A handoff reads the existing file first. A box the user ticked by hand is overwritten.
 
 ## Process
 
 ### 1. Pick the effort
 
-Choose the entry path from what the user asked this turn:
+**Single-ticket handoff.** When asked for the next ticket prompt or to pass a planned ticket to a fresh session, use its complete Builder command from the current rundown. Check readiness against the ticket and blockers first. On a local tracker run `python <rundown folder>/handoff.py <ticket path>` from Workspace. Use its output verbatim as the prompt, with model, effort and workspace set outside the prompt. If missing or stale, rebuild from the effort first. On a real tracker copy the corresponding command block. Preserve any extra user limits alongside the command. Return the prompt and stop. Launch only when requested.
+
+For a rebuild, choose the entry path from what the user asked this turn:
 
 - **Requested.** The user asked for the rundown, by typing `/rundown` or in words. Take the effort path from the user. Without one, list the folders in `.scratch/`, leaving out every `*-follow-ups/` folder: one folder is the effort, several means ask which, none means tell the user to run `/interview-with-docs` first. Create or overwrite its `rundown.md`, including a hand-written file.
 - **Guarded.** Every other load, including a chain after a ticket change, follows these guards in order. Ask nothing; on any failed guard, skip silently and return to the caller without writing a file or printing a next step.

@@ -1,5 +1,5 @@
 """Regression tests for decision handoffs.
-Covers: skills/engineering/wayfinder/check_links.py skills/engineering/wayfinder/SKILL.md skills/productivity/interview/confirm.py skills/productivity/interview/SKILL.md skills/productivity/interview/INTERVIEW-LOG.md skills/engineering/rundown/SKILL.md skills/engineering/rundown/REBUILD.md skills/engineering/rundown/continuations.py skills/engineering/ship/SKILL.md skills/engineering/ship/scripts/find_ideas.py scripts/fixtures/ship-ideas/
+Covers: skills/engineering/wayfinder/check_links.py skills/engineering/wayfinder/SKILL.md skills/productivity/interview/confirm.py skills/productivity/interview/SKILL.md skills/productivity/interview/INTERVIEW-LOG.md skills/engineering/rundown/SKILL.md skills/engineering/rundown/REBUILD.md skills/engineering/rundown/handoff.py skills/engineering/builder/scripts/needs.py skills/engineering/rundown/continuations.py skills/engineering/ship/SKILL.md skills/engineering/ship/scripts/find_ideas.py scripts/fixtures/ship-ideas/ skills/productivity/brainstorm/PRE-SPEC-PASS.md skills/productivity/brainstorm/FEATURE-GROUPS.md skills/engineering/guide/SKILL.md
 """
 import os
 import shutil
@@ -27,6 +27,43 @@ class Planning(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
 
+    def test_handoff_checks_workspace_and_open_blockers(self):
+        helper = RUNDOWN / "handoff.py"
+        ticket = self.root / ".scratch/demo/issues/03-save.md"
+        ticket.parent.mkdir(parents=True)
+        ticket.write_text("**Status:** open\n**Blocked by:** 02, .scratch/other/issues/01-ready.md\n", encoding="utf-8")
+        rundown = ticket.parents[1] / "rundown.md"
+        rundown.write_text(f"Workspace: {self.root / 'other'}\n", encoding="utf-8")
+        self.check(helper, "--check", ticket, error="wrong Workspace")
+        rundown.write_text(f"Workspace: {self.root}\n", encoding="utf-8")
+        ticket.with_name("02-build.md").write_text("Status: done", encoding="utf-8")
+        upstream = self.root / ".scratch/other/issues/01-ready.md"
+        upstream.parent.mkdir(parents=True)
+        upstream.write_text("**Status:** ready-for-agent", encoding="utf-8")
+        self.check(helper, "--check", ticket, error="open or unreadable blocker")
+        upstream.write_text("**Status:** resolved", encoding="utf-8")
+        self.check(helper, "--check", ticket)
+
+    def test_single_ticket_handoff(self):
+        helper = RUNDOWN / "handoff.py"
+        ticket = Path(".scratch/demo/issues/03-save.md")
+        path = self.root / ticket
+        path.parent.mkdir(parents=True)
+        path.write_text("# 03: Save\n**Status:** ready-for-agent\n", encoding="utf-8")
+        rundown = path.parents[1] / "rundown.md"
+        for harness, prefix in [("Codex", "$"), ("Claude Code", "/")]:
+            command = (prefix + "starterkit:builder " + ticket.as_posix() +
+                       " Finish every requirement in the ticket, then tick every checkbox in the ticket."
+                       " You can use subagents to finish the ticket.")
+            template = (f"# Rundown: demo\nHarness: {harness}.\nSource: .scratch/demo/issues/\n"
+                        "- [ ] **03 Save**.\n  ```\n  {}\n  ```\n")
+            rundown.write_text(template.format("Implement issue 03"), encoding="utf-8")
+            self.check(helper, ticket, error="refresh")
+            rundown.write_text(template.format(command), encoding="utf-8")
+            self.assertEqual(self.check(helper, ticket).strip(), command)
+        path.write_text("# 03: Save\n**Status:** resolved\n", encoding="utf-8")
+        self.check(helper, ticket, error="closed")
+
     def check(self, script, *args, error=None):
         result = subprocess.run([sys.executable, "-I", str(script), *args],
                                 cwd=self.root, capture_output=True, text=True, env=ENV)
@@ -39,7 +76,8 @@ class Planning(unittest.TestCase):
         return message
 
     def git(self, *args):
-        subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True, env=ENV)
+        done = subprocess.run(["git", *args], cwd=self.root, capture_output=True, env=ENV)
+        self.assertEqual(done.returncode, 0, f"git {args}: " + done.stderr.decode("utf-8", "replace"))
 
     def test_partial_then_final_shipment(self):
         git = self.git
@@ -102,6 +140,26 @@ class Planning(unittest.TestCase):
         self.assertIn("Other builds", rebuild.split("### 5. Print")[1])
         self.assertLess(ship.index("continuations.py"), ship.index("### 4. Show"))
         self.assertLess(ship.index("check_links.py --without"), ship.index("remove the whole folder"))
+
+    def test_interview_saves_verdict_in_both_records(self):
+        log = (CONFIRM.parent / "INTERVIEW-LOG.md").read_text(encoding="utf-8")
+        verdict = log.split("**Pending verdict.**")[1].split("\n\n")[0]
+        self.assertIn("Facts found", verdict)
+        self.assertIn("FEATURE-GROUPS.md#trials", verdict)
+        self.assertIn("Trial: run", verdict)
+        self.assertIn("Pending trial:", verdict)
+        rebuild = (RUNDOWN / "REBUILD.md").read_text(encoding="utf-8")
+        first = rebuild.split("1. Brainstorm,")[1].split("\n")[0]
+        self.assertIn("Pending trial:", first)
+        self.assertIn("no Interview log", first)
+
+    def test_audit_command_carries_the_choice(self):
+        for skill in ("engineering/guide", "productivity/interview"):
+            text = (SKILLS / skill / "SKILL.md").read_text(encoding="utf-8")
+            self.assertIn("/starterkit:brainstorm <log path> --audit`", text)
+            self.assertIn("/starterkit:brainstorm <log path> <need>`", text)
+        routing = (SKILLS / "productivity/brainstorm/PRE-SPEC-PASS.md").read_text(encoding="utf-8")
+        self.assertIn("--audit", routing.split("**Audit**")[1].split("\n")[0])
 
     def test_evidence_must_be_in_git_index(self):
         git = self.git
@@ -329,6 +387,9 @@ class Planning(unittest.TestCase):
         ideas = self.root / ".scratch/door/ideas.md"
         ideas.write_text("## Picked\n\n- [picked] Show the wait: how long\n\n"
                          "## Door\n\n- Show the wait: guests see it\n", encoding="utf-8")
+        # A contradictory log stops Ship. Without the link the loose pick must survive.
+        self.refuses(".scratch/door", ".scratch/door/ideas.md")
+        (self.root / ".scratch/door/interview-log.md").unlink()
         self.assertIn("Shared file stays: yes\nUngrouped pick: Show the wait: how long\n",
                       self.check(IDEAS, ".scratch/door"))
 
@@ -340,16 +401,45 @@ class Planning(unittest.TestCase):
         output = self.check(IDEAS, ".scratch/door")
         self.assertIn("Parked idea: Text the late pair", output)
         ideas.write_text(text.replace("[raw, parked]", "[picked, parked]"), encoding="utf-8")
-        self.assertIn("Shared file stays: yes\nUngrouped pick: Text the late pair", self.check(IDEAS, ".scratch/door"))
+        output = self.check(IDEAS, ".scratch/door")
+        self.assertIn("Parked idea: Text the late pair", output)
+        self.assertNotIn("Ungrouped pick:", output)
 
     def test_ship_linked_older_file_without_groups(self):
         self.ideas_case("shared-and-local")
         (self.root / ".scratch/attendance/ideas.md").unlink()
         (self.root / ".scratch/door/ideas.md").write_text(
             "## Picked\n\n- [picked] Check in: one by one\n", encoding="utf-8")
+        self.refuses(".scratch/attendance", ".scratch/door/ideas.md")
+        ideas = self.root / ".scratch/door/ideas.md"
+        ideas.write_text("## Picked\n\n- [picked] Attendance summary: hourly\n", encoding="utf-8")
         self.assertEqual(self.check(IDEAS, ".scratch/attendance").splitlines(), [
-            "Shared file: .scratch/door/ideas.md", "Shipping group: none", "Shared file stays: yes",
-            "Ungrouped pick: Check in: one by one"])
+            "Shared file: .scratch/door/ideas.md", "Shipping group: Attendance summary",
+            "Shared file stays: no"])
+
+    def test_ship_legacy_title_with_a_colon(self):
+        self.ideas_case("only-raw")
+        log = self.root / ".scratch/door/interview-log.md"
+        log.write_text(log.read_text(encoding="utf-8").replace("Picks: Check in", "Picks: Door: Check in"),
+                       encoding="utf-8")
+        ideas = log.with_name("ideas.md")
+        ideas.write_text("## Door\n- [picked] Door: Check in party members: Ref: 1. One by one.\n",
+                         encoding="utf-8")
+        self.assertIn("Shipping group: Door: Check in party members\nShared file stays: no",
+                      self.check(IDEAS, ".scratch/door"))
+
+    def test_ship_single_old_pick_keeps_other_work(self):
+        self.ideas_case("only-raw")
+        ideas = self.root / ".scratch/door/ideas.md"
+        pick = "- [picked] Check in party members: one by one\n"
+        text = "## Picked\n" + pick + "\n## Door\n" + pick + "- [parked] Late guests: wait outside\n"
+        ideas.write_text(text, encoding="utf-8")
+        output = self.check(IDEAS, ".scratch/door")
+        self.assertIn("Shipping group: Check in party members\nShared file stays: no", output)
+        self.assertIn("Parked idea: Late guests", output)
+        self.assertNotIn("Ungrouped pick:", output)
+        ideas.write_text(text.replace("one by one", "Goal: Faster check-in"), encoding="utf-8")
+        self.assertIn("Ungrouped pick:", self.check(IDEAS, ".scratch/door"))
 
     def test_ship_keeps_a_pick_that_shares_a_grouped_title(self):
         self.ideas_case("only-raw")

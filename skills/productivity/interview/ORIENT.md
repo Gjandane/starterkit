@@ -4,7 +4,9 @@ Step one of the interview, inside a repo. Skip it outside a repo. It reports and
 
 ## 1. Resume check
 
-An ideas file or a named Feature group selects an interview through the [discovery map](../brainstorm/FEATURE-GROUPS.md). Use the requested group, or the map's active group. A `Shipped:` group is finished: say so and offer the next unshipped group instead. When its effort has a log, resume it. Otherwise start at step 2 with all that group's picks. A log path selects that log directly.
+For a trial reference or copied answer [find the owning record](../TRIALS.md#find-the-record) first. Its verified owner selects the group. Otherwise a log path selects that log directly, and an ideas file or group name selects the requested group or, by default, the active one.
+
+For a group follow the [discovery map](../brainstorm/FEATURE-GROUPS.md). For picks without a `Goal:`, apply the map's **Older files** rule first. A `Shipped:` group is finished: say so and offer the next unshipped group instead. When its effort has a log, resume it. Otherwise start at step 2 with only that group's picks.
 
 Without an argument, look for open or waiting interviews and discovery maps with unfinished groups in `.scratch/*/`. When any match, ask one question in the [Question format](SKILL.md#question-format): the active group of each map and each standalone open log is a choice, and the last choice is a fresh start, which runs from step 2.
 
@@ -25,7 +27,7 @@ In full:
 
 - the glossary
 - the Architecture doc
-- the selected group's entry in the discovery map and the bucket sections of its picks and Example, when the concern comes from brainstorm
+- for a [group interview](INTERVIEW-LOG.md#group-log), the selected group's entry, its picks' topic sections, the shared example and linked Walkthrough steps. Follow trial fields onto continuation lines in older files. Only the group's picks enter questions and options, even when the same topic holds other trials
 - the ADRs and specs linked from matched Modules, by following each matched Module's `Specs:` and `ADRs:` lines. A `none` there means the docs hold no such link; say so in the findings
 
 By title only: the Spec index and the ADR folder listing.

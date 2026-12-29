@@ -2,8 +2,8 @@
 
 The [finished interview](../interview/SKILL.md#done) decides whether to offer a pass before `to-spec`. With a log path:
 
-- **Audit** when asked to review how the decisions work together, even with a saved need.
-- **Need** otherwise: the one the user names, else the log's `Discovery pass:` line.
+- **Audit** with `--audit` after the log path or an explicit request to review the decisions together. This takes precedence over a saved need.
+- **Need** otherwise. Use the need the user names, else the log's `Discovery pass:` line. If neither names a need, ask whether to audit or explore a new need.
 
 The log is read-only here: only a related [pick](#a-pick) writes it.
 
@@ -12,7 +12,7 @@ The log is read-only here: only a related [pick](#a-pick) writes it.
 1. Read in full the Interview log and, in a repo, the glossary and the Architecture doc.
 2. Read in full the [ideas file](IDEAS-FILE.md) the Concern links, else `ideas.md` in the log's folder. Create it when absent. The **current group** is the Feature group the Concern names, else the log's concern.
 
-This pass stays on the current group, with no resume or switch offer.
+Stay on this group. [Check linked answers](../LINKED-ANSWERS.md) read-only first. On pending revision or conflict print the [interview command](#ending) and stop.
 
 ## Walkthrough
 
@@ -28,7 +28,7 @@ Sort picks by goal. If unclear, offer both readings and await the answer. Withou
 - **Related**: same goal. Tag it `picked`, add it to the group's Picks and [check](FEATURE-GROUPS.md#check) before writing its log. Merge only missing entries under the pick's title:
   - Concern: the pick in the member list.
   - Facts found: its Walkthrough `Evidence:` line and its trial state (`skipped`, `pending` with its link, or `run` with its Result), each opening with the pick's title.
-  - Settled decisions: each Correction the user made in a trial, as its own `D` tagged `(agreed, untested)`, unless it contradicts a decision.
+  - Settled decisions: [scoped answers](../LINKED-ANSWERS.md#in-a-group-interview) and each nonconflicting trial Correction as its own `D` tagged `(agreed, untested)`.
   - Open questions: new `brainstorm` questions (combine small picks as in [Select](FEATURE-GROUPS.md)), pending verdicts `(brainstorm, verdict pending)` and one question citing `D<n>` per decision the pick or correction affects. Leave all decisions settled [until answered](../interview/INTERVIEW-LOG.md#shape).
   - Set `Status: open` and remove `Final confirmation:`. Only during a pre-spec pass, add `Discovery pass: <need, or audit>` if absent. [Link](../interview/INTERVIEW-LOG.md#saving) the map's `Open questions:` to the first new question.
 - **Distinct**: another goal. Follow [Final advice](FEATURE-GROUPS.md#final-advice) through agreement and Select, preserving the current group's folder and recording dependencies.

@@ -3,7 +3,7 @@
 # for Verify steps that drive skills against it. The folder becomes a git repo
 # with one commit; the app's tests run with `node --test`, no install needed.
 # Usage: scripts/seed-fixture.sh <variant> <folder>
-#   variant  single | multi | shipped | index-only | effort | base-failure | daily-report | recurrence | greeting | room | blind-app | blind-log | blind-plan | blind-control
+#   variant  single | multi | shipped | index-only | effort | base-failure | daily-report | recurrence | greeting | room | blind-app | blind-log | blind-plan | blind-control | offline-save
 #   folder   absent or empty, outside this repo, as /c/... or C:/...
 # Variants:
 #   single      billing and orders Modules, setup docs (local tracker,
@@ -32,6 +32,7 @@
 #               passes from clean starts. Requires Python 3.
 #   greeting    small offline command with a narrow plan and seven tests
 #   room        fictional desk and wall bed, with a follow-up choice
+#   offline-save  fictional address book with slow and fixed saves
 # Blind variants (spec 0013's comparative Eval) hold only setup docs and their
 # own files, with no Billing and Orders app. Each seed is the same commit, with
 # neutral git metadata, and the output prints the brief to send:
@@ -52,7 +53,7 @@ SEEDS="$ROOT/skills/engineering/setup-skills"
 
 [ $# -eq 2 ] || { sed -n '5,7p' "$0"; exit 2; }
 VARIANT="$1"
-VARIANTS="single|multi|shipped|index-only|effort|base-failure|daily-report|recurrence|greeting|room|blind-app|blind-log|blind-plan|blind-control"
+VARIANTS="single|multi|shipped|index-only|effort|base-failure|daily-report|recurrence|greeting|room|blind-app|blind-log|blind-plan|blind-control|offline-save"
 [[ "$VARIANT" =~ ^($VARIANTS)$ ]] || { echo "FAIL unknown variant '$VARIANT' (${VARIANTS//|/, })"; exit 2; }
 
 # Turn any form (C:/..., C:\..., /tmp/...) into /c/... so drive-skill.sh accepts it.
@@ -106,7 +107,7 @@ EOF
   printf '@AGENTS.md\n' >"$WORK/CLAUDE.md"
 }
 
-case "$VARIANT" in blind-*|greeting|room) layer "$VARIANT" ;; *) layer app ;; esac || exit 1
+case "$VARIANT" in blind-*|greeting|room|offline-save) layer "$VARIANT" ;; *) layer app ;; esac || exit 1
 [ -f "$WORK/gitignore" ] && mv "$WORK/gitignore" "$WORK/.gitignore"
 case "$VARIANT" in
   single) setup_docs single ;;
@@ -139,6 +140,7 @@ case "$VARIANT" in
   greeting) echo 'brief: "Audit this app: how could we improve it?"' ;;
   room) echo 'brief: "Help me plan the fictional room in README.md."'
         echo 'pick: "Tuck the bed under the desk."' ;;
+  offline-save) echo "start: node server.js" ;;
   blind-app) echo 'brief: "Help me improve the player experience."'; echo "start: node server.js" ;;
   blind-log) echo 'brief: "What might we regret building this way?"' ;;
   blind-plan) echo 'brief: "Plan a vegetable garden. I travel one week in four."' ;;

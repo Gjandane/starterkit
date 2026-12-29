@@ -46,14 +46,19 @@ def title(text):
     return re.sub(r"[*`]", "", text).strip().casefold()
 
 
+def pick_title(block):
+    """A numbered title can contain colons before the Ref field."""
+    return block[0].split(": Ref:" if ": Ref:" in block[0] else ":", 1)[0].strip()
+
+
 def name_of(block):
-    return title(block[0].split(":")[0])
+    return title(pick_title(block))
 
 
 def status(tags):
     """The one tag that decides what happens to an idea with several."""
     tags = re.split(r", *", tags.casefold())
-    return next(tag for tag in ("rejected", "interviewed", "picked", "parked", "raw") if tag in tags)
+    return next(tag for tag in ("rejected", "parked", "interviewed", "picked", "raw") if tag in tags)
 
 
 def slug(heading):
@@ -139,6 +144,18 @@ class Ideas:
                 found.update((i, group) for i in (exact if len(same) > 1 else same))
         return found
 
+    def loose(self, members):
+        """A tagged bucket entry governs a repeated older Picked summary."""
+        names = {name_of(block) for section, tag, block in self.ideas if section != "picked" and tag}
+        return [(tag, block) for i, (section, tag, block) in enumerate(self.ideas)
+                if i not in members and not (section == "picked" and name_of(block) in names)]
+
+    def older_pick(self):
+        """One pick without a Goal predates explicit groups."""
+        picks = [block for tag, block in self.loose({}) if tag in ("picked", "interviewed")]
+        if not self.groups and len(picks) == 1 and not any("Goal:" in line for line in picks[0]):
+            return pick_title(picks[0])
+
     def remaining(self, shipping):
         """(kind, lines, whether it keeps the file) for all that outlives the shipping group."""
         found, members = [], self.members()
@@ -147,12 +164,10 @@ class Ideas:
                 picks = [line for i, idea in enumerate(self.ideas) if members.get(i) == name
                          for line in idea[2]]
                 found.append(("Remaining group", [name], True, lines + picks))
-        # An older Picked summary repeats a pick that its bucket line governs, if that line has a tag.
-        names = [name_of(block) for section, tag, block in self.ideas if section != "picked" and tag]
-        loose = [(tag, block) for i, (section, tag, block) in enumerate(self.ideas)
-                 if i not in members and not (section == "picked" and name_of(block) in names)]
+        loose = self.loose(members)
+        shipped_pick = title(shipping) if shipping and not self.groups else None
         for tag, block in loose:
-            if tag == "picked":
+            if tag == "picked" and name_of(block) != shipped_pick:
                 found.append(("Ungrouped pick", block, True, block))
         waiting = [title(match[1]) for match in map(LINK.search, self.trials) if match]
         found += [("Pending trial", [line], True, [line]) for line in self.trials]
@@ -183,15 +198,15 @@ def report(role, ideas, shipping, effort):
             print("  Linked file to keep: " + shown(path))
 
 
-def linked_maps(log):
-    """Each ideas file that the Interview log's Concern links."""
+def concern_lines(log):
+    """Read the map and pick from the same Concern."""
     lines, concern = [], False
     for line in read_lines(log):
         if line.startswith("## "):
             concern = line[3:].strip().casefold() == "concern"
         elif concern:
             lines.append(line)
-    return {path for _, path in links(lines, log.parent) if path.name == "ideas.md"}
+    return lines
 
 
 def refuse(effort, reason, files):
@@ -202,7 +217,8 @@ def refuse(effort, reason, files):
 def find(effort):
     """(shared file, shipping group, second ideas file), or exit 1 naming the candidates."""
     local, log = effort / "ideas.md", effort / "interview-log.md"
-    linked = linked_maps(log) if log.is_file() else set()
+    concern = concern_lines(log) if log.is_file() else []
+    linked = {path for _, path in links(concern, effort) if path.name == "ideas.md"}
     files = {path: Ideas(path) for path in effort.parent.glob("*/ideas.md")}
     files.update((path, Ideas(path)) for path in linked if path.is_file())
     claims = {path: ideas.claims(effort) for path, ideas in files.items()}
@@ -220,13 +236,23 @@ def find(effort):
         if owner not in linked and candidates != {local}:
             refuse(effort, "the Interview log does not link the file whose group points here.", candidates)
         return files[owner], claims[owner][0], files.get(local) if owner != local else None
-    # A lone local file may hold only parked notes, or older picks without groups. Open groups
-    # that point elsewhere are another effort's: sitting in this folder does not make them ours.
+    # Older maps have no back link. Only a matching log can retire their single pick.
+    if len(linked) == 1 and candidates == linked and linked <= set(files):
+        ideas = files[next(iter(linked))]
+        if not ideas.groups:
+            pick = ideas.older_pick()
+            if pick:
+                plain = LINK.sub(r"\1", " ".join(concern)).replace("**", "")
+                match = re.search(r"\bPicks?:\s*(.+)", plain, re.I)
+                if match and not re.match(re.escape(title(pick)) + r"(?:\.(?:\s|$)|$)",
+                                          title(match[1]), re.I):
+                    refuse(effort, "the log names a different pick from " + pick + ".", candidates)
+                if not match:
+                    pick = None
+            return ideas, pick, None
+    # Local notes without a map link stay separate from any shipping group.
     if candidates == {local} and local in files and not files[local].open_groups():
         return files[local], None, None
-    # An older file without groups has no `Interview effort:`, so the log's link alone names it.
-    if len(linked) == 1 and candidates == linked and linked <= set(files) and not files[min(linked)].groups:
-        return files[min(linked)], None, None
     refuse(effort, "no group in a linked file has this folder as its Interview effort, "
            "or the linked file is missing.", candidates)
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for the relative-link, heading-link and word-limit rules in
+# Tests for the relative-link, heading-link, word-limit and test-cover rules in
 # scripts/check.sh, through its command line: a disposable plugin with valid
 # links, broken prose links, and broken looking links in inline code and fenced
 # blocks, then a copy of this plugin at the word limits. Exit 1 on any failure.
@@ -18,7 +18,7 @@ fail() { echo "FAIL $1: $2"; FAILS=$((FAILS + 1)); }
 P="$BASE/plugin"
 S="$P/skills/misc/demo"
 mkdir -p "$S/refs" "$P/scripts"
-cp "$HERE/check.sh" "$HERE/list-skills.sh" "$P/scripts/"
+cp "$HERE/check.sh" "$HERE/list-skills.sh" "$HERE/count-words.py" "$P/scripts/"
 printf '%s\n' '- [demo](./demo/SKILL.md)' > "$P/skills/misc/README.md"
 printf 'sibling\n' > "$S/SIBLING.md"
 printf 'See [sibling](../SIBLING.md), [section](../SIBLING.md#part), [web](https://example.com/x.md), [here](#top) and [up](../SKILL.md).\n' > "$S/refs/DEEP.md"
@@ -135,6 +135,26 @@ out="$(run)"
 [ "$(grep -c '^FAIL' <<<"$out")" = 1 ] && grep -qF "broken relative link to 'LOST.md'" <<<"$out" || fail missing-file "expected one broken-link failure: $out"
 heading_pages
 
+# A test covers each skill script that its covered scripts import, also through
+# another script. One it misses is named with the file that imports it.
+mkdir -p "$S/scripts"
+printf 'import json\nimport reader\n' > "$S/scripts/run.py"
+printf 'def load():\n    from words import split\n    return split\n' > "$S/scripts/reader.py"
+printf 'split = str.split\n' > "$S/scripts/words.py"
+D=skills/misc/demo/scripts
+# covers_case <id> <Covers: files> <failures>: that many failures, each a missing import.
+covers_case() {
+  printf '"""Demo.\nCovers: %s\n"""\n' "$2" > "$P/scripts/test_demo.py"
+  out="$(run)"
+  [ "$(grep -c '^FAIL' <<<"$out")" = "$3" ] && [ "$(grep -c "^FAIL scripts/test_demo.py: 'Covers:' lacks" <<<"$out")" = "$3" ] || fail "[$1]" "expected $3 missing imports: $out"
+}
+covers_case imports-missing "$D/run.py" 2
+grep -qF "lacks '$D/words.py', which '$D/reader.py' imports" <<<"$out" || fail "[imports-missing]" "does not name words.py and its importer: $out"
+covers_case one-missing "$D/run.py $D/reader.py" 1
+covers_case all-named "$D/run.py $D/reader.py $D/words.py" 0
+covers_case whole-folder "$D/" 0
+rm -r "$P/scripts/test_demo.py" "$S/scripts"
+
 # Word limits of brainstorm: 1,200 in its main file, 4,133 in all its Markdown.
 # Each case is a copy of the whole plugin. Its brainstorm keeps only the
 # frontmatter and the headings that links need, so the real text can grow to the
@@ -152,8 +172,8 @@ PY=python; command -v python >/dev/null 2>&1 || PY=python3
 main_words() { "$PY" "$HERE/count-words.py" "$W/SKILL.md" | tr -d '\r'; }
 all_words() { find "$W" -name '*.md' -exec cat {} + > "$BASE/all.md"; "$PY" "$HERE/count-words.py" "$BASE/all.md" | tr -d '\r'; }
 # pad <file> <count>: add that many words in a paragraph of their own, the last
-# two parted by a non-breaking space.
-pad() { { echo; for ((i = 2; i < $2; i++)); do printf 'word '; done; printf 'last\302\240words\n'; } >> "$1"; }
+# three separated by a non-breaking space and an em space.
+pad() { { echo; for ((i = 3; i < $2; i++)); do printf 'word '; done; printf 'last\302\240two\342\200\203words\n'; } >> "$1"; }
 # limit_case <id> <main> <all> <failure>: with these counts check.sh fails with
 # that line alone, or passes when it is empty.
 limit_case() {

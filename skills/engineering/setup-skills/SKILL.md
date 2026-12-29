@@ -67,7 +67,7 @@ Let the user edit it. Write nothing before they approve. When every doc exists a
 
 **Docs.** Write each absent doc into `docs/agents/`, starting from the seeds in this folder. Never overwrite an existing doc. Adjust `context-docs.md` to the chosen layout (single or multi) by keeping only that layout's paths.
 
-- [issue-tracker-github.md](./issue-tracker-github.md), [issue-tracker-gitlab.md](./issue-tracker-gitlab.md), [issue-tracker-local.md](./issue-tracker-local.md): trackers. "Other" is written from the user's description, and carries the same ticket template with Run metadata, the Model tier line for wayfinder tickets, and the rule that specs are files in `docs/specs/` that the tracker only links to
+- [issue-tracker-github.md](./issue-tracker-github.md), [issue-tracker-gitlab.md](./issue-tracker-gitlab.md), [issue-tracker-local.md](./issue-tracker-local.md): trackers. "Other" is written from the user's description, and carries the same ticket template with Run metadata and the `Needs you` field with its rule, the Model tier line for wayfinder tickets, and the rule that specs are files in `docs/specs/` that the tracker only links to
 - [triage-labels.md](./triage-labels.md): only with `triage`, with the user's overrides applied
 - [context-docs.md](./context-docs.md)
 - [model-tiers.md](./model-tiers.md)
@@ -115,7 +115,7 @@ Print:
 - files written
 - files skipped (already present)
 - files deleted (migration only)
-- for a kept `issue-tracker.md`, when it lacks any of these, one comparison hint naming each gap and the matching seed to copy it from: `## Ticket template`; a `**Spec:**` line in that template; on a local Markdown tracker, guidance for blockers in another effort, and a `Base:` line naming the folder `.scratch/` paths resolve against. A custom convention for either of the last two counts
+- for a kept `issue-tracker.md`, when it lacks any of these, one comparison hint naming each gap and the matching seed to copy it from: `## Ticket template`; a `**Spec:**` line in that template; a `**Needs you:**` field with its rule; on a local Markdown tracker, guidance for blockers in another effort, and a `Base:` line naming the folder `.scratch/` paths resolve against. A custom convention for either of the last two counts
 - for a kept `model-tiers.md` with no effort columns or no `exacting` row, one line naming the gap and the seed to copy it from
 - one next-step line: when the repo has source and any Context doc checked in step 1 is missing, "run `bootstrap-context` to write the missing Context docs from the code"; otherwise "run `/interview-with-docs` to start"
 - a second next-step line, only with a runnable App and no `.claude/skills/verify-*/`: "run `/starterkit:setup-verify`" (Codex: `$starterkit:setup-verify`). Printed, never chained

@@ -38,10 +38,15 @@ if args.calls or args.last:
 
 def blocks(event):
     """Yield (kind, text) for each content block of a stream event."""
-    content = (event.get("message") or {}).get("content") or []
+    message = event.get("message")
+    if not isinstance(message, dict):
+        return
+    content = message.get("content") or []
     if isinstance(content, str):
         content = [{"type": "text", "text": content}]
     for b in content:
+        if not isinstance(b, dict):
+            continue
         if b.get("type") == "text":
             yield "TEXT", b["text"]
         elif b.get("type") == "tool_use":

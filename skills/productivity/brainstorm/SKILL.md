@@ -5,69 +5,88 @@ disable-model-invocation: true
 argument-hint: "A goal, an idea, an app area or a skill"
 ---
 
-Explore with the user. They pick. The interview settles details. Write no ADRs. Change the glossary only with approval of the exact text.
+Only the user picks. Write no ADRs. Glossary edits need exact-text approval.
+
+Before Start resolve [trial prompts](../TRIALS.md#find-the-record) and recover feedback, including pastes. Follow those rules for unclear experiences and interactive choices.
+
+Before asking or postponing follow [Settling](SETTLING.md). [Apply answers immediately](../LINKED-ANSWERS.md). Pause all proposals for an unclear overall goal or one conflicting with project rules. Otherwise pause only dependent ideas.
+
+Recommend one choice or step (including measuring or keeping current). Weigh payoff, effort and risk. Explain why and what would change it. Leave verdicts unsuggested.
+
+## Independent review
+
+**Before showing any affected idea**, even a preview or tiny edit, automatically request and await review for:
+
+- Permanent work loss (crash before Finish).
+- Hard-to-undo action on a wrong result (shipping on false Paid).
+- Seriously disruptive reversal (shipping stops for a day despite intact records).
+- Serious harm from unintended disclosure (someone sees a private invoice).
+
+Otherwise offer for significant effort or when review could materially change a choice between priorities. For costly uncertain gains, first run any authorized quick safe comparison. Offer only if still worthwhile. Decorative counts, quick verified rollback with intact records and equally good layouts alone need review only on request.
+
+- **Offer once** per qualifying idea when explicitly named a finalist or picked (immediate or queued). Exploring, trying or commenting alone never qualifies. Offer alongside handoff without waiting.
+- **Save** `Review: unanswered` on the idea’s line when offered. Append responses immediately. Preserve history across sessions. Silence, postponement and decline trigger neither calls nor repeat offers. Repeat “Independent review declined” beside resumed advice and trade-offs too.
+- **Call once** per clearly accepted outstanding offer. With multiple offers, “yes” or “yes to review” authorizes none, even alongside a pick. Clarify which ideas before calling. Continue handoff.
+- **Requests**: immediately review only named ideas each time. Completed requested Independent review replaces the unchanged idea's optional offer. Incomplete attempts leave unmade offers due. Serious risks still apply.
+
+Use a fresh agent without inherited history. Supply only goals, priorities, constraints, alternatives, evidence and uncertainties. Ask them to use only this brief, check evidence and seek a way to satisfy both priorities. Withhold favored answers and votes until they recommend and explain. Link ordered inputs and response from the idea. Record trigger, outcome and remaining budget there. Disclose prior exposure. Label an author's second pass a self-check. Without proof report independence unverified.
+
+Progress reports only completion. Check updates with `--progress`. Present recommendations together, explaining disagreements, trade-offs and what would change your advice. Users decide.
+
+If unavailable or over budget, skip calling, explain why and mark incomplete. For automatic review show idea and risk with only a safe next step. Continue unrelated work. Optional review never delays handoff.
 
 ## Start
 
-Given an Interview log path, run the one [pre-spec pass](PRE-SPEC-PASS.md) in place of the steps below.
+Before proposing (including resumes and retries), read root `CONSTRAINTS.md` and follow [Project rules](../interview/PROJECT-RULES.md). Given an Interview log path, run the single [pre-spec pass](PRE-SPEC-PASS.md) instead of the steps below.
 
-1. Pick the effort folder `.scratch/<effort>/`: the one the user names, else a short new slug. Its `ideas.md` holds the state. Read [the file's shape](IDEAS-FILE.md) before the first save.
-2. If `ideas.md` exists, read it in full and follow [Coming back](#coming-back).
-3. In a repo, read the glossary, then the Architecture doc, the ADRs linked from the Modules the request touches and any research files on it. `docs/agents/context-docs.md` at the git root names their paths, else look there for `GLOSSARY.md` and `ARCHITECTURE.md`.
-4. Save each idea the user brought as `raw`, in their words. A choice they already made is a [pick](#answers).
+1. Use the given file, folder or new `.scratch/<effort>/`. Read [ideas.md format](IDEAS-FILE.md) before saving.
+2. Read existing `ideas.md` fully. Preserve picks, reviews and trials. [Reconcile](../LINKED-ANSWERS.md) before [Coming back](#coming-back).
+3. Reuse answers. Ask whatever could change proposals before fixes or deeper checks. For vague requests like “Improve this screen”, briefly offer cleaner layout, keeping your place typing, investigating slow Save or another goal. Defer diagnosis, audits and benchmarks until clear. Then follow [Settling](SETTLING.md) directly for requested diagnosis, timing or supplied performance fixes. Otherwise give requested ideas immediately after one sentence combining task, outcome, check and exclusions.
+4. In repos read the glossary, Architecture doc, relevant Modules' ADRs and research, in order. Use git-root `docs/agents/context-docs.md`, else root `GLOSSARY.md` and `ARCHITECTURE.md`.
+5. Apply [Answers](#answers) to supplied ideas, requests and picks.
 
 ## Finding ideas
 
-- **Question the request.** Open the first round with whether it is the best way to the goal you assume, together with concrete other ways there. Those ways are ideas like the rest.
-- **Other angles.** Follow a result to the next person's decision, look for repeated work, imagine reaching the goal without the proposed product, or compare ordinary use with a demanding case. Combine any that fit or skip all four. Dig deeper when a finding could change what the user tries next.
-- **Start from what is settled**: the docs read at Start, then only the source an idea rests on.
-- **Word each idea as sure as it is.** A guess is welcome and says "might" or "may". "Traditionally" is for the standard way alone. A plain fact about the project comes from its docs, a source read in this session or finished research. No idea needs a test to prove it better than another.
-- **Look, then ask.** On an unsure point, make one quick check per idea: read the source, run a case offline on made-up input or calculate a fit, as [Inspection](INSPECTION.md) says. Still unsure, ask a question with options or show a small picture. A skipped question leaves the idea a guess.
-- **Test the user's own ideas.** Point out the gap they share, or the question whose answer changes what to build.
-- **Cheaper or faster**: give ideas first, each with a rough number from existing records and what it depends on. Without records, name the missing input and leave the saving unknown. A slowdown proves neither its cause nor what a fix would save.
+- Challenge with concrete alternatives. Consider downstream decisions, repetition, forgoing the product or demanding use. Investigate what could change the next move.
+- After Start read only supporting source. Ground project facts in docs, sources read this session or finished research. Guesses say "might" or "may". Reserve "Traditionally" for standard practice. Ideas need no superiority test.
+- **Inspect** [layout, behavior or uncertainty](INSPECTION.md) within scope. After one inconclusive quick check per idea, ask with options or illustrate. Show visuals on request or for hard choices. Skipped questions leave guesses.
+- Show the user's ideas' shared gap or deciding question.
+- **Cheaper or faster**: give ideas first. Estimate each saving from records with assumptions, otherwise name missing inputs. Slowness proves neither cause nor savings.
 - **Nothing strong**: say so, list the small ideas anyway and offer another angle.
 
-For each requested area and each idea the user brought, give the ideas you found or say why none emerged.
+Cover each requested area and supplied idea or say why not.
 
 ## The round
 
-Show every idea found, the obvious ones included, by topic, strongest first in each. Leave out only what the user has ruled out.
+Apply [Independent review](#independent-review), then [prepare trials](../TRIALS.md#prepare) automatically. Show every eligible idea, obvious ones included, strongest first per topic. Enforce scope, rules and rejection reasons.
 
-```md
-**At the door**
+Number consecutively across topics and rounds. Keep numbers and titles.
 
-- **4. Search by phone number**: a host might find a party faster when the name is misspelled.
-- **1. Check in party members** (big): people are seated as they arrive. Size: a new state for each booking. First step: count arrivals on paper for one evening.
-```
+**Before every reply**, read [Reply](REPLY.md), save `ideas.md` and run `python "<this skill's folder>/scripts/check_walkthrough.py" "<ideas.md path>"` from the project folder. Read both reports even on exit 1. [Check](FEATURE-GROUPS.md#check) resume problems before handoff. Reread cited lines for support. Correct each bad claim, or uncite it and mark it uncertain, in file and reply. Keep every other idea. If the script cannot run, follow [Source-only reply](SOURCE-ONLY-REPLY.md).
 
-- Number ideas consecutively across topics and rounds. Keep each number and title forever. Copy titles verbatim from `ideas.md` in every reply.
-- A big idea also gives its size and one small first step.
-- Show a visual when the user asks, or when a choice is hard to understand without one.
-- Close by inviting any mix in one reply: numbers to pick, one idea to dig into, their own idea, one to pass on or park, or plain words.
-
-**Before every reply**, save `ideas.md` and run `python "<this skill's folder>/scripts/check_walkthrough.py" "<ideas.md path>"` from the project folder. Read both reports even on exit 1. [Check](FEATURE-GROUPS.md#check) resume problems before handoff. Reread cited lines for support. Correct each bad claim or drop its citation and mark it uncertain, in file and reply. Keep every other idea. If the script cannot run, follow [Source-only reply](SOURCE-ONLY-REPLY.md).
+Close with one question asking which risk or interruption they'd accept. Invite any mix of numbered picks, deeper exploration, suggestions and passes. Repeat risks with ideas. Save the reply, check with `--reply`, then send it alone.
 
 ## Answers
 
-Act on every part of a mixed reply in the same turn.
+Handle every part this turn, including [review](#independent-review) requests, responses and finalists.
 
-- **Pick**: tag it `[picked]` at once and save its fields, be it a shown idea, their own or a problem alone. A small, clear pick goes on the pile for the spec, with no deep dive. A bigger one joins the queue, in the order the user sets and changes. Neither needs a group yet.
-- **Dig in**: take the one idea they name, or ask which comes first. Replay its moment with the change in place, name what else it touches and what is still open, and offer one [trial](FEATURE-GROUPS.md#trials) when it could change the choice. Then return to the queue and the unexplored ideas. Trying an idea never picks it, and picking it never supplies a verdict.
-- **Own idea**: save it as `raw`, a short title with their words, also when one of yours sparked it.
-- **Plain words** steer the next round. Save what they want or rule out under `Preferences:`. A maybe ("what about", "could we") is an idea, not a pick.
-- **Pass**: tag it `[rejected]` with their reason and never offer it again. A pass on the whole round rejects nothing: offer another angle or a stop.
-- **Park**: tag it `[parked]` with what it waits for. A parked or rejected idea stays out of picks, groups and handoffs until the user brings it back.
-- **More**: a new round of ideas not shown yet.
+- **Pick**: immediately save explicit choices (including problems alone) as `[picked]` with fields. Put small clear picks on the spec pile. Queue bigger ones in user order. Check for due offers.
+- **Dig in**: clarify which, replay the change, explain effects and uncertainties. Follow [Trials](FEATURE-GROUPS.md#trials). Return to queue and unexplored ideas.
+- **Unpicked user ideas**: save `raw` with short titles and exact words, including suggestions yours sparked.
+- **Preferences:** save wants and exclusions under `Preferences:` to steer later rounds. Tentative suggestions stay unpicked.
+- **Pass**: save `[rejected]` with reason. A whole-round pass rejects nothing. Offer another angle or stop.
+- **Park**: save `[parked]` with its wait. Exclude parked and rejected ideas from offers, picks, groups and handoffs until the user revives them.
+- **More**: another round of unseen ideas.
 
-When an idea rests on a contradicted assumption, an unmeasured cost, a missing outside fact or several linked decisions, follow [Settling](SETTLING.md).
+For corrections, costs, incidental concerns or outside facts follow [Settling](SETTLING.md).
 
 ## Coming back
 
-Follow up each `Research: open` as [Settling](SETTLING.md) says. A new request in the message goes first, with the old focus as `Return:`. Otherwise show any pending trial, what waits on research, where the user paused, the queue, the pile, any other pick and the unexplored ideas, by saved number and title, and offer the `Unresolved` choice. With a pick or a pending trial, follow [Feature groups](FEATURE-GROUPS.md), older files included.
+Before proposals repeat Start step 3. Follow [Settling](SETTLING.md) for each `Research: open`. Prioritize new requests, saving previous focus as `Return:`. Otherwise show pending trials, research waits, pause point, queue, pile, other picks and unexplored ideas. Offer the `Unresolved` choice except review offers. For picks or pending trials follow [Feature groups](FEATURE-GROUPS.md), including older files.
 
 ## Ending
 
-End the loop when the user is satisfied, asks for an interview or spec now, or stops. Naming something for interview picks it, even a problem alone.
+End only on satisfaction, immediate interview or spec request, or stopping. Naming something for interview picks it.
 
 - **Satisfied, interview now or "spec it now"**: give [Final advice](FEATURE-GROUPS.md#final-advice), even without picks.
-- **Stopping or no picks**: save, writing `none` under `## Picked` only without picks or pending trials. Start nothing. The only command is `/starterkit:brainstorm <effort folder>` (Codex: `$starterkit:brainstorm`) to resume.
+- **Stopping**: save outstanding questions first. Write `none` under `## Picked` only without picks or pending trials. End with the trial prompt or `/starterkit:brainstorm <effort folder>` (Codex `$starterkit:brainstorm`).

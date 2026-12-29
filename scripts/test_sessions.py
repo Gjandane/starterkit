@@ -106,6 +106,40 @@ with tempfile.TemporaryDirectory() as tmp:
     check("joined by the next add", run("add", p.path("06"), "--session", C), 0, C)
     same("one line again", p.read("06"), ticket("06: Merged", sessions=", ".join((A, B, C))))
 
+    # A bare add on a ticket that closed without a session keeps the gap in sight.
+    gap = "earlier build unrecorded"
+    p = project("gap", t01=ticket("01: Late", "resolved"))
+    out = run("add", p.path("01"))
+    check("a bare add after closing", out, 0, "recorded on 01: " + A, gap + " on 01", "--session self")
+    same("said in one line", out[1].count(gap), 1)
+    same("the gap is on the line", p.read("01"), ticket("01: Late", "resolved", gap + ", " + A))
+    for target in (p.effort, p.path("01")):
+        check("listed as a gap", run("list", target), 0, A + "\t01", "no session recorded: 01: Late", absent=(gap,))
+    check("mark still refuses", run("mark", p.effort, "--session", A), 1, "no session recorded: 01", absent=("not reviewed",))
+    check("unless accepted", run("mark", p.effort, "--session", A, "--accept-unrecorded"), 0, "No session recorded: 01")
+    check("the same bare add again", run("add", p.path("01")), 0, "already on 01", absent=(gap,))
+    check("a second later session", run("add", p.path("01"), claude=B), 0, "recorded on 01: " + B, absent=(gap,))
+    same("one gap stays", p.read("01"), ticket("01: Late", "resolved", ", ".join((gap, A, B))))
+    check("the builder is named", run("add", p.path("01"), "--session", C), 0, "recorded on 01: " + C, absent=(gap,))
+    same("the gap is gone", p.read("01"), ticket("01: Late", "resolved", ", ".join((A, B, C))))
+    check("and mark counts it", run("mark", p.effort, *(x for r in (A, B, C) for x in ("--session", r))), 0, "wrote",
+          absent=("No session recorded",))
+    for ref in (A, "self"):
+        p.put("01", ticket("01: Late", "resolved", gap + ", " + A))
+        check("a listed session is the builder: " + ref, run("add", p.path("01"), "--session", ref), 0, "recorded on 01: " + A)
+        same("gap removed: " + ref, p.read("01"), ticket("01: Late", "resolved", A))
+    p.put("01", ticket("01: Late", "resolved"))
+    run("add", p.path("01"), "--session", "self")
+    same("a late builder leaves no gap", p.read("01"), ticket("01: Late", "resolved", A))
+    run("add", p.path("01"), claude=B)
+    same("nor does a session after a recorded build", p.read("01"), ticket("01: Late", "resolved", A + ", " + B))
+    for name, fields in (("open", {}), ("wontfix", {"status": "wontfix"}),
+                         ("Prerequisite", {"status": "resolved", "extra": "\n**Prerequisite:** yes\n"}),
+                         ("Not run", {"status": "resolved", "end": "\n**Not run.** Nothing ships.\n"})):
+        p.put("02", ticket("02: Other", **fields))
+        check("no gap, %s" % name, run("add", p.path("02")), 0, "recorded on 02", absent=(gap,))
+        same("line, %s" % name, p.read("02"), ticket("02: Other", sessions=A, **fields))
+
     # References: an ID, a sub-agent, a transcript path and a Codex link.
     for given, wanted in (
             (r"C:\Users\x\.claude\projects\p" + "\\" + A + ".jsonl", A),
@@ -203,6 +237,13 @@ with tempfile.TemporaryDirectory() as tmp:
          ["# Retro done: ship-it", "Sessions: %s, %s" % (A, B)])
     check("current", run("status", p.effort), 0, "retro current")
     same("a finished retro is not due", run("due", p.path("02")), (0, ""))
+    # Git can write the tickets and the marker of one merge in the same instant.
+    tied = marker.stat().st_mtime_ns
+    os.utime(p.path("02"), ns=(tied, tied))
+    check("a ticket as old as the marker", run("status", p.effort), 0, "retro current")
+    os.utime(p.path("02"), ns=(tied + 1_000_000, tied + 1_000_000))
+    check("a ticket newer than the marker", run("status", p.effort), 1, "changed after the review: 02")
+    os.utime(p.path("02"), ns=(tied, tied))
     time.sleep(0.02)
     run("add", p.path("02"), "--session", C)
     check("a later build reopens it", run("status", p.effort), 1, "changed after the review: 02", C + " (02)")

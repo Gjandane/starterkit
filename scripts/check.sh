@@ -41,7 +41,7 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   mapfile -t STAMP_HASHES < <(printf '%s\n' "${FILES[@]}" | sed "s|^|$PREFIX|" | git hash-object --no-filters --stdin-paths 2>/dev/null)
   # A file that failed to hash leaves the counts unequal: no fingerprint, full run.
   if [ "${#FILES[@]}" -gt 0 ] && [ "${#STAMP_HASHES[@]}" -eq "${#FILES[@]}" ]; then
-    PRINT="$({ printf '%s\n' "$ROOT"; cat "$HERE/check.sh" "$HERE/list-skills.sh";
+    PRINT="$({ printf '%s\n' "$ROOT"; cat "$HERE/check.sh" "$HERE/list-skills.sh" "$HERE/count-words.py";
       paste <(printf '%s\n' "${FILES[@]}") <(printf '%s\n' "${STAMP_HASHES[@]}"); } | git hash-object --stdin)"
   fi
   if [ "${CHECK_FRESH:-0}" != 1 ] && [ -n "$PRINT" ] && [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$PRINT" ]; then
@@ -306,17 +306,30 @@ if [ "${#LIVE_MD[@]}" -gt 0 ]; then
         print SRC[i] "\t" TARGET[i] "\t" file "\t" LINE[i] "\t" h } }' "${LIVE_MD[@]}")
 fi
 
-# Rule: brainstorm keeps to two word limits (spec 0020): one for its main file
-# and one for all its Markdown together, that file included. Words are counted
-# as count-words.py counts them, rare Unicode spaces aside. Its code has no limit.
+# Rule: brainstorm keeps to the two Markdown word limits in spec 0020.
 PAGES=()
 for f in "${FILES[@]}"; do case "$f" in skills/*/brainstorm/*.md) PAGES+=("$f") ;; esac; done
 if [ "${#PAGES[@]}" -gt 0 ]; then
-  while IFS=$'\t' read -r f problem; do fail "$f" "$problem"; done < <(awk -v main=1200 -v all=4133 '
-    { gsub(/[\r\f\v]|\302\240/, " "); total += NF }
-    FILENAME ~ /\/brainstorm\/SKILL\.md$/ { file = FILENAME; count += NF }
-    END { if (count > main) print file "\t" count " words, over its limit of " main
-      if (total > all) { sub(/[^\/]*$/, "", file); print file "\t" total " words in all its Markdown, over the limit of " all } }' "${PAGES[@]}")
+  PY=python; command -v python >/dev/null 2>&1 || PY=python3
+  if counts="$("$PY" "$HERE/count-words.py" --brainstorm "${PAGES[@]}")"; then
+    # The total includes new shared text. Print the full count too.
+    while read -r n file; do
+      file="${file:-${PAGES[0]}}"
+      if [[ "$file" == */brainstorm/SKILL.md ]] && (( n > 1200 )); then
+        fail "$file" "$n words, over its limit of 1200"
+      fi
+      if [[ "$n" == new ]]; then
+        fail "$file" "new shared text while the full Markdown budget is exceeded"
+        continue
+      fi
+      if [[ "$file" == including-shared || "$file" == existing-shared ]]; then echo "brainstorm $file: $n"; fi
+      if [[ "$file" == total ]] && (( n > 4133 )); then
+        fail "${PAGES[0]%%/brainstorm/*}/brainstorm/" "$n words in all its Markdown, over the limit of 4133"
+      fi
+    done <<<"${counts//$'\r'/}"
+  else
+    fail "brainstorm" "count-words.py could not count every page"
+  fi
 fi
 
 # Rule: every test script names, on a "Covers:" line, the files whose staged
@@ -332,6 +345,58 @@ for f in "${TESTS[@]}"; do
   [ -n "${COVERS[$f]+x}" ] || { fail "$f" "test script lacks a 'Covers:' line naming the files whose change runs it at commit"; continue; }
   for c in ${COVERS[$f]}; do [ -e "$c" ] || fail "$f" "'Covers:' names '$c', which does not exist"; done
 done
+
+# Rule: a test script that covers a Python script also covers each skill script
+# that one imports, through any number of files. Else a commit of the imported
+# script alone skips the test. A script loaded by its path is not seen here.
+if [ "${#TESTS[@]}" -gt 0 ]; then
+  PY=python; command -v python >/dev/null 2>&1 || PY=python3
+  SCRIPTS=()
+  for f in "${FILES[@]}"; do case "$f" in scripts/*.py|skills/*.py) [ -f "$f" ] && SCRIPTS+=("$f") ;; esac; done
+  gaps="$("$PY" -X utf8 - "${#TESTS[@]}" "${TESTS[@]}" "${SCRIPTS[@]}" <<'PYTHON'
+import ast
+import re
+import sys
+from pathlib import Path
+
+count = int(sys.argv[1])
+tests, scripts = sys.argv[2:2 + count], sys.argv[2 + count:]
+
+
+def imports(path):
+    try:
+        tree = ast.parse(Path(path).read_text(encoding="utf-8-sig"))
+    except SyntaxError:
+        return []  # the lint names it
+    names = {n.name for node in ast.walk(tree) if isinstance(node, ast.Import) for n in node.names}
+    names |= {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module}
+    return [s for s in scripts if s != path and Path(s).stem in names]
+
+
+uses = {s: imports(s) for s in scripts}
+for test in tests:
+    line = re.search(r"^#? *Covers:(.*)", Path(test).read_text(encoding="utf-8-sig"), re.M)
+    covers = line[1].split() if line else []
+
+    def covered(path):
+        return any(path == c or c.endswith("/") and path.startswith(c) for c in covers)
+
+    todo, seen = [s for s in scripts if s == test or covered(s)], set()
+    while todo:
+        path = todo.pop()
+        if path in seen:
+            continue
+        seen.add(path)
+        for used in uses[path]:
+            if used.startswith("skills/") and not covered(used) and used not in seen:
+                print(test, used, path, sep="\t")
+            todo.append(used)
+PYTHON
+)" || fail "scripts" "the imports of the covered scripts could not be read"
+  while IFS=$'\t' read -r f used by; do
+    [ -n "$f" ] && fail "$f" "'Covers:' lacks '$used', which '$by' imports"
+  done < <(sort -u <<<"${gaps//$'\r'/}")
+fi
 
 if [ "$FAILS" -gt 0 ]; then echo "$FAILS check(s) failed"; [ -n "$STAMP" ] && rm -f "$STAMP"; exit 1; fi
 [ -n "$STAMP" ] && [ -n "$PRINT" ] && printf '%s\n' "$PRINT" > "$STAMP"

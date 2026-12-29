@@ -82,4 +82,4 @@ The outcome describes the Verify skill, not the product: a product gap leaves it
 
 Read `docs/agents/issue-tracker.md`. Without it, list each gap in the report and file nothing. With it, read the open Issues first, skip a gap already filed, and file each new one through that tracker with the `needs-triage` role, using its label string from `docs/agents/triage-labels.md`. On a local tracker the Issue is a file at `.scratch/verify-follow-ups/issues/<NN>-<slug>.md`, numbered from `01`, outside every effort folder so ship leaves it.
 
-An Issue gives the feature, the steps taken, the result expected and the result observed, in words. It links no evidence file: evidence is ignored by git and replaced by the next run.
+An Issue gives the feature, the steps taken, the result expected and the result observed, in words, under a `Needs you` field by [NEEDS-YOU.md](../NEEDS-YOU.md). It links no evidence file: evidence is ignored by git and replaced by the next run.

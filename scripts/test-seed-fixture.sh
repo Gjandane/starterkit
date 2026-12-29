@@ -232,6 +232,10 @@ else
   stop; fail blind-control "server did not start"
 fi
 
+seed offline-save
+has "$BASE/offline-save" server.js offline-save
+(cd "$BASE/offline-save" && node --test book.test.js) || fail offline-save "save or reset failed"
+
 # Refusals
 mkdir -p "$BASE/full" && touch "$BASE/full/keep.txt"
 bash "$SEED" single "$BASE/full" >/dev/null 2>&1 && fail refuse "seeded into a non-empty folder"

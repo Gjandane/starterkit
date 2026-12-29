@@ -14,6 +14,10 @@ For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#decision), carry age
 
 1. Read the Interview log first: the path given, else the one in `.scratch/<effort>/interview-log.md` the user means (ask when several). When its `Status:` is `open`, stop: write nothing, tell the user to resume the interview. When it is `waiting`, follow [Draft while waiting](#draft-while-waiting) in place of steps 4 to 6.
 
+   For done logs with a `Decision sources:` line, run `python <interview folder>/confirm.py <log>` before synthesis and again before writing. On failure return to Interview to reconcile the source answers and confirm the updated summary. For legacy logs without a stamp, compare the linked answers manually and resume Interview on any mismatch.
+
+   For interactive trials check the [owning record](../../productivity/TRIALS.md#find-the-record) read-only. If ownership is unclear, feedback awaits reconciliation or a verdict is still pending for these picks, return this log to Interview before synthesis. Only a completed interview yields a numbered spec. An agreed route alone settles no design question.
+
 2. Read the Orient reading path for the Modules the log names: glossary and Architecture doc in full, then only the ADRs and specs linked from those Modules. Fall back to the Spec index (`docs/specs/README.md`) for work not yet built. Facts found in the log stands in for code exploration.
 
 3. Sketch the seams at which you will test the feature. Prefer existing seams, at the highest point possible. The fewer seams across the codebase, the better; the ideal number is one. Explore code only as far as this needs.
@@ -23,7 +27,7 @@ For a [stakeholder audit](../wayfinder/STAKEHOLDER-AUDIT.md#decision), carry age
 4. Write the spec to `docs/specs/NNNN-<slug>.md`, whatever the tracker. A tracker issue only links to the file.
    - `NNNN` is the highest number in `docs/specs/` plus one, 4 digits, `0001` when empty. Slug is short kebab-case.
    - Header lines, in order: `Status: draft`, `Amends: <link>` or `Supersedes: <link>` (only when one applies), `Effort: .scratch/<effort>/`. Then a blank line and `# <Title>`.
-   - Every Settled decision appears in the body. Never cite `D` numbers.
+   - Include every current Settled decision once, including agreed refinements for this log’s picks. Exclude superseded and other picks’ terms even from an earlier draft. Trial comments and verdicts alone establish no design decision. Preserve unverified status on skipped revisions. Never cite `D` numbers.
    - For a Feature group log, name every member pick from `## Concern` in the Solution, each served by at least one user story.
    - For a sketchnote study set, read the approved outline linked from the log. Under `## Implementation Decisions`, record:
      - **Approved rules:** the set folder and its three rules files, each by repo-relative path: `style.json` and `principles.md` (drawing rules), `print.json` (print rules). They are the set's fixed copy, and the only rules a builder reads: a House style the log names is where they came from, so give its name without its path. Open all three; when one is missing, stop, write nothing and name it.

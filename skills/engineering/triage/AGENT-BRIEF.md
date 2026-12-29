@@ -36,6 +36,10 @@ The agent needs to know when it's done. Every agent brief must have concrete, te
 
 State what is out of scope. This prevents the agent from gold-plating or making assumptions about adjacent features.
 
+### What it needs from the user
+
+Once the criteria are final, write the Issue's one `Needs you` field by [NEEDS-YOU.md](../NEEDS-YOU.md), whose last section says whether it goes in the Issue or in the brief. The good examples below answer a reporter's issue on GitHub, so their brief holds it.
+
 ## Template
 
 ```markdown
@@ -43,6 +47,7 @@ State what is out of scope. This prevents the agent from gold-plating or making 
 
 **Category:** bug / enhancement
 **Summary:** one-line description of what needs to happen
+**Needs you:** none, or a list with one item per need (only when the brief is its place; omit otherwise)
 
 **Current behavior:**
 Describe what happens now. For bugs, this is the broken behavior.
@@ -76,6 +81,7 @@ Be specific about edge cases and error conditions.
 
 **Category:** bug
 **Summary:** Skill description truncation drops mid-word, producing broken output
+**Needs you:** none
 
 **Current behavior:**
 When a skill description exceeds 1024 characters, it is truncated at exactly
@@ -111,6 +117,7 @@ and append "..." to indicate truncation.
 
 **Category:** enhancement
 **Summary:** Add `.out-of-scope/` directory support for tracking rejected feature requests
+**Needs you:** none
 
 **Current behavior:**
 When a feature request is rejected, the issue is closed with a `wontfix` label
@@ -154,6 +161,7 @@ For a PR, "Current behavior" describes the state of the diff, and the brief asks
 
 **Category:** enhancement
 **Summary:** Finish the contributor's `--json` output flag for `triage list`
+**Needs you:** none
 
 **Current behavior:**
 The PR adds a `--json` flag that serializes the issue list to JSON. The happy
@@ -200,6 +208,7 @@ The function around line 150 has the issue.
 
 This is bad because:
 - No category
+- No `Needs you` field, here or on the issue, so nobody knows whether the user is needed
 - Vague description ("the triage thing is broken")
 - References file paths and line numbers that will go stale
 - No acceptance criteria

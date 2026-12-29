@@ -1,0 +1,5 @@
+interface:
+  display_name: "Autopilot Builder"
+  short_description: "Build an effort one Issue at a time while you are away (Claude Code only)."
+policy:
+  allow_implicit_invocation: false

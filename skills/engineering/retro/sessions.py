@@ -14,8 +14,12 @@ on a real tracker the line sits in a comment.
 
 add     Adds each REF to the ticket's line, or `self` when no REF is given.
         Without a ticket it prints the line, for a real tracker.
+        On a done ticket that names no session, a bare `add` also writes
+        `earlier build unrecorded`: this session came after the build. The
+        ticket still counts as naming none until an `add --session` names
+        the builder (`--session self` when this session is it).
 list    Prints each recorded session with its tickets, then the done tickets
-        that name none.
+        that name none, or not their build.
 due     After a build, prints the retro the user owes, or nothing. Two things
         make one due: the last build ticket of the effort is done, or a closed
         ticket has a Repair history. The effort's retro covers both, so it is
@@ -59,6 +63,7 @@ HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 DROPPED = "wontfix"  # closed without a build, as a real tracker closes it
 DONE = ("resolved", "done", "closed", DROPPED)
 MARKER = "retro-done.md"
+GAP = "earlier build unrecorded"  # on a Sessions line: a missing session, never a reference
 
 
 def die(message):
@@ -135,11 +140,11 @@ def unfenced(text):
 
 
 class Ticket:
-    def __init__(self, path):
+    def __init__(self, path, *, text=None):
         self.path = Path(path)
-        self.text = read_text(self.path)
+        self.text = read_text(self.path) if text is None else text
         self.title, self.status, self.sessions = self.path.stem, "", []
-        self.decision = self.exempt = self.repaired = False
+        self.decision = self.exempt = self.repaired = self.gap = False
         section, depth, not_run, built = None, 0, False, False
         for _, line in unfenced(self.text):
             heading = HEADING.match(line)
@@ -161,8 +166,9 @@ class Ticket:
             if STATUS.match(line) and not self.status:
                 self.status = STATUS.match(line).group(1).lower()
             elif LINE.match(line):  # a merge that kept both sides leaves two
-                self.sessions += [r for r in dict.fromkeys(split_refs(LINE.match(line).group(1)))
-                                  if r not in self.sessions]
+                refs = split_refs(LINE.match(line).group(1))
+                self.gap = self.gap or GAP in refs
+                self.sessions += [r for r in dict.fromkeys(refs) if r != GAP and r not in self.sessions]
             elif TYPE.match(line):
                 self.decision = True
             elif PREREQUISITE.match(line):
@@ -171,7 +177,8 @@ class Ticket:
         # A step only the user does, or a ticket closed unbuilt, has no session to name.
         # A Not run note on a ticket with built work covers one step, not the ticket.
         self.exempt = self.exempt or not_run and not built
-        self.unrecorded = self.done and not self.sessions and not self.exempt and self.status != DROPPED
+        self.unrecorded = (self.done and (self.gap or not self.sessions)
+                           and not self.exempt and self.status != DROPPED)
 
     @property
     def number(self):
@@ -210,7 +217,7 @@ class Effort:
         if not self.marker.is_file():
             return ["no %s" % MARKER]
         written = self.marker.stat().st_mtime_ns
-        changed = [t for t in self.covered if t.path.stat().st_mtime_ns >= written]
+        changed = [t for t in self.covered if t.path.stat().st_mtime_ns > written]
         out = ["changed after the review: " + numbers(changed)] if changed else []
         reviewed = []
         for line in read_text(self.marker).splitlines():
@@ -262,12 +269,14 @@ def cmd_add(args):
         return 0
     ticket = Ticket(args.ticket)
     new = [r for r in refs if r not in ticket.sessions]
-    if not new:
+    # Only a named session can be the missing build, so a bare add keeps the gap.
+    gap = not args.session and (ticket.gap or ticket.unrecorded)
+    if not new and gap == ticket.gap:
         print("already on %s: %s" % (ticket.number, ", ".join(refs)))
         return 0
     lines = ticket.text.splitlines(keepends=True)
     newline = "\r\n" if lines and lines[0].endswith("\r\n") else "\n"
-    record = "**Sessions:** %s%s" % (", ".join(ticket.sessions + new), newline)
+    record = "**Sessions:** %s%s" % (", ".join([GAP] * gap + ticket.sessions + new), newline)
     title, found = None, []
     for index, line in unfenced(ticket.text):
         if TITLE.match(line) and title is None:
@@ -288,7 +297,10 @@ def cmd_add(args):
     else:
         lines[:0] = [record, newline]
     write_text(ticket.path, "".join(lines))
-    print("recorded on %s: %s" % (ticket.number, ", ".join(new)))
+    print("recorded on %s: %s" % (ticket.number, ", ".join(new or refs)))
+    if gap and not ticket.gap:
+        print("%s on %s, which was done already: name it with `add <ticket> --session REF`, "
+              "or `--session self` if this session built it" % (GAP, ticket.number))
     return 0
 
 
@@ -299,7 +311,7 @@ def cmd_list(args):
         tickets, unrecorded = effort.covered, effort.unrecorded
     else:
         tickets = [Ticket(path)]
-        unrecorded = [t for t in tickets if not t.sessions]
+        unrecorded = [t for t in tickets if t.gap or not t.sessions]
     for ref, names in by_session(tickets).items():
         print("%s\t%s" % (ref, ", ".join(names)))
     for ticket in unrecorded:

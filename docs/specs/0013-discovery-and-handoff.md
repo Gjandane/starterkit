@@ -1,4 +1,4 @@
-Status: building
+Status: superseded
 Reviewed: 2026-12-21
 Amends: [0005 Brainstorm discovery](0005-brainstorm-discovery.md)
 Effort: .scratch/brainstorm-discovery/handoff/
