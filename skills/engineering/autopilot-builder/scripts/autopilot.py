@@ -29,7 +29,8 @@ writes it into the Issue on its own branch before it picks one. A run also has t
 A run has a branch and a worktree of its own. Each Issue is built there on its own branch, in
 one Claude session, or a fresh one with a handoff after an hour or a compaction. A script check and the Stand-in reviewer decide whether it passes, and only
 then does the run's branch take it in. One that needs the user is set aside on its branch with its
-question, and the run goes on with those that do not depend on it. A usage limit is waited out. When nothing more can be
+question, and the run goes on with those that do not depend on it. When only replies and their dependents remain, the run waits until 30 minutes after the last ask.
+A usage limit is waited out separately. When nothing more can be
 built, one session reviews all that was merged and each Issue gets a line that names its sessions, one retro over all of them files up to 3 findings, and the Rundown is refreshed. `--once` and
 `stop-after` leave that to a later `run`, apart from the Rundown when triage changed a Status or the source brought an Issue. What is committed meanwhile on the source branch, the one the run was cut from, is merged into the run's branch before each choice of an Issue. A session that can only read may settle a conflict there, and the script takes its answer only when every change of both sides is in it. Any other one ends the run with a request, whose ID the user's answer must carry. A dependency that may be obsolete, because it names a missing file, a `wontfix` Issue or a condition in words, is judged by a session that can only read. With proof the run clears it on its own branch, and `plan` only says that it would. Without proof it stands, and the user is asked. Each run ends with a report. It is in the effort's `autopilot/` folder in that
 worktree, with the state and the raw logs. A fault before the run has begun leaves none. The prompts are the .md files beside SKILL.md, in the folder above this one, for triage
@@ -57,6 +58,7 @@ from contextlib import contextmanager, suppress
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import unquote
 
 SKILL = Path(__file__).resolve().parents[1]
@@ -66,6 +68,7 @@ import needs
 import short_review
 import answers
 import spending
+import repo_check
 from needs import field, head_of, label, status_of, up
 BUILDER_SPEC = SKILL.parent / "builder-spec/SKILL.md"  # holds the Implementer rules and the steps at the end of a run
 CHECK_VERIFY = SKILL.parent / "builder/scripts/check_verify.py"
@@ -262,6 +265,10 @@ def read_issues(effort):
     return sorted(map(read_issue, files), key=lambda i: (order(i["num"]), i["path"].name))
 
 
+def needs_user_to_finish(issue):
+    return bool(issue.get("desktop_actions") or issue.get("later"))
+
+
 def survey(effort, tiers, judged=None, stale=()):
     """What a run would do with the effort's open Issues: those it builds, in number
     order, and those it sets aside, each with every reason under "why". `judged` holds what a session said
@@ -290,7 +297,8 @@ def survey(effort, tiers, judged=None, stale=()):
             why.append(f"its Status is {i['status'] or 'missing'}{asks}")
         i["entry"] = entry = waiting.get(i["path"].stem)
         resuming = entry and replies(effort, entry)
-        if entry and not resuming:
+        i["pending"] = bool(entry and not resuming)
+        if i["pending"]:
             work_so_far = f" Its work so far is on {entry['branch']}." if sessions_of(entry) else ""
             why.append(f"it needs you.{work_so_far}\n\n{entry['question']}\n")
         elif resuming:
@@ -300,8 +308,10 @@ def survey(effort, tiers, judged=None, stale=()):
                 why.append(f"your reply waits, because its branch {entry['branch']} is checked out in {elsewhere[entry['branch']]}. Check out another branch there")
         if i["prerequisite"] is False:
             why.append("the proposed Prerequisite lacks approval")
-        early, i["desktop_actions"] = answers.split_requests(i)
+        early, (i["desktop_actions"], i["later"]) = answers.split_requests(i)
         i["answers"] = dict(answers.available(home, private, early))
+        i["needs_user"] = i["pending"] or i["prerequisite"] is False or i["status"] in ("ready-for-human", short_review.OPEN)
+        i["early"] = []  # what must be given before it can start and was not
         for key, (ask, source) in early.items():
             if key in i["answers"]:
                 continue
@@ -310,18 +320,22 @@ def survey(effort, tiers, judged=None, stale=()):
             if resuming and i["read"] is not None and key not in private:
                 continue
             status = answers.waiting(answers.matching(private, key, ask))
+            i["needs_user"] = True
+            i["early"].append(ask)
             why.append(f"[{key}, {status}] {source}: {ask}")
         why += [f"waits on {d['path']}" for d in found if d["path"] and not d["met"]]
         if any(d["words"] for d in found):
             why.append(f"its Blocked by holds a condition in words: {' '.join(i['blocked'].split())}")
         i["doubts"] = [judged[stem, d["text"]]["question"] for d in i["suspects"] if d not in gone and (stem, d["text"]) in judged]
+        if i["doubts"]:
+            i["needs_user"] = True
         why += [f"nothing proves that it may stop waiting:\n\n{question}\n\nIf it may, take that out of `Blocked by` in {i['path'].as_posix()}, then run again. Until then it waits.\n" for question in i["doubts"]]
         if not known:
             why.append(f"its Model tier {i['tier']} is not in docs/agents/model-tiers.md")
     # Grown from what can start now, so Issues that block each other never get in.
     # A number that two Issues share is met only when neither is left.
     build, ready = [], True
-    can_be_done = lambda: {i["num"] for i in issues} - {i["num"] for i in still_open if i not in build or i["desktop_actions"]}
+    can_be_done = lambda: {i["num"] for i in issues} - {i["num"] for i in still_open if i not in build or needs_user_to_finish(i)}
     while ready:
         can = can_be_done()
         ready = [i for i in still_open if i not in build and not i["why"] and can.issuperset(i["after"])]
@@ -331,6 +345,8 @@ def survey(effort, tiers, judged=None, stale=()):
     for i in aside:
         i["held"] = bool(i["why"])  # by itself, and not only because it waits on another Issue of this effort
         i["why"] += [f"waits on {n}" for n in i["after"] if n not in can]
+        if not i["entry"] and i["later"]:
+            i["why"].append("Later, before completion:\n" + bullets(i["later"]))
     return [i for i in still_open if i in build], aside
 
 
@@ -1104,6 +1120,7 @@ OVERRIDES = ("CLAUDE_EFFORT", "CLAUDE_CODE_EFFORT_LEVEL", "ANTHROPIC_MODEL", "CL
              "FORCE_PROMPT_CACHING_5M", "ENABLE_PROMPT_CACHING_1H", "CLAUDE_CODE_PROMPT_CACHE_TTL")
 HANDOFF_LEFT = 0.05             # share of a usage limit left when a session hands over
 CACHED = 60 * 60                # seconds after its last output in which a session goes on, because its cache lasts that long
+REPLY_WINDOW = 30 * 60         # seconds from the most recent ask, including time spent building
 MARGIN = 120                    # seconds to wait past a reset
 STALL = 10 if FAST else 90 * 60  # seconds without output before a turn is taken as hung
 LATE = 3 if FAST else 30 * 60   # the same once it has answered, while its background tasks run
@@ -1120,6 +1137,13 @@ RESET = "The usage limit has reset. The user may have edited files meanwhile, so
 
 def clock():
     return time.time() + AHEAD
+
+
+def advance_to(target):
+    """Skip a wait on the test clock, including for the fake Claude CLI."""
+    global AHEAD
+    AHEAD += max(0, target - clock())
+    os.environ["AUTOPILOT_AHEAD"] = str(AHEAD)
 
 
 def now():
@@ -1309,9 +1333,7 @@ class Run:
         self.log(f"waiting until {dt.datetime.fromtimestamp(target):%Y-%m-%d %H:%M}: {why}")
         self.last, self.reread = {}, True
         if FAST:
-            global AHEAD
-            AHEAD += max(0, target - clock())
-            os.environ["AUTOPILOT_AHEAD"] = str(AHEAD)  # for the fake claude
+            advance_to(target)
             return
         flag = self.home / "waiting"  # `resume` deletes it to end the wait
         put(flag, json.dumps({"until": target, "why": why}).encode("utf-8"))
@@ -1350,6 +1372,8 @@ class Run:
         turns.mkdir(parents=True, exist_ok=True)
         raw = turns / f"{dt.datetime.now():%Y%m%d-%H%M%S-%f}-{name}.jsonl"
         env = {k: v for k, v in os.environ.items() if k not in OVERRIDES}
+        if opened and repo_check.command():
+            env["AUTOPILOT_PROOF"] = str(raw.with_suffix(".proof"))
         # No mail or other connectors unattended, and no update of the pinned CLI version.
         env.update(ENABLE_CLAUDEAI_MCP_SERVERS="false", DISABLE_AUTOUPDATER="1",
                    **{f"ANTHROPIC_DEFAULT_{family}_MODEL": model for family, model in families(read_tiers(self.cwd)).items()})
@@ -1511,6 +1535,8 @@ APPROVED = needs.shape(files=NAMES, branches=NAMES, commits=NAMES, agreements=NA
 
 FAULTS = ("From the Autopilot's check, which reads your branch: the Issue is not finished. Put this right as the rules say. "
           "If you cannot, end your turn as they say for stopping.\n\n")
+SETTLE = f"a reply that settles the point, since {MAX_ANSWERS} answers without your word did not"
+REFUSE = "refuse whatever the session's last message gives no good reason for"
 OPEN = f"""The Issue is still open after {MAX_ANSWERS} answers. This is what its session was to be told next:
 
 {{message}}
@@ -1521,7 +1547,7 @@ Options:
 - Change the Issue in the run's worktree, then reply.
 - Finish the Issue by hand.
 
-Recommended: a reply that settles the point, since {MAX_ANSWERS} answers without your word did not."""
+Recommended: {SETTLE}."""
 LIMIT_REACHED = """The repair limit is reached, so only you can grant another fix.
 
 Options:
@@ -1540,9 +1566,9 @@ UNAGREED = """Only the user may change what they agreed, and no words of theirs 
 {changes}
 
 Put the agreed text back. """
-REMOVED = """This Issue removed what only you may remove:
+REMOVED = f"""This Issue removed what only you may remove:
 
-{removed}
+{{removed}}
 
 Git still has all of it. If you did this yourself, approve it.
 
@@ -1551,10 +1577,105 @@ Options:
 - Approve it, or name the part that may go. The Issue goes on and may remove nothing else.
 - Refuse, and it is brought back.
 
-Recommended: refuse whatever the session's last message gives no good reason for. That message:
+Recommended: {REFUSE}. That message:
 
-{report}"""
-DECISION = "Decision of the Stand-in reviewer under the Grant. These are not the user's words.\n\n"
+{{report}}"""
+RULING = "Decision of the Stand-in reviewer under the Grant. These are not the user's words.\n\n"
+
+# --- what a question comes down to. The report opens with these, each on one line.
+
+RISKS = ("high", "unrated", "medium", "low")  # as the report orders them. An unrated one may be a high one
+ASK_LINE = re.compile(rf"^[ \t>*_`-]*(?:\d+[.)][ \t]*)?[*_`]*DECISION[*_`]*(?:[ \t]+((?i:{'|'.join(RISKS)})))?[ \t]*:[*_`]*[ \t]*(.+)$", re.M)
+ASK_HEAD = re.compile(r"^[ \t>*_`-]*(?:\d+[.)][ \t]*)?[*_`]*DECISION\b[^:\n]*:")
+PART = re.compile(r"^[ \t>*_`|+-]*(?:\d+[.)][ \t]*)?[*_`]*((?i:Evidence|Risk|Recommended))[*_`]*[ \t]*:[*_`]*")
+OWN_LINE = re.compile(r"[ \t>*_`-]*(?:[A-Z]{4,}\b|#)")  # a line with a use of its own, such as a note or a heading
+ASK_RULE = ("`DECISION <high|medium|low>: <the question> | Evidence: <what shows it, with its file or commit> | Risk: <what a wrong answer costs> | Recommended: <your pick>`. "
+            "Rate `high` what Git cannot undo, what leaves the repo or what gives a wrong result, `medium` what costs a rebuild and `low` the rest. For independent judgment give the question alone, with `Recommended: withheld`.")
+CLUES_RULE = "While the user's independent judgment on an Issue is open, keep its notes free of clues to it."
+WAITS = "the Issue and what depends on it stay open until you answer"
+WITHHELD = "withheld, because the Issue wants your own judgment"
+CUT = WITHHELD + ". Any pick that its author wrote was left out"
+CAP = "**Approval with a cap**"
+OWN_VIEW = re.compile(r"Independent judgment:\W*yes|\(independent\)", re.I)
+
+
+class Ask(NamedTuple):
+    risk: str
+    question: str
+    evidence: str
+    loss: str  # what a wrong answer costs
+    pick: str  # the recommendation
+
+
+def where_shown(branch):
+    return f"its request under \"Set aside\", and its work on `{branch}`"
+
+
+def sentences(text):
+    return [one.strip(" \t>*_#-") for one in re.split(r"(?<=[.!?])\s+|\n+", text)]
+
+
+def recommended_in(text):
+    return next((one for one in reversed(sentences(text)) if re.search(r"\brecommend", one, re.I)), "")
+
+
+def one_line_each(text):
+    """The text with every decision on one line, where its author gave its parts lines of their own."""
+    lines, joins = [], ""  # what may still join the decision above: "parts", or "words" too, below a part
+    for line in text.splitlines():
+        words = line.strip(" \t>|")
+        if ASK_HEAD.match(line):
+            lines.append(line.rstrip(" \t|"))
+            joins = "parts" if ASK_LINE.match(line) else "words"
+        elif joins and (part := PART.match(line)):
+            while not lines[-1].strip():
+                lines.pop()
+            lines[-1] += f" | {part[1]}: {line[part.end():].strip()}"
+            joins = "words"
+        elif joins == "words" and words and not OWN_LINE.match(line):
+            lines[-1] += " " + re.sub(r"^(?:[-*+]|\d+[.)])[ \t]+", "", words)
+        else:
+            lines.append(line)
+            joins = joins and not words and "parts"
+    return "\n".join(lines)
+
+
+def read_ask(line):
+    """One such line, as a match of ASK_LINE."""
+    risk, rest = (line[1] or "unrated").lower(), line[2].strip()
+    question, *parts = re.split(r"[ \t]*\|[ \t]*[*_]*((?i:Evidence|Risk|Recommended))[*_]*:[*_]*[ \t]*", rest.removesuffix("`") if rest.count("`") % 2 else rest)
+    given = dict(zip(map(str.capitalize, parts[::2]), parts[1::2]))
+    return Ask(risk, question, *(given.get(name) or "not stated" for name in ("Evidence", "Risk", "Recommended")))
+
+
+def wants_own_view(text, a=None):
+    """Whether an Issue still asks for the user's independent judgment, so that no one may steer it. Its record says which ones the user has given."""
+    field = needs.find_field(short_review.with_kinds(text))
+    wanted = [item for item in (field[2], *field[3]) if OWN_VIEW.search(item) and not item.startswith("- Dropped:")] if field else []
+    return len(wanted) > len((a or {}).get("judged", []))
+
+
+def redact(text, branch):
+    """The text without its author's pick: no more than the question on each such line, and no sentence that recommends."""
+    text = one_line_each(text)
+    marked = any(read_ask(line).pick.lower().startswith("withheld") for line in ASK_LINE.finditer(text))  # then its author has told the judgment from the other decisions
+
+    def neutral(line):
+        ask = read_ask(line)
+        if marked and not ask.pick.lower().startswith("withheld"):
+            return line[0]
+        pick = WITHHELD if ask.pick.lower().startswith("withheld") else CUT
+        return f"DECISION {ask.risk}: {ask.question} | Evidence: {where_shown(branch)} | Risk: {WAITS} | Recommended: {pick}"
+    bare = text if marked else "\n".join(line if ASK_LINE.match(line) else re.sub(r"(?:(?<=^)|(?<=[.!?:]\s))[^.!?:]*\brecommend(?:[^.!?]|[.!?](?!\s|$))*(?:[.!?]+|$)", "", line, flags=re.I).rstrip() for line in text.splitlines())
+    return ASK_LINE.sub(neutral, bare)
+
+
+def asks_in(text, branch, own_view=False, risk="unrated", question="", pick=""):
+    """The decisions that a question asks for, by its lines. Where its author gave none, one made from the text."""
+    if found := [read_ask(line) for line in ASK_LINE.finditer(one_line_each(text))]:
+        return found
+    question = question or " ".join(dict.fromkeys(one for one in sentences(text) if one.endswith("?"))) or "What do you decide?"
+    return [Ask(risk, question, where_shown(branch), WAITS, CUT if own_view else pick or recommended_in(text) or "none given")]
 
 
 def fill(name, **values):
@@ -1572,6 +1693,14 @@ def grant():
 
 def grant_version():
     return hashlib.sha256(grant().encode("utf-8")).hexdigest()
+
+
+def beyond_done():
+    """What counts as a flagged note, as the installed `builder-spec` lists it."""
+    m = re.search(r"\*\*flagged note\*\*: [^\n(]*\(([^)]*)\)", BUILDER_SPEC.read_text(encoding="utf-8"))
+    if not m:
+        raise Fault(f"{BUILDER_SPEC} does not say what a flagged note is, so no session can be briefed.")
+    return m[1]
 
 
 def rules_from_builder_spec(section):
@@ -1746,6 +1875,11 @@ def open_run(effort):
         run.save({"branch": branch, "name": name, "active": None, "aside": {}, "built": {}, "notes": [], "base": start, "start": start, "end": None, "reviews": [], "retro": None, "rundown": {}})
         run.log(f"the run has its branch {branch} in {folder.as_posix()}")
     state = run.load()
+    if repo_check.command():
+        state["has_repo_check"] = True
+        run.save(state)
+    elif state.get("has_repo_check"):
+        raise Fault("Set AUTOPILOT_CHECK to the repo check used for this run before continuing.")
     # Starting the run accepts this Grant. A preview never records acceptance.
     if state.get("grant") != grant_version():
         state["grant"] = grant_version()
@@ -1871,6 +2005,14 @@ def take_out(run, state, issue, text, one):
     return True
 
 
+def record_question(state, record, text, asks=()):
+    """Save the ask and its time together. Rechecking an unchanged question keeps its deadline. `asks` holds each decision in it."""
+    record["asks"] = [*asks]
+    if record.get("question") != text:
+        record["question"] = text
+        state["last_ask"] = clock()
+
+
 def clear_blockers(run, state, again=False):
     """Have the suspect dependencies judged that were not yet, and take out the proven ones. With `again` also those that were kept, when something has changed since.
     True when a session was asked: that takes time, in which the user and the source go on, so the choice starts over."""
@@ -1888,7 +2030,8 @@ def clear_blockers(run, state, again=False):
         elif was := next((c for c in state["cleared"] if (c["stem"], c["text"]) == key), None):
             state["cleared"].remove(was)
             if was["commit"]:  # else a killed run never took it out, and it is judged again
-                doubts.setdefault(key[0], {})[key[1]] = {"seen": "", "question": f"The run took \"{' '.join(one['text'].split())}\" out, and it stands there again, so it is kept. The proof then was: {was['proof']} Does it still hold the Issue back?"}
+                doubt = doubts.setdefault(key[0], {}).setdefault(key[1], {"seen": ""})
+                record_question(state, doubt, f"The run took \"{' '.join(one['text'].split())}\" out, and it stands there again, so it is kept. The proof then was: {was['proof']} Does it still hold the Issue back?")
     state["doubts"] = doubts
     run.save(state)
     due = {}
@@ -1911,7 +2054,9 @@ def clear_blockers(run, state, again=False):
         if said["cleared"] and take_out(run, state, i, one["text"], said):
             kept.pop(one["text"], None)
         else:
-            kept[one["text"]] = {"seen": seen, "question": said["question"] or f"\"{one['text']}\" is met: {said['proof']} The script cannot take it out without a change to the others. Can you?"}
+            doubt = kept.setdefault(one["text"], {})
+            doubt["seen"] = seen
+            record_question(state, doubt, said["question"] or f"\"{one['text']}\" is met: {said['proof']} The script cannot take it out without a change to the others. Can you?")
             run.log(f"{i['num']} goes on waiting on {one['text']}, because nothing proves that it may stop")
     state["doubts"] = {stem: kept for stem, kept in state["doubts"].items() if kept}
     run.save(state)
@@ -2499,7 +2644,12 @@ def users_edits(run, state, a):
     return by_hand(run, a, there), by_hand(run, a, changed(root, *wanted))
 
 
-NOTE = re.compile(r"^[ \t>*_`-]*NOTE[ \t]+((?:(?:\d+(?:_\d+)?|all|and)\b[ \t,&]*)+):[*_`]*[ \t]*(.+)$", re.M)  # asked for by session.md
+NOTE = re.compile(r"^[ \t>*_`-]*(?:\d+[.)][ \t]*)?[*_`]*NOTE[ \t]+((?:(?:\d+(?:_\d+)?|all|user|and)\b[ \t,&]*)+):[*_`]*[ \t]*(.+)$", re.M)  # asked for by session.md and review.md. `user` is for the report alone
+
+
+def notes_in(num, by, said):
+    """The notes that a session (`build`) or the Stand-in reviewer (`review`) wrote on an Issue."""
+    return [{"from": num, "to": to, "text": text.strip(), "by": by} for to, text in NOTE.findall(said)]
 
 
 def new_notes(state, a):
@@ -2596,7 +2746,8 @@ def new_record(run, state, issue):
     """An Issue's record, with its first prompt."""
     branch, spec = branch_of(state, issue), linked_specs(run, issue)
     a = {"num": issue["num"], "title": issue["title"], "issue": from_here(run, issue["path"]), "spec": spec, "model": issue["model"], "reasoning": issue["reasoning"], "passed": False, "question": "",
-         "desktop_actions": issue.get("desktop_actions", []), "stray": "", "kept": False, "left": [], "others": list(refs(run.cwd)[0]), "talks": [], "told": [], **watch(run, branch)}
+         "desktop_actions": issue.get("desktop_actions", []), "later": issue.get("later", []),
+         "stray": "", "kept": False, "left": [], "others": list(refs(run.cwd)[0]), "talks": [], "told": [], **watch(run, branch)}
     private = private_answers(issue)
     if private:
         a["talks"].append(private)
@@ -2656,7 +2807,9 @@ def go_back(run, state, issue):
     if private and private not in a["talks"]:
         a["talks"].append(private)
     give(a, begins + fill("reply.md", issue=a["issue"], talk=talk, merged=merged, approved=approved, agreements=", ".join(f"`{path}`" for path in a["approved"][AGREEMENT]) or "none", left=", ".join(f"`{path}`" for path in a["left"]) or "nothing") + private + news, talk, private, news.strip())
-    a.update(question="", ask="", kept=False, left=[], others=list(refs(run.cwd)[0]), answers=0, in_turn=True, denied=[], model=issue["model"], reasoning=issue["reasoning"])
+    # Each verdict that was asked for as such has its answer here. Another one may still be due.
+    a["judged"] = [*dict.fromkeys([*a.get("judged", []), *(ask.question for ask in (Ask(*one) for one in a.get("asks", [])) if ask.pick == WITHHELD)])]
+    a.update(question="", asks=[], ask="", kept=False, left=[], others=list(refs(run.cwd)[0]), answers=0, in_turn=True, denied=[], model=issue["model"], reasoning=issue["reasoning"])
     del state["aside"][a["stem"]]
     state["active"] = a
     run.save(state)
@@ -2668,9 +2821,9 @@ def brief(run, a):
     rules, settings = (run.home / f"briefs/{a['stem']}{end}" for end in (".md", ".json"))
     rules.parent.mkdir(exist_ok=True)
     if "issue" in a:
-        text = fill("session.md", builder_spec=BUILDER_SPEC.as_posix(), stopped=STOPPED_LINE, repairs=REPAIRS_LINE, reserved=RESERVED_LINE, low=LOW_RULE, rules=rules_from_builder_spec("Implementer rules"), grant=grant())
+        text = fill("session.md", repo_check=(SKILL / "scripts/repo_check.py").as_posix(), builder_spec=BUILDER_SPEC.as_posix(), decision=ASK_RULE, clues=CLUES_RULE, beyond=beyond_done(), stopped=STOPPED_LINE, repairs=REPAIRS_LINE, reserved=RESERVED_LINE, low=LOW_RULE, rules=rules_from_builder_spec("Implementer rules"), grant=grant())
     elif a["kind"] == "review":
-        text = fill("end-review.md", builder_spec=BUILDER_SPEC.as_posix(), low=LOW_RULE, findings=FINDINGS, proposals=PROPOSALS, reopened=REOPENED, rules=rules_from_builder_spec("End of run"), grant=grant())
+        text = fill("end-review.md", builder_spec=BUILDER_SPEC.as_posix(), low=LOW_RULE, decision=ASK_RULE, clues=CLUES_RULE, findings=FINDINGS, flagged=FLAGGED, proposals=PROPOSALS, reopened=REOPENED, rules=rules_from_builder_spec("End of run"), grant=grant())
     else:
         text = fill("retro.md", retro=RETRO.as_posix(), low=LOW_RULE, grant=grant())
     rules.write_text(text + "\n", encoding="utf-8")
@@ -2826,7 +2979,9 @@ def check(run, state):
         faults.append("Each criterion must be ticked. These are not:\n" + bullets(still))
     if refused := issue_agreements(run, state, a)[1]:
         faults.append(UNAGREED.format(changes=refused) + f"Where the work needs the change, or you did not make it, end your turn with the question and `{RESERVED_LINE}` as the last line.")
-    done = subprocess.run([sys.executable, "-B", str(CHECK_VERIFY), a["issue"], "--rev", a["branch"], "--base", base],
+    # A diagnostic committed on the waiting branch is invisible on the run branch.
+    previous = ["--base", a["tip"]] if a.get("tip") and not run.git("cat-file", "-e", f"{a['tip']}:./{a['issue']}", check=False).returncode else []
+    done = subprocess.run([sys.executable, "-B", str(CHECK_VERIFY), a["issue"], "--rev", a["branch"], "--base", base, *previous],
                           cwd=run.cwd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if done.returncode:
         said = re.sub(r"^ok   ?step.*\n(?:     .*\n)*", "", done.stdout, flags=re.M)  # the steps that pass
@@ -2860,7 +3015,8 @@ def work(run, state, a, task=""):
         unlock(run.cwd)
         a["turns"] += 1
         said = turn["text"] if turn["ok"] else turn["words"]
-        a["notes"] += [{"from": a["num"], "to": to, "text": text.strip()} for to, text in NOTE.findall(said)]
+        if "num" in a:  # an end review has a part for its notes
+            a["notes"] += notes_in(a["num"], "build", said)
         report = run.home / f"reports/{a['stem']}-turn-{a['turns']}.md"
         report.parent.mkdir(exist_ok=True)
         report.write_text(said + "\n", encoding="utf-8")
@@ -2876,33 +3032,55 @@ def judge(run, state):
     a = state["active"]
     said = Path(a["report"]).read_text(encoding="utf-8").strip()
     asks = []
+    own_view = wants_own_view(run.git("show", f"{state['branch']}:./{a['issue']}", check=False).stdout, a)
+    decide = []
+    bare = lambda line: re.sub(rf"^[`* ]*{line}.*$", "", shown, flags=re.M).strip()
+    shown = redact(said, a["branch"]) if own_view and not a["repairs"] else said  # a repair is no judgment of the result
     note_removed(run, state, a)
-    if a["gone"]:
-        asks.append(REMOVED.format(removed=as_list(a["gone"]), report=said))
     if a["repairs"]:  # no reviewer sees it, so none can grant the fix
-        asks.append(LIMIT_REACHED.format(report=re.sub(rf"^[`* ]*{REPAIRS_LINE}.*$", "", said, flags=re.M).strip()))
+        asks.append(LIMIT_REACHED.format(report=bare(REPAIRS_LINE)))
+        decide += asks_in(bare(REPAIRS_LINE), a["branch"], risk="high", question="May it have one more fix past the repair limit?")
     if a.get("reserved"):  # nor answer in the user's place
-        asks.append(RESERVED.format(report=re.sub(rf"^[`* ]*{RESERVED_LINE}.*$", "", said, flags=re.M).strip()))
+        asks.append(RESERVED.format(report=bare(RESERVED_LINE)))
+        decide += asks_in(bare(RESERVED_LINE), a["branch"], own_view)
+    if a["gone"]:
+        asks.insert(0, REMOVED.format(removed=as_list(a["gone"]), report=shown))
+        names = [f"the {g['kind']} `{g['name']}`" for g in a["gone"]]
+        lines = [read_ask(line) for line in ASK_LINE.finditer(one_line_each(shown))]
+        about = [ask for ask in lines if re.search(r"\b(?:go|remov\w*|delet\w*|drop\w*)\b", ask.question, re.I)
+                 and any(re.search(rf"(?<![\w.-]){re.escape(name)}(?![\w-]|\.\w)", ask.question) for g in a["gone"] for name in (g["name"], Path(g["name"]).name))]
+        decide = [Ask("high", f"May {', '.join(names[:5])}{f' and {len(names) - 5} more' if len(names) > 5 else ''} go?",
+                      "; ".join([f"Git shows that the work on `{a['branch']}` removed this, and still has all of it", *(ask.evidence for ask in about if ask.evidence not in ("not stated", where_shown(a["branch"])))]),
+                      "once approved, it is gone for every later Issue and from what you merge", "; ".join([REFUSE, *(f"its session says: {ask.pick}" for ask in about if ask.pick not in ("not stated", "none given"))])),
+                  *(ask for ask in dict.fromkeys([*lines, *decide]) if ask not in about)]
     if not asks and a.get("desktop_actions") and not a.get("desktop_reported"):
         asks.append("The Desktop check still needs you:\n" + bullets(a["desktop_actions"]))
+        decide += asks_in(asks[-1], a["branch"], own_view, "low", f"What does the Desktop check show? {' '.join(a['desktop_actions'])}", "do it on the named checkout, then reply with what you saw")
     if asks:
-        raise NeedsUser("\n\n".join(asks))
+        raise NeedsUser("\n\n".join(asks), decide)
     faults = check(run, state)
+    # The Stand-in checks proof that a written condition did not apply. An unconditional
+    # need always requires a reply before the Issue can pass.
+    required = [item for item in a.get("later", []) if not re.search(r"\b(?:if|unless|on the condition)\b", item.partition(":")[0], re.I)]
+    if required and not a.get("tip"):
+        faults.append(f"Finish independent work and report the actionable requests together with `{RESERVED_LINE}`. These still need the user:\n" + bullets(required))
     unfinished = FAULTS + "\n\n".join(f"- {fault}" for fault in faults)
     if faults and not a["stopped"]:
         run.log(f"{a['num']}: the script check found {len(faults)} faults, and they go back to the session")
         return unfinished
     verdict = run.ask(f"{a['stem']}-review", fill(
-        "review.md", issue=a["issue"], spec=a["spec"], branch=a["branch"], run_branch=state["branch"], faults=not_the_users(bullets(faults)), agreements=not_the_users(issue_agreements(run, state, a)[0]) or "none", denied=not_the_users(bullets(a["denied"])), talks="\n\n".join(a["talks"]) or "none",
+        "review.md", decision=ASK_RULE, clues=CLUES_RULE, issue=a["issue"], spec=a["spec"], branch=a["branch"], run_branch=state["branch"], faults=not_the_users(bullets(faults)), agreements=not_the_users(issue_agreements(run, state, a)[0]) or "none", denied=not_the_users(bullets(a["denied"])), talks="\n\n".join(a["talks"]) or "none",
         commits=not_the_users(run.git("log", "--stat", "--format=%h %s", f"{state['branch']}..{a['branch']}")) or "none", grant=grant(),
         report=not_the_users(said)), VERDICT)
     (run.home / f"reports/{a['stem']}-verdict-{a['turns']}.md").write_text(
         f"# {a['num']}: {verdict['verdict']}\n\n{verdict['message']}\n\n**Why:** {verdict['reason']}\n", encoding="utf-8")
     run.log(f"{a['num']} reviewer: {verdict['verdict']}")
+    a["notes"] += notes_in(a["num"], "review", verdict["message"])
     if verdict["verdict"] == "user":
-        raise NeedsUser(verdict["message"])
+        message = redact(verdict["message"], a["branch"]) if own_view else verdict["message"]
+        raise NeedsUser(message, asks_in(message, a["branch"], own_view))
     if verdict["verdict"] == "answer":
-        return DECISION + verdict["message"]
+        return RULING + NOTE.sub("", verdict["message"]).strip()
     return unfinished if faults else None  # a stopped session's Issue cannot pass while the check fails
 
 
@@ -2917,6 +3095,27 @@ def due_turn(run, state, a):
     if a["in_turn"]:
         end_orphan(a)
         work(run, state, a)
+
+
+def check_merged(run, state, a):
+    """Count only this turn's full check. A merge hook or a late edit can change the files."""
+    tree = repo_check.tree(run.cwd)
+    if not tree or run.git("branch", "--show-current") != state["branch"]:
+        raise Fault("The repo check needs a clean merge. Settle the changes in the run's worktree before resuming.")
+    proof = Path(a["raw"]).with_suffix(".proof")
+    if repo_check.covers(run.cwd, proof, tree):
+        result = f"reused exit 0 from {proof.with_suffix('.log').as_posix()}"
+        code = 0
+    else:
+        log = run.home / f"checks/{a['stem']}-{time.time_ns()}.log"
+        code = repo_check.run(run.cwd, log)
+        result = f"exit {code}, output {log.as_posix()}"
+    if tree != repo_check.tree(run.cwd) or run.git("branch", "--show-current") != state["branch"]:
+        raise Fault(f"Files changed during the repo check ({result}). Settle those changes before resuming.")
+    line = f"{a.get('num', a['stem'])} tree {tree}, {result}"
+    state.setdefault("repo_checks", []).append(line)
+    run.log(line)
+    return {"line": line, "log": str(log)} if code else None
 
 
 def carry_on(run, state):
@@ -2938,7 +3137,8 @@ def carry_on(run, state):
             break
         a["passed"] = False
         if a["answers"] == MAX_ANSWERS:
-            raise NeedsUser(OPEN.format(message=message or "Nothing. Files in the run's worktree changed after each review:\n\n" + bullets(edits)))
+            message = message or "Nothing. Files in the run's worktree changed after each review:\n\n" + bullets(edits)
+            raise NeedsUser(OPEN.format(message=message), [Ask("medium", f"How should its session settle what {MAX_ANSWERS} answers did not?", where_shown(a["branch"]), WAITS, SETTLE)])
         a["answers"] += 1
         if message is None:  # the user edited the Issue or its files after the check, so it is checked again
             commit(root, edits, USERS, "--no-verify")
@@ -2955,11 +3155,15 @@ def carry_on(run, state):
     issue = run.cwd / a["issue"]
     if a["talks"] and issue.is_file() and answers.marker(issue):
         commit(root, [in_repo(issue)], "Record which Issues the user answered")
+    if state.get("has_repo_check"):
+        if failure := check_merged(run, state, a):
+            state.setdefault("failed_checks", {})[a["num"]] = dict(failure, report=a["report"])
     state["active"] = None
     state["built"][a["stem"]] = a  # the retro needs its sessions, and the end review may reopen it
     state["notes"] += a["notes"]
     run.save(state)
-    run.log(f"{a['num']} passed and is on {state['branch']}")
+    run.log(f"{a['num']} merged into {state['branch']} with a failing repo check" if a["num"] in state.get("failed_checks", {})
+            else f"{a['num']} passed and is on {state['branch']}")
 
 
 def move_out(run, a, path, why):
@@ -3046,6 +3250,7 @@ def set_aside(run, state, why="it needs the user"):
         commit(root, edits, USERS, "--no-verify")
     if settled:
         a["question"] += "\n\nThese agreements changed meanwhile. The session's log does not show it writing them, so they count as your edits, and the next Issue has them. If you did not make them, say so in your reply:\n\n" + bullets(f"`{path}`" for path in settled)
+        a["asks"] = [*a.get("asks", []), Ask("medium", f"Did you change {', '.join(f'`{path}`' for path in settled)}?", "the session's log does not show it writing that", "the next Issues already build on it", "say so in your reply if you did not")]
     state["aside"][a["stem"]] = a
     state["active"] = None
     run.save(state)
@@ -3060,7 +3265,8 @@ def finish(run, state):
             carry_on(run, state)
             return True
         except NeedsUser as question:
-            a.update(question=str(question), ask=uuid.uuid4().hex)  # saved first, so that a restart does not review again
+            a["ask"] = uuid.uuid4().hex
+            record_question(state, a, *question.args)  # saved first, so that a restart does not review again
             run.save(state)
     run.end_job(a["num"])
     set_aside(run, state)
@@ -3072,7 +3278,7 @@ def finish(run, state):
 FOLLOW_UPS = ".scratch/retro-follow-ups/issues"
 PICKS = {"type": "object", "additionalProperties": False, "required": ["picks", "reason"],
          "properties": {"picks": {"type": "array", "maxItems": 3, "items": {"type": "integer"}}, "reason": {"type": "string"}}}
-FINDINGS, PROPOSALS, REOPENED = PARTS = ("Unfixed findings", "Proposed Follow-up tickets", "Reopened Issues")  # headings asked for by end-review.md
+FINDINGS, FLAGGED, PROPOSALS, REOPENED = PARTS = ("Unfixed findings", "Flagged notes", "Proposed Follow-up tickets", "Reopened Issues")  # headings asked for by end-review.md
 SESSIONS_LINE = re.compile(r"^\*\*Sessions:\*\*(.*)$", re.M)
 UNSETTLED = "From the Autopilot's check of what you left. Put this right, and leave alone what you did not do yourself. Then end your turn with your last message in full, as your rules say.\n\n"
 ASKS = """The end review asks this about the Issue, which is still open. Its session gets your reply when the Issue can be built.
@@ -3089,6 +3295,39 @@ Options:
 What the review says about it, with what it recommends:
 
 {said}"""
+
+
+def wait_for_replies(run, state, aside):
+    """Wait only while every open build Issue needs the user or depends on one that does.
+    On wake, choose again so replies, source commits and new dependencies count before review."""
+    if "last_ask" not in state:
+        return False
+    until = state["last_ask"] + REPLY_WINDOW
+    if clock() >= until:
+        # An expired wait stays over even if the wall clock moves back before a restart.
+        del state["last_ask"]
+        run.save(state)
+        return False
+    remaining_issues = [i for i in aside if not i["decision"] and i["status"] != "wontfix"]
+    pending = [i["entry"] for i in remaining_issues if i["pending"]]
+    if not pending and not any(i["doubts"] for i in remaining_issues):
+        return False
+    blocked = {i["num"] for i in remaining_issues if i["needs_user"]}
+    others = [i for i in remaining_issues if not i["needs_user"]]
+    while more := {i["num"] for i in others if blocked.intersection(i["after"])} - blocked:
+        blocked.update(more)
+    if any(blocked.isdisjoint(i["after"]) for i in others):
+        return False
+    run.log(f"Waiting for replies until {dt.datetime.fromtimestamp(until):%Y-%m-%d %H:%M:%S}")
+    # A usage reset survives a restart as a sleep. A reply always goes through selection first.
+    while (remaining := until - clock()) > 0:
+        if run.last_number() or any(replies(run.home.parent, a) for a in pending):
+            break
+        if FAST:
+            advance_to(until)
+            break
+        time.sleep(min(1, remaining))
+    return True
 
 
 def end_step(run, state, aside):
@@ -3139,8 +3378,10 @@ def begin_review(run, state, new, aside):
     under = bullets(f"{i['num']} {i['title']}: `{from_here(run, i['path'])}`, spec: {linked_specs(run, i)}" for i in new)
     still_open = bullets(f"{i['num']} {i['title']}: `{from_here(run, i['path'])}`\n" + textwrap.indent(not_the_users("\n".join(i["why"])), "  ") for i in aside)
     others = ", ".join(f"`{c}^1..{c}^2`" for c in source_merges(run, state, state["start"]))
+    failures = bullets(f"{f['line']}, Implementer report {f['report']}" for f in state.get("failed_checks", {}).values())
     begin_end(run, state, "review", f"end-review-{number}", f"Review what the run merged.\n\n- Commits: `{state['start']}..{state['branch']}`\n- The run's branch: `{state['branch']}`\n- Branch for fixes: `{fixes}`\n"
               + (f"- Others' work, merged from the source branch and outside this review: {others}\n" if others else "") + "\n"
+              + (f"Repo checks to resolve in review:\n{failures}\n\n" if state.get("failed_checks") else "")
               + f"Issues to review:\n\n{under}\n\nOpen Issues, each with why it is open:\n\n{still_open}",
               fixes=fixes, reviewed=[from_here(run, i["path"]) for i in new], closed=[i["path"].stem for i in read_issues(run.home.parent) if i["done"]])
 
@@ -3231,12 +3472,15 @@ def settle(run, state, faults):
 
 
 def parts_of(run, a):
-    """The parts of an end review's last message, each as the latest turn that has it gives it, and that message."""
-    parts, said = {}, ""
+    """The parts of an end review's last message, each as the latest turn that has it gives it, and that message. The notes are those of every turn."""
+    parts, said, notes = {}, "", []
     for n in range(1, a["turns"] + 1):
         said = (run.home / f"reports/{a['stem']}-turn-{n}.md").read_text(encoding="utf-8").strip()
         found = re.split(rf"^#+[ \t]*({'|'.join(PARTS)})[ \t]*:?[ \t]*$", said, flags=re.M)
         parts.update((name, text.strip()) for name, text in zip(found[1::2], found[2::2]))
+        notes += [parts[FLAGGED]] if FLAGGED in found[1::2] and parts[FLAGGED].strip("-*`. ").lower() != "none" else []
+    if notes:
+        parts[FLAGGED] = "\n".join(notes)
     return {name: "" if text.strip("-*`. ").lower() == "none" else text for name, text in parts.items()}, said
 
 
@@ -3249,28 +3493,66 @@ def unasked(run, a):
     return [f"`## {REOPENED}` names {i['num']}, and its Status is {i['status']}. Reopen it on {a['branch']}, so that it waits for the user." for i in issues if i["done"] and order(i["num"]) in asked]
 
 
+def base_match(num, failure, findings):
+    """The reviewer judges whether every failure matches. Check its citations on both sides."""
+    quotes = re.findall(rf"(?m)^- Base failure {num}: (.+)$", findings)
+    if not quotes:
+        return False
+    try:
+        report = Path(failure["report"]).read_text(encoding="utf-8")
+        output = Path(failure["log"]).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return all(quote.strip() and quote in output and quote in report for quote in quotes)
+
+
+def review_check(run, state, a):
+    """A failed merge stays with the review until repaired, reopened or classified on the base."""
+    pending = state.get("failed_checks", {})
+    if not pending:
+        return []
+    findings = parts_of(run, a)[0].get(FINDINGS, "")
+    closed = [i for i in read_issues(run.home.parent) if i["done"] and i["num"] in pending]
+    if all(base_match(i["num"], pending[i["num"]], findings) for i in closed):
+        return []
+    record_sessions(run, state)
+    failed = check_merged(run, state, a)
+    run.save(state)
+    return [f"The repo check still fails. Follow the review repair rules. {failed['line']}"] if failed else []
+
+
 def end_review(run, state):
     a = state["end"]
     due_turn(run, state, a)
     # One that ends before it is done, for example while its reviewers work, has no parts yet. It is asked once.
     early = lambda: [] if a["answers"] or parts_of(run, a)[0] else [f"Your last message lacks its parts, from `## {FINDINGS}` on. Finish the review, then give them."]
-    settle(run, state, lambda: unsettled(run, state) + early() + unasked(run, a))
+    settle(run, state, lambda: unsettled(run, state) + early() + unasked(run, a) or review_check(run, state, a))
     run.end_job(a["stem"])
     parts, said = parts_of(run, a)
     # Without a part for findings, the whole message counts as one.
     findings = [parts.get(FINDINGS, said), *(f"- `{path}` changed during the review. Its log does not show it writing that, so it counts as your edit." for path in changed_agreements(run, a, a["start"], "HEAD")[0])]
+    others, asked = re.search(r"^#{1,3}[ \t]+(?:Issue[ \t]+)?`?\d", parts.get(REOPENED, ""), re.M), []
     for i in read_issues(run.home.parent):
-        about = part_on(i["num"], parts.get(REOPENED, ""))
-        if i["path"].stem in a["closed"] and not i["done"]:
-            reopen(run, state, i, about or parts.get(REOPENED) or said)
-        elif about and i["path"].stem in state["aside"]:  # it waits with a question already
-            state["aside"][i["path"].stem]["question"] += f"\n\nThe end review asks about it too:\n\n{about}"
+        about, stem = part_on(i["num"], parts.get(REOPENED, "")), i["path"].stem
+        state["notes"] += notes_in(i["num"], "review", about)
+        own_view = stem not in a["closed"] and wants_own_view(i["path"].read_text(encoding="utf-8"), state["aside"].get(stem))
+        about = redact(about, branch_of(state, i)) if own_view else about
+        asks = asks_in(about, branch_of(state, i), own_view)
+        if stem in a["closed"] and not i["done"]:
+            if not about:  # what the review says of another Issue is not this one's decision
+                asks = asks_in("" if others else parts.get(REOPENED) or said, branch_of(state, i), question="What should happen with this Issue, which the end review reopened?" if others else "")
+            reopen(run, state, i, about or parts.get(REOPENED) or said, asks)
+        elif about and stem in state["aside"]:  # it waits with a question already
+            entry = state["aside"][stem]
+            record_question(state, entry, entry["question"] + f"\n\nThe end review asks about it too:\n\n{about}", [*kept_asks(entry, i), *asks])
         elif about and i["decision"]:  # never built, so no reply would reach a session
-            findings.append(f"- On {i['num']}, which is a Decision ticket: {about}")
+            findings.append(f"- On {i['num']}, which is a Decision ticket: {without_lines(about)}")
+            asked += [(stem, ask) for ask in asks]
         elif about:
-            reopen(run, state, i, about, ASKS)
+            reopen(run, state, i, about, asks, ASKS)
     record_sessions(run, state)
-    state["reviews"].append({"stem": a["stem"], "sessions": sessions_of(a), "findings": "\n".join(filter(None, findings)), "proposals": parts.get(PROPOSALS, "")})
+    state.pop("failed_checks", None)
+    state["reviews"].append({"stem": a["stem"], "sessions": sessions_of(a), "findings": "\n".join(filter(None, findings)), "notes": parts.get(FLAGGED, ""), "asks": asked, "proposals": parts.get(PROPOSALS, "")})
     state.update(start=run.git("rev-parse", "HEAD"), end=None)
     run.save(state)
     run.log(f"{a['stem']} is done")
@@ -3282,7 +3564,13 @@ def part_on(num, said):
     return next((text.strip() for other, text in zip(each[1::2], each[2::2]) if order(other) == order(num)), "")
 
 
-def reopen(run, state, issue, about, text=REOPENS):
+def kept_asks(entry, issue):
+    """The decisions that a set-aside Issue waits for. A run from before they were saved has the question alone."""
+    asks = [Ask(*ask) for ask in entry.get("asks", [])]
+    return asks or asks_in(entry["question"], entry["branch"], wants_own_view(issue["path"].read_text(encoding="utf-8"), entry))
+
+
+def reopen(run, state, issue, about, asks, text=REOPENS):
     """Set aside an Issue that the end review opened again or has a question about, so that a reply resumes it."""
     issue["model"], issue["reasoning"] = at_tier(read_tiers(run.cwd), issue["tier"])
     waited = state["aside"].get(issue["path"].stem)  # it was closed elsewhere before it had its answer
@@ -3292,9 +3580,10 @@ def reopen(run, state, issue, about, text=REOPENS):
     here = a["branch"] if a["branch"] in refs(run.cwd)[0] else state["branch"]
     question = text.format(kept=f" A repair that is not merged is on {', '.join(kept)}." if kept else "", said=about)
     if waited:
-        a["question"] += f"\n\n{question}"
+        question, asks = a["question"] + f"\n\n{question}", [*kept_asks(a, issue), *asks]
     else:
-        a.update(question=question, ask=uuid.uuid4().hex, tip=run.git("rev-parse", here), kept=True, passed=False, stray="", gone=[], left=[], notes=[])
+        a.update(ask=uuid.uuid4().hex, tip=run.git("rev-parse", here), kept=True, passed=False, stray="", gone=[], left=[], notes=[])
+    record_question(state, a, question, asks)
     state["aside"][a["stem"]] = a
     run.log(f"{a['num']}: the end review {'reopened it' if text is REOPENS else 'asks about it'}, so it is set aside")
 
@@ -3455,8 +3744,7 @@ def forecast(build, aside):
     issues = sorted(build + aside, key=lambda i: (order(i["num"]), i["path"].stem))
     original = [i["path"].stem for i in issues if i["reviewed"]]
     other = {i["path"].stem: "Decision" if i["decision"] else i["status"] or "missing Status" for i in issues if not i["reviewed"]}
-    # A mixed Issue can start now. Its Desktop action still gates completion.
-    unaided = [i["path"].stem for i in build if not i.get("desktop_actions")]
+    unaided = [i["path"].stem for i in build if not needs_user_to_finish(i)]
     return {"original": original, "total": len(original), "unaided": unaided, "other": other}
 
 
@@ -3533,6 +3821,9 @@ def plan(path, freeze=False):
         if i["desktop_actions"]:
             print("    Independent work only. The Desktop check needs you:")
             print(textwrap.indent(bullets(i["desktop_actions"]), "    "))
+        if i["later"]:
+            print("    Independent work only. Later, before completion:")
+            print(textwrap.indent(bullets(i["later"]), "    "))
     print(f"\nWould set aside: {len(aside) or 'nothing'}")
     show_aside(aside)
     show_readings(sorted(build + aside, key=lambda i: order(i["num"])))
@@ -3620,9 +3911,11 @@ def attended(paths, save):
             print(answers.save(home, issues, answers.parse(typed_words()), put, attended=True))
     private = answers.records(home)
     for i in issues:
-        early, desktop = answers.split_requests(i)
+        early, (desktop, deferred) = answers.split_requests(i)
         for action in desktop:
             print(f"{i['path'].stem} Desktop check before completion: {action}")
+        for request in deferred:
+            print(f"{i['path'].stem} Later, before completion: {request}")
         met = dict(answers.available(home, private, early))
         prefix = i["path"].stem + ":reply:"
         later = {k: answers.record_path(home, v) for k, v in private.items() if k.startswith(prefix)}
@@ -3759,6 +4052,8 @@ def go_on(run, effort, once):
     """Build one Issue after another, then take the end steps. Returns the exit code, whether the user asked for the run to end here, and how it ended.
     A run that ends before the end steps still renews the Rundown when triage has changed a Status or the source has brought an Issue."""
     code, over, ended = build_all(run, effort, once)
+    if run.load().get("failed_checks"):
+        return 1, True, "A merged repo check failed. Run again without --once to complete review and repairs."
     renew_rundown(run)
     return code, over, ended
 
@@ -3775,6 +4070,11 @@ def renew_rundown(run):
             run.log(f"the Rundown does not have the latest Issues yet, and the next run makes it again: {fault}")
 
 
+def waiting_for_user(aside):
+    """The numbers of the Issues with a question or an approval that is outstanding. What the user need only supply for a later run does not count at a stop they asked for."""
+    return [i["num"] for i in aside if i["entry"] or i["doubts"] or i["prerequisite"] is False or any(ask.startswith(CAP) for ask in i["early"])]
+
+
 def build_all(run, effort, once):
     state = run.load()
     stop_closed(run, state)
@@ -3786,15 +4086,15 @@ def build_all(run, effort, once):
         if state["end"]:
             build, aside = survey(run.home.parent, read_tiers(run.cwd))
             if once or run.at_stop(build):
-                return 3 if any(i["entry"] or i["doubts"] for i in aside) else 0, True, f"Nothing was done, because {END_NAMES[state['end']['kind']]} is not finished. `run` goes on with it."
+                return 3 if waiting_for_user(aside) else 0, True, f"Nothing was done, because {END_NAMES[state['end']['kind']]} is not finished. `run` goes on with it."
             ENDS[state["end"]["kind"]](run, state)
             continue  # what the user did meanwhile may let another Issue be built
         if not state["active"]:
             issue, aside, last = choose(run, state)
             if last:
-                return 3 if any(i["entry"] or i["doubts"] for i in aside) else 0, True, f"Stopped, because no open Issue numbered {last} or lower can still be built. `run` goes on from here."
+                return 3 if waiting_for_user(aside) else 0, True, f"Stopped, because no open Issue numbered {last} or lower can still be built. `run` goes on from here."
             if not issue:
-                if not once and end_step(run, state, aside):
+                if not once and (wait_for_replies(run, state, aside) or end_step(run, state, aside)):
                     continue
                 break
             if run.let_reset(f"before {issue['num']}"):
@@ -3805,10 +4105,12 @@ def build_all(run, effort, once):
         a = state["active"]
         passed = finish(run, state)
         if once:
-            run.at_stop(survey(run.home.parent, read_tiers(run.cwd))[0])
-            return 0 if passed else 3, True, f"{a['num']} {a['title']} " + ("is built" if passed else "needs you") + ", and `--once` ends the run there."
+            build, aside = survey(run.home.parent, read_tiers(run.cwd))
+            run.at_stop(build)
+            waits = waiting_for_user(aside)
+            return 3 if waits else 0, True, f"{a['num']} {a['title']} " + ("is built" if passed else "needs you") + ", and `--once` ends the run there." + (f" Needs you: {', '.join(waits)}." if passed and waits else "")
     if aside:
-        return 3, False, "Nothing more can be built until you settle what is set aside."
+        return 3, False, "Needs you. Nothing more can be built until you settle what is set aside."
     if left_by_closed(run, state, read_issues(run.home.parent)):
         return 3, False, f"Every Issue is closed, but \"{LEFT}\" below still needs you."
     state["finished"] = not once
@@ -3831,9 +4133,114 @@ def old_copies(effort, branch):
     return [p for p in changed(root) if p in theirs]
 
 
+def outstanding(effort, state, aside, left):
+    """What only the user can decide now, the riskiest first, each on one line."""
+    found = []
+    add = lambda name, *asks: found.extend((name, Ask(*ask)) for ask in asks)
+    request = state.get("request")
+    if (why := state.get("paused")) and not (request and why == request["text"] and replies(effort, {"ask": request["id"]})):  # an answer that is stored waits for the next run alone
+        if request and (files := ", ".join(f"`{path}`" for path in re.findall(r"^### \d+\. `(.*)`$", why, re.M))):
+            asked = " ".join(dict.fromkeys(re.findall(r"^\*\*To decide:\*\* (.*)$", why, re.M)))
+            question = " ".join(one for one in sentences(asked) if one != recommended_in(asked)) or asked  # one sentence can hold both
+            add(f"The run itself, request `{request['id']}`", ("high", question, f"both sides of {files}, which `status` shows",
+                                                               "no further Issue starts until this is settled, and a wrong side loses the other one's work", recommended_in(asked) or "keep what both sides need, since no proof was found that either may go"))
+        else:
+            add("The run itself", ("high", "How should the run go on?", why.split("\n\n")[0], "no further Issue starts until this is settled", "what `status` says to do"))
+    for i, lines in left:
+        add(f"{i['num']} {i['title']}", *(("high", "Do you want this as it is now?", line, "the run's branch holds it without your word, and so will what you merge", "undo it unless it is yours") for line in lines))
+    for i in aside:
+        if i["status"] == "wontfix":
+            continue
+        name, path, before = f"{i['num']} {i['title']}", f"`{from_effort(effort, i['path'])}`", len(found)
+        if i["pending"]:
+            add(name, *dict.fromkeys(kept_asks(i["entry"], i)))
+        if i["decision"]:
+            add(name, *(ask for r in state["reviews"] for stem, ask in r.get("asks", []) if stem == i["path"].stem))
+            if len(found) == before:
+                add(name, ("low", "How do you settle this Decision ticket?", path, "what depends on it stays open until then", "settle it before the next run"))
+            continue
+        add(name, *(("medium", question, f"`Blocked by` in {path}", "taken out too early, it builds on work that is not there", "keep it until you know that it is met") for question in i["doubts"]))
+        if i["status"] == short_review.OPEN:
+            add(name, ("low", " ".join(i["questions"]) or "What does it still need?", f"its Status is {i['status']} in {path}", WAITS, "answer it before the next run"))
+        for ask in i["early"]:
+            cap = ask.startswith(CAP)
+            asks = "Do you approve this?" if cap else "What is your verdict?" if ask.startswith("**Verdict**") else "Can you give this?"
+            words = re.sub(r"\s*Independent judgment:\W*\w+\.?|\*\*", "", ask)
+            add(name, ("medium" if cap else "low", f"{asks} {words}", f"what it asks of you in {path}", "it allows what only you may allow, up to that cap" if cap else WAITS,
+                       WITHHELD if OWN_VIEW.search(ask) else "approve only as much as you want used, since nothing is without your word" if cap else "answer it before the next run"))
+        if i["held"] and len(found) == before:  # by a Status, a tier, an unapproved Prerequisite or a branch that is in use
+            add(name, ("low", "Can you clear what holds it?", "; ".join(i["why"]), WAITS, "put that right, then run again"))
+    if not found:  # a rejected Issue or a circle of blockers alone still keeps the effort open
+        for i in aside:
+            add(f"{i['num']} {i['title']}", ("low", "Can you clear what holds it?", "; ".join(i["why"]), WAITS, f"put that right, or close `{from_effort(effort, i['path'])}`, then run again"))
+    found.sort(key=lambda one: RISKS.index(one[1].risk))  # by number within a risk, as they came in
+    ended = lambda text: text if text.endswith(("?", ".", "!")) else text + "."
+    return [f"- **{ask.risk.capitalize()} risk** {name}: " + " ".join(ended(needs.flat(part)) for part in (ask.question, f"Evidence: {ask.evidence}", f"Risk: {ask.loss}", f"Recommended: {ask.pick}")) for name, ask in found]
+
+
+def from_effort(effort, path):
+    return path.relative_to(base_of(effort)).as_posix()
+
+
 def as_markdown(said):
     """A listing for the terminal as a list of the report."""
     return "\n".join("- " + line if not line.startswith(" ") else line if line.startswith("  - ") else f"  - {line.strip()}" for line in said.splitlines())
+
+
+TIED = re.compile(r"^[-*+][ \t]+[*`_]*(\d+(?:_\d+)?)[*`_]*,[ \t]*(build|merge|fix|review)((?:,[ \t]*finding[ \t]+\d+)?)[*`_]*:[*`_]*[ \t]*(.+)$")  # a finding or note with its Issue, as end-review.md asks
+
+
+def flagged_notes(state, issues):
+    """The unfixed findings and the flagged notes of the run, as two lists of lines. A copy on the same Issue adds only its source, and a finding that is also a note stays a finding.
+    Nothing but spacing and a last full stop may differ in a copy, since `-x` and `-X` are two things. A line that names no Issue is kept as it stands."""
+    titles, seen = {order(i["num"]): i["title"] for i in issues}, {}
+
+    def add(to, num, by, text):
+        text = " ".join(text.split())
+        key = order(num), text.rstrip(".")
+        if key not in seen:
+            seen[key] = {"num": num, "by": [], "text": text}
+            to.append(seen[key])
+        if by not in seen[key]["by"]:
+            seen[key]["by"].append(by)
+
+    def add_lines(to, said):
+        above, items = "", []  # `above` is the Issue and source in a line that only introduces the list below it
+        for line in re.sub(r"\n[ \t]+(?![-*+][ \t]|\d+[.)][ \t])(?=\S)", " ", said).splitlines():  # a wrapped item as one line
+            nested = re.match(r"[ \t]+(?:[-*+]|\d+[.)])[ \t]+(.*)", line)
+            if above and not line.strip():
+                continue
+            if nested and above:
+                items.append(f"- {above}: {nested[1]}")
+            elif nested and items and not TIED.match(line.strip()):
+                items[-1] += f" {nested[1]}"  # a detail
+            else:
+                head = TIED.match(line.rstrip(" \t*_`") + " x")
+                head = head if head and head[4] == "x" else None
+                above = f"{head[1]}, {head[2]}{head[3]}" if head else ""
+                items += [] if above else [line.strip() if nested else line]
+        for line in items:
+            if tied := TIED.match(line):
+                add(to, tied[1], tied[2] + (f", {' '.join(tied[3].strip(', ').split())}" if tied[3] else ""), tied[4])
+            elif not (re.match(r"[-*+][ \t]", line) and line in to):
+                to.append(line)
+    findings, notes = [], []
+    for r in state["reviews"]:
+        add_lines(findings, r["findings"])
+    workers = [*records(state), *([state["active"]] if state["active"] else [])]
+    for note in [*state["notes"], *(note for a in workers for note in a["notes"])]:  # those of an Issue that passed are in both
+        to = ", ".join(re.findall(r"\d+(?:_\d+)?|all", note["to"]))
+        add(notes, note["from"], note.get("by", "build") + (f", for {to}" if to else ""), note["text"])
+    for r in state["reviews"]:
+        add_lines(notes, r.get("notes", ""))
+    shows = lambda one: one if isinstance(one, str) else f"- {one['num']} {titles.get(order(one['num']), '')}".rstrip() + f" ({'; '.join(one['by'])}): {one['text']}"
+    notes = sorted((one for one in notes if one), key=lambda one: (isinstance(one, str), [] if isinstance(one, str) else order(one["num"])))
+    return [*map(shows, findings)], [*map(shows, notes)]
+
+
+def without_lines(text):
+    """The text of a question without the lines that the report gives elsewhere."""
+    return re.sub(r"\n{3,}", "\n\n", NOTE.sub("", ASK_LINE.sub("", one_line_each(text)))).strip()
 
 
 def report(run, effort, ended, shipped=False):
@@ -3851,17 +4258,20 @@ def report(run, effort, ended, shipped=False):
     issues = read_issues(copy)
     elsewhere = closed_on_source(run, state, issues)
     name = lambda i: f"{i['num']} {i['title']}"
-    text = [f"# Autopilot report: {shown(effort)}", ended,
+    left = left_by_closed(run, state, issues)
+    text = [f"# Autopilot report: {shown(effort)}", "## Needs you\n\n" + ("\n".join(outstanding(copy, {} if shipped else state, aside, left)) or "none"), f"## How it ended\n\n{ended}",
             f"- The run's worktree: `{git_root(copy).as_posix()}`\n- Its branch: `{state['branch']}`\n- This report: `{(run.home / 'report.md').as_posix()}`"]
 
     def part(title, lines, none="none"):
         text.append(f"## {title}\n\n" + ("\n".join(lines) or none))
+    if state.get("repo_checks"):
+        part("Repo checks", [f"- {line}" for line in state["repo_checks"]])
     part("Built", [f"- {name(i)}" for i in merged(run, state, issues, state["base"]) if i["done"] and i not in elsewhere])
     if elsewhere:
         part("Closed on the source branch", [f"- {name(i)}" for i in elsewhere])
     if old_open:
         part("Open in this old copy only", [f"- {name(i)}" for i in old_open])
-    part("Set aside", ["\n\n".join(f"### {name(i)}\n\n" + "\n".join(i["why"]).strip() for i in held)] if held else [])
+    part("Set aside", ["\n\n".join(f"### {name(i)}\n\n" + without_lines("\n".join(i["why"])) for i in held)] if held else [])
     if any(i["entry"] for i in held):
         text.append(f"Answer an Issue that a session has asked about by its number: `reply {shown(effort)} <NN> -`, with your words on standard input.")
     if state.get("cleared"):
@@ -3870,7 +4280,7 @@ def report(run, effort, ended, shipped=False):
         part("Settled source conflicts", [f"- {line}" for line in state["conflicts"]])
     if said := triaged_by_run(state, issues):
         part("Triaged", [f"What a model at the `standard` tier decided. The Issues have it in full.\n\n{as_markdown(said)}"])
-    if left := left_by_closed(run, state, issues):
+    if left:
         part(LEFT, [f"- {name(i)}: {line}" for i, lines in left for line in lines])
     part("Still blocked", [f"- {name(i)}: {', '.join(i['why'])}" for i in waiting])
     if said := needs.listing([(name(i), i["read"]) for i in issues if i["read"] is not None]):
@@ -3879,7 +4289,9 @@ def report(run, effort, ended, shipped=False):
         part("Not built yet", [f"- {name(i)}" for i in build])
     reviews, retro = state["reviews"], state["retro"]
     later = "The end review has not run yet." if not reviews else "none"
-    part("Unfixed review findings", [r["findings"] for r in reviews if r["findings"]], later)
+    findings, notes = flagged_notes(state, issues)
+    part("Flagged notes", notes)
+    part("Unfixed review findings", findings, later)
     part("Proposed Follow-up tickets", [r["proposals"] for r in reviews if r["proposals"]], later)
     part("Filed retro findings", [f"- {filed}" for filed in retro["filed"]] if retro else [], "none" if retro else "The retro has not run yet.")
     taken_in = git(run.cwd, "branch", "--merged", state["branch"], "--format=%(refname:short)").splitlines()

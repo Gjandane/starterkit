@@ -4,10 +4,11 @@ Read the Issue's Constraints before starting. They bind every branch. Check for 
 
 - **Content pages.** An Issue with `## Approved rules`, or an older one naming a Learning objective, a study question and an approved sample, follows [Content pages](CONTENT-PAGES.md) through its check rounds and ordered page record.
 - **Study-set PDF.** An Issue assembling a PDF from content Issues' `## Pages` follows [Assembly](ASSEMBLY.md) through the render checks and PDF record.
-- **Code.** For other Issues or work described without a ticket, use the ticket's Verify tests or the agreed seams. Load the `tdd` skill. Supply the Constraints with the invocation. Run each new test red before its first production edit, typecheck when the repo has a command for it, run individual tests as you build and the full suite at the end, its output and exit code saved as [Verify](#verify) says.
+- **Code.** For other Issues or work described without a ticket, use the ticket's Verify tests or the agreed seams. Load the `tdd` skill. Supply the Constraints with the invocation. Run each new test red before its first production edit, typecheck when the repo has a command for it and run individual tests as you build. When a review comes before Verify, first run the new cases and each affected suite that takes about two minutes or less. A longer one waits for the closing suite.
+  - The **closing suite** is every suite, run once with no other job of this run beside it: after the review fixes when a review comes before Verify, else at the end. Save its output and exit code as [Verify](#verify) says. After a later edit, rerun what failed and every suite the edit affects. A Verify step that asks only for tests it ran quotes its log, unless an edit, a merge, a user reply or a repair came after it.
   - Where the docs are silent, choose the smallest change that passes the check.
   - Before threading a new value through several layers, look for one place that holds or can own it, and read it there. When none fits, thread it and record why in a choice Build note.
-  - When an old test fails in the closing suite, even once, follow [Base failure](BASE-FAILURE.md) before changing code.
+  - When an old test fails in any of these suites, even once, follow [Base failure](BASE-FAILURE.md) before changing code.
 
 Return to the caller's next step. A delegated implementer reports a blocked branch or a question for the user as stopped. A report labels only claims no run this session measured, `(inferred)` or `(guess)`; an unlabelled claim was measured.
 
@@ -18,6 +19,10 @@ For browser or Desktop steps follow [Playwright and Desktop](PLAYWRIGHT.md) befo
 When Verify needs permission to send project data, name the recipient and the data in the first request. For example, ask whether both reviews may send logs and code to Anthropic, with the report included only for the assisted review. Wait for authorization covering those inputs before sending them.
 
 For any Issue Verify failure, including a regression in an extra case outside the listed steps, follow [Repairs](REPAIRS.md) before replaying or fixing it. An unresolved regression keeps the Issue open and blocks merge even when every listed step passes.
+
+**Pending user step.** Keep the step open. Run every independent check beyond it now as a diagnostic. Label it diagnostic in the report and keep it outside the closing Verify record. Report what ran, what still waits and the revision. Apply Repairs to failures here too.
+
+**After a reply**, check that it covers the requested result and still applies to the revision the user saw. If that result changed, show the new result for a fresh judgment. Once the required answers and changes are in, restart Verify at step one on the final revision. At each user step check the actual reply against that step. Rerun even the later diagnostics in written order. Replace the whole record with fresh sources identifying the run and revision. For a retained local branch add a second `--base <commit before the reply>` at the check below.
 
 Run every Verify step in order on the final revision. A step passes only on evidence recorded for it in this run, taken after the last edit to what it tests: a later edit reruns the step. Record it beneath the step's Verify line on the ticket, in the commit that closes the ticket (a comment on a real tracker): a step with no evidence beneath it is unrun. Before running a step, list its clauses there, one line each: every result the step, the acceptance criteria it covers and the spec require of that case, each copied word for word as a whole sentence or list item. Split one only across lines that together keep all of it. An acceptance criterion that no step covers gets its line under the closest step. For example, a README sentence that no drive reaches still needs its own line. Then complete each line:
 

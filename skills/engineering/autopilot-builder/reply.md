@@ -9,4 +9,4 @@ From the Autopilot, in its own words:
 - Agreements that the reply lets you change: {{agreements}}. Every other one stays as agreed.
 - Work you had not committed is on your branch now, committed as it stood. Git could not take these, so they were moved: {{left}}.
 
-Go on with the Issue, `{{issue}}`, under the user's reply.
+Resume `{{issue}}` on this branch. Match the reply to each outstanding request under **Agreements**. Keep uncovered steps open. Follow **Verify** from the first step after the reply.

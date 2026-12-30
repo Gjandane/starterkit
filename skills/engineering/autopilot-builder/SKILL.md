@@ -21,6 +21,8 @@ With no path, run `autopilot plan`, show its numbered list and end your turn. Th
 
 ## 2. Run what the user typed
 
+For each `run` and `reply`, set `AUTOPILOT_CHECK` on the command to the repo's documented full check from the project folder, as a JSON argument list. For example, `AUTOPILOT_CHECK='["bash","scripts/full-check.sh"]'`. Use the trusted project instructions and stay within the Grant. Leave it unset only for a repo without a check.
+
 | After the path | Command | How |
 | --- | --- | --- |
 | nothing | `autopilot run <effort>` | Get the go, then start it |
@@ -60,18 +62,18 @@ When the user corrects a reading, write the Issue's whole field as it should now
 
 **Installation approval.** If given, complete the approved setup and repeat the launch check before starting. On a restart, reuse the decision for the same downloads.
 
-**Start it.** Run the command as a background task whose exit brings you back to this chat, with no `&` or time limit. Tell the user that this chat and the PC must stay on, that one alert comes when the script exits, and that `/starterkit:autopilot-builder <effort> status` shows progress. Then end your turn and leave the run's worktree to the script.
+**Start it.** Run the command as a background task whose exit brings you back to this chat, with no `&` or time limit. Tell the user that this chat and the PC must stay on, that one alert comes when the script exits, and that `/starterkit:autopilot-builder <effort> status` shows progress. For a full run, explain that independent work continues while questions are open. Once only the user can unblock work, end steps are due 30 minutes after the latest ask. A later Issue reply resumes the kept branch once that Issue can build again. Then end your turn and leave the run's worktree to the script.
 
 ## 3. Alert once when the script exits
 
 Read the task's whole output and its exit code. Two results belong to a run that is still at work: a reply that printed "Stored.", and exit code 1 while `autopilot status <effort>` exits 0 and does not say "No run is active". Pass on what the command printed and stop, since the alert comes from the chat that started the run.
 
-Otherwise send one alert. Open with the line for its exit code, then give the script's report in full, from its first line "# Autopilot report" to the end. A fault before the run has begun prints none, so give what it said. Where the harness has push notifications, the first line also goes out as one.
+Otherwise send one alert. Open with the line for its exit code, then give the script's report in full, from its first line "# Autopilot report" to the end. It leads with each decision that waits for the user, the riskiest first. Keep that order, and add no pick of your own where it withholds one. A fault before the run has begun prints none, so give what it said. Where the harness has push notifications, the first line also goes out as one.
 
 | Exit code | First line |
 | --- | --- |
 | 0 | **Finished**: every Issue is closed, the run reached the stop the user asked for, or the effort has shipped on its source branch. Say which. |
-| 3 | **Needs you**: the numbers of the Issues that wait for the user, what pauses the choice of the next Issue, with the request's ID where it has one, or the closed Issues that left something for them. The report's opening says which, and more than one can apply. |
+| 3 | **Needs you**: the numbers of the Issues that wait for the user, what pauses the choice of the next Issue, with the request's ID where it has one, or the closed Issues that left something for them. The report's "Needs you" and "How it ended" say which, and more than one can apply. |
 | 1, any other, or a task that was stopped | **Fault**: what the script said went wrong. |
 
 End the alert with what the user can type next. The report names the script's own commands, so give the typed form:

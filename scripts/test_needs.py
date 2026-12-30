@@ -188,9 +188,12 @@ def effort(b):
     yield "it shows the findings before a run", "**Act only the user can perform**, once the page runs: tap the red button." in b.out and "Nothing needed: 01 Title 01, 05 Title 05" in b.out
     yield "and changes no Issue", all(b.text(n) == text for n, text in issues.items())
     code, build, aside = b.plan()
-    yield "`plan` then counts with them, and starts no session", suite.nums(build) == ["01", "02", "05"] and "its `Needs you` field asks for this: **Act only" in aside["03"] and len(b.made()) == 1 and "Not read yet" not in b.out
+    yield "the inferred later action allows only independent work, without another session", (
+        suite.nums(build) == ["01", "02", "03", "05"] and "Independent work only" in b.out
+        and "once the page runs: tap the red button" in b.out and len(b.made()) == 1 and "Not read yet" not in b.out)
     b.run(once=False)
     now = {n: b.text(n, b.branch) for n in issues}
+    yield "03 stays open for the user's action", b.status("03", b.branch) == "ready-for-agent" and "03" in b.built()
     yield "the run saves each reading on its branch, marked as a model's", all(f"**Needs you:** none {BY}\n" in now[n] for n in ("01", "05")) and f"**Needs you:** {BY}\n\n- **Act only the user can perform**" in now["03"]
     yield "Issues outside the review are as they were", all(now[n] == issues[n] for n in ("04", "06", "07")) and "**Needs you:** none\n" in now["02"]
     first = b.sessions()[0][0]
@@ -226,10 +229,14 @@ def corrected(b):
     yield "a correction needs a list of needs or `none`", b.correct("01", "I do that") == 1
     yield "and an Issue whose field a model read", b.correct("03", "none") == 1
     code = b.correct("01", "- **Verdict**, once the sample exists: whether it is good enough. Independent judgment: yes.\n") or b.correct("02", "none")
+    _, build, _ = b.plan()
+    yield "a corrected verdict after production allows independent work", (
+        code == 0 and suite.nums(build) == ["01", "02", "03"] and "Independent work only" in b.out and "whether it is good enough" in b.out)
+    code = b.correct("01", "- **Verdict**, before the build: whether it is good enough. Independent judgment: yes.\n")
     _, build, aside = b.plan()
     yield "a doubt that the user corrects to a need holds its Issue, and a need that they take back holds nothing", code == 0 and suite.nums(build) == ["02", "03"] and "whether it is good enough" in aside["01"]
     b.run(once=False)
-    yield "the run builds by the corrected reading and saves it as the user's", b.built() == ["02", "03"] and "corrected by the user)\n\n- **Verdict**, once" in b.text("01", b.branch) and "**Needs you:** none (read by a model at the `standard` tier, corrected by the user)" in b.text("02", b.branch)
+    yield "the run builds by the corrected reading and saves it as the user's", b.built() == ["02", "03"] and "corrected by the user)\n\n- **Verdict**, before the build" in b.text("01", b.branch) and "**Needs you:** none (read by a model at the `standard` tier, corrected by the user)" in b.text("02", b.branch)
     code = b.correct("01", "none")
     b.run(once=False)
     yield "a later correction replaces it in the same way", code == 0 and b.built() == ["02", "03", "01"] and "**Verdict**" not in b.text("01", b.branch) and len(b.readings()) == 1

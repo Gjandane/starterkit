@@ -3,8 +3,9 @@
 
   check_verify.py <ticket file> [--rev BRANCH] [--base INTEGRATION]
 
-With --base, the local ticket must exist on that revision. A record copied
-unchanged from it is stale. Cite the new run with repeated output.
+Repeat --base for the integration branch and a retained partial commit. The
+local ticket must exist on each revision. A record copied unchanged from
+either is stale. Cite the new run with repeated output.
 
 Reads the ticket from disk, or with --rev from that branch, so a ticket can be
 checked before its branch merges. On a real tracker, pass the file that holds
@@ -589,17 +590,17 @@ def main():
     ap = argparse.ArgumentParser(description="Check a ticket's Verify record.")
     ap.add_argument("ticket", help="ticket file, or - for standard input")
     ap.add_argument("--rev", help="read the ticket from this branch or commit")
-    ap.add_argument("--base", help="reject records carried over from this revision")
+    ap.add_argument("--base", action="append", default=[], help="reject records carried over from this revision (repeatable)")
     ap.add_argument("--require-live", action="store_true", help="require case receipts for local evidence")
     args = ap.parse_args()
 
     if args.base and args.ticket == "-":
         die("--base needs a local ticket path")
     text, sources = read_ticket(args.ticket, args.rev)
-    previous = set()
-    if args.base:
-        base, _ = read_ticket(args.ticket, args.base)
-        previous = {norm(evidence(item)) for items in parse(base).values() for item in items if CLAUSE.match(item)}
+    previous = {}
+    for revision in args.base:
+        base, _ = read_ticket(args.ticket, revision)
+        previous.update({norm(evidence(item)): revision for items in parse(base).values() for item in items if CLAUSE.match(item)})
     steps = parse(text)
     if not steps:
         die("no step found under a **Verify:** label in %s. If the ticket never had one, "
@@ -616,7 +617,7 @@ def main():
             item = evidence(record)
             why = fault(item)
             if why is None and norm(item) in previous:
-                why = "stale record from %s, rerun and cite this run's source" % args.base
+                why = "stale record from %s, rerun and cite this run's source" % previous[norm(item)]
             if why is None:
                 why = result_fault(item, sources)
             if why is None:

@@ -112,7 +112,10 @@ RECORD = r"(?m)^  - \".*\n"  # a line of evidence beneath a Verify step
 
 def finish(path, status="resolved", box="x", record='"all tests pass" (../evidence/{}.log) [shown]', commit=True):
     """Do the work, record its evidence, close the Issue and commit."""
-    log = path.parent.parent / f"evidence/{path.stem}.log"
+    source = path.stem
+    if "<user_words>" in prompt and record:
+        source += "-" + str(time.time_ns())
+    log = path.parent.parent / f"evidence/{source}.log"
     log.parent.mkdir(exist_ok=True)
     log.write_text("all tests pass\n", encoding="utf-8", newline="\n")
     Path(f"{path.stem}.txt").write_text("built\n", encoding="utf-8", newline="\n")
@@ -121,7 +124,7 @@ def finish(path, status="resolved", box="x", record='"all tests pass" (../eviden
     text = re.sub(r"(?m)^([-*]) \[.\]", rf"\1 [{box}]", text)
     if record:
         clauses = ["Run the tests.", *re.findall(r"(?m)^[-*] \[x\] (.*)$", text)]  # check_verify.py wants each ticked criterion copied too
-        lines = "".join(f'  - "{clause}": {record.format(path.stem)}\n' for clause in clauses)
+        lines = "".join(f'  - "{clause}": {record.format(source)}\n' for clause in clauses)
         text = re.sub(r"(?m)^- Run the tests\.(?: \(needs you: .*\))?\n", lambda step: step[0] + lines, text)
     if not re.search(r"(?m)^## Build notes$", text):  # the Implementer rules ask for them, and check_verify.py checks
         text = text.rstrip("\n") + "\n\n## Build notes\n\nnone\n"

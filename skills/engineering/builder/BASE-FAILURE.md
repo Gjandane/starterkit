@@ -1,6 +1,6 @@
 # Base failure
 
-A **Base failure** is a Verify step for behaviour that existed before the change and fails the same way on the base without it. Compare existing behaviour before editing to fix it. Use the same comparison for an old test in the closing suite. A failure in new behaviour, including a test this change added or rewrote, goes straight to repair under the applicable Verify rules. When such a test is intermittent, first record its rate on the work by step 1: the base has no such test to compare.
+A **Base failure** is a Verify step for behaviour that existed before the change and fails the same way on the base without it. Compare existing behaviour before editing to fix it. Use the same comparison for an old test in a suite run outside Verify. A failure in new behaviour, including a test this change added or rewrote, goes straight to repair under the applicable Verify rules. When such a test is intermittent, first record its rate on the work by step 1: the base has no such test to compare.
 
 Work in this run's own checkout, where the dependencies, build setup and local secrets already are. Run each command on its own from the checkout root and read its result before the next: a pop chained after a failed stash restores someone else's entry.
 

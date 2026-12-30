@@ -50,7 +50,7 @@ class Box:
         (shims / "claude.cmd").write_text(f'@"{FAKE[0]}" "{FAKE[1]}" %*\n')
         (shims / "claude").write_text(f'#!/bin/sh\nexec "{FAKE[0]}" "{FAKE[1]}" "$@"\n', newline="\n")
         (shims / "claude").chmod(0o755)
-        self.env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
+        self.env = {k: v for k, v in os.environ.items() if k not in ("PYTHONDONTWRITEBYTECODE", "AUTOPILOT_CHECK", "AUTOPILOT_PROOF")}
         self.env.update(AUTOPILOT_FAST="1", AUTOPILOT_CLAUDE=json.dumps(FAKE), FAKE_CALLS=str(self.calls), PATH=f"{shims}{os.pathsep}{self.env['PATH']}")
         self.write(self.root / "docs/agents/issue-tracker.md", "# Issue tracker: Local Markdown\n")
         self.write(self.root / "docs/agents/model-tiers.md", TIERS)

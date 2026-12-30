@@ -11,15 +11,42 @@ import uuid
 import needs
 
 
+BEFORE_START = re.compile(r"\bbefore\s+(?:(?:the|any)\s+)?(?:build(?:ing)?|launch(?:ing)?|start(?:ing)?|work)\b", re.I)
+LATER = re.compile(r"(?:only )?(?:after|once|when|at|during|following|upon)\b", re.I)
+AT_START = re.compile(r"(?:at (?:the )?(?:start|launch)|when (?:the )?(?:work|build|run) (?:starts|begins))\b", re.I)
+
+
+def deferred(item):
+    """Use the written timing, not a condition or a phrase in the requested answer."""
+    kind, _, timing = item.partition(", ")
+    when = timing.split(":", 1)[0].split(",", 1)[0].lower()
+    if kind == "**Approval with a cap**" or BEFORE_START.match(when) or AT_START.match(when):
+        return False
+    if when == "when the work gets there":  # unstructured legacy field, no known trigger
+        return False
+    if kind == "**Input**":
+        return bool(LATER.match(when))
+    return kind in ("**Verdict**", "**Act only the user can perform**")
+
+
+def points_to(pointer, item):
+    """Short pointers can omit the wording around a request or use a singular noun."""
+    def terms(text):
+        words = re.findall(r"\w+", text.casefold().replace("never seen", "unseen"))
+        return {word.removesuffix("s") for word in words if word not in {
+            "a", "an", "the", "one", "your", "is", "are", "it", "to", "say", "send", "supply", "give", "provide", "report"}}
+
+    wanted = terms(pointer)
+    what = item.partition(": ")[2].partition("Independent judgment:")[0]
+    return bool(wanted) and wanted <= terms(what)
+
+
 def split_requests(issue):
-    """Keep a Desktop completion check out of both builders' early answer IDs."""
+    """Both builders can start before a later request, but cannot finish without it."""
     inferred = issue["read"]
     items = needs.standing(issue["requests"] if inferred is None else inferred)
     # A model reading already accounts for the Verify pointers, including dropped requests.
     steps = issue["asks"] if inferred is None else []
-
-    def later(ask):
-        return not re.search(r"\bbefore\s+(?:(?:the|any)\s+)?(?:build(?:ing)?|launch(?:ing)?|start(?:ing)?|work)\b", ask, re.I)
 
     def refers_to_action(pointer):
         words = needs.flat(pointer).casefold().rstrip(".")
@@ -34,16 +61,26 @@ def split_requests(issue):
         return False
 
     app = re.compile(r"\b(?:desktop(?! browser)|in-app)\b", re.I)
-    actions = [ask for ask in items if ask.startswith("**Act only the user can perform**") and later(ask) and app.search(ask)]
-    early = [(ask, "its `Needs you` field asks for this") for ask in items if ask not in actions]
+    actions = [ask for ask in items if ask.startswith("**Act only the user can perform**") and not BEFORE_START.search(ask) and app.search(ask)]
+    later = [ask for ask in items if ask not in actions and deferred(ask)]
+    # Keep the original positions so moving a verdict never renumbers a saved input or cap.
+    numbered = [None if ask in later else (ask, "its `Needs you` field asks for this") for ask in items if ask not in actions]
     # Compare short pointers only with the field, never with another step.
     desktop = actions.copy()
     for line, ask in steps:
-        if later(line) and (app.search(line) or refers_to_action(ask)):
+        before = BEFORE_START.search(line)
+        if not before and (app.search(line) or refers_to_action(ask)):
             desktop.append(ask)
+            continue
+        # "After the freeze and before starting the comparison" is still after the freeze.
+        step = re.sub(r"^(?:[-*+]|\d+[.)])\s+", "", line)
+        early_step = AT_START.match(step) or (before and not LATER.match(step))
+        if not early_step and any(points_to(ask, item) for item in later):
+            numbered.append(None)
         else:
-            early.append((ask, "a Verify step needs you"))
-    return {f"{issue['path'].stem}:{n}": request for n, request in enumerate(early, 1)}, desktop
+            numbered.append((ask, "a Verify step needs you"))
+    early = {f"{issue['path'].stem}:{n}": request for n, request in enumerate(numbered, 1) if request}
+    return early, (desktop, later)
 
 
 def records(home):

@@ -522,6 +522,8 @@ def fault(b):
     code = answer(x, ident)
     show(b, x)
     yield "when no session can read the answer, the run ends in a fault, and the answer and the request are kept", code == 1 and held(x) and request(x) == ident and len(stored(x)) == 1
+    lead = suite.b_out(x).split("## Needs you")[1].split("\n## ")[0].strip()
+    yield f"the report no longer asks what is answered: {lead}", "The run itself" not in lead
     says(x, reply={"colour": BLUE})
     x.run(once=False)
     show(b, x)
